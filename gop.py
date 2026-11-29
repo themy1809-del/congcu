@@ -28,7 +28,7 @@ html='''<!DOCTYPE html>
   .foot{max-width:1100px;margin:22px auto 0;color:#a3adba;font-size:12.5px;text-align:center;line-height:1.6}
   @media (pointer:coarse){.tb{min-height:44px}}
 </style></head><body>
-<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 29/11/2026: Marking Pro 3.0 · Tính toán xưởng 3.33 · Thép 3D 1.0 · Nhà 3D 1.0 · Vẽ CAD 2D 1.1 · PDF xưởng 1.0">gộp 29/11</span>__TABS__</div>
+<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 29/11/2026: Marking Pro 3.0 · Tính toán xưởng 3.34 · Thép 3D 1.0 · Nhà 3D 1.0 · Vẽ CAD 2D 1.1 · PDF xưởng 1.0">gộp 29/11</span>__TABS__</div>
 <div id="stage"><div id="home">
   <h1>Bộ công cụ QC xưởng</h1><p class="sub">Chọn công cụ muốn dùng. Tất cả chạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu.</p>
   <div class="cards">
@@ -37,7 +37,7 @@ html='''<!DOCTYPE html>
     <button class="cd" data-a="t3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40V18l16-8 16 8v22"/><path d="M8 18l16 8 16-8M24 26v16M8 30l16 8 16-8"/></svg>
       <h2>Vẽ 3D kết cấu thép</h2><span>Thép 3D 1.0 — dựng khung theo lưới trục và cao độ: cột, dầm, giằng, bản mã, số mối hàn, kích thước; xoay xem 3D, thống kê chiều dài và khối lượng, xuất ảnh và bảng.</span><b class="go">Mở Thép 3D →</b></button>
     <button class="cd" data-a="kt"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4"/><rect x="14" y="10" width="20" height="8" rx="1.5"/><path d="M15 25h3M23 25h3M31 25h3M15 31h3M23 31h3M31 31h3M15 37h3M23 37h3M31 37h3"/></svg>
-      <h2>Công cụ tính toán</h2><span>Tính toán xưởng 3.33 — 109 phép tính và bảng tra: <b>sketch kiểm tra có phiếu đo</b>, khai triển ống / nón / cút / vuông ra tròn, đường ống, khối lượng thép, hàn &amp; QC, hình học 2D và không gian, tiêu chuẩn (ASME VIII, ISO 13920), bảng tra, máy tính khoa học.</span><b class="go">Mở công cụ tính toán →</b></button>
+      <h2>Công cụ tính toán</h2><span>Tính toán xưởng 3.34 — 110 phép tính và bảng tra: <b>sketch kiểm tra có phiếu đo</b>, khai triển ống / nón / cút / vuông ra tròn, đường ống, khối lượng thép, hàn &amp; QC, hình học 2D và không gian, tiêu chuẩn (ASME VIII, ISO 13920), bảng tra, máy tính khoa học.</span><b class="go">Mở công cụ tính toán →</b></button>
     <button class="cd" data-a="n3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 24L24 9l18 15"/><path d="M11 21v19h26V21"/><path d="M20 40V29h8v11M30 25h4v4h-4z"/></svg>
       <h2>Vẽ nhà 2D lên 3D</h2><span>Nhà 3D 1.0 — vẽ mặt bằng tường trên lưới, đặt cửa đi và cửa sổ, chọn số tầng và kiểu mái; phối cảnh 3D dựng ngay bên cạnh, xoay xem, xuất ảnh, thống kê diện tích sàn và tường.</span><b class="go">Mở Nhà 3D →</b></button>
     <button class="cd" data-a="cad"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 41h34M7 41V7"/><path d="M13 35l9-18 8 10 9-14"/><circle cx="22" cy="17" r="2.5"/><circle cx="30" cy="27" r="2.5"/></svg>
