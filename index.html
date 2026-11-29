@@ -3,6 +3,9 @@
 <title>Bộ công cụ QC xưởng</title>
 <meta name="description" content="Sáu công cụ cho QC xưởng kết cấu thép: tính toán, sketch kiểm tra, đánh dấu bản vẽ, CAD 2D, PDF, dựng 3D.">
 <meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{--bg:#eef1f5;--card:#ffffff;--txt:#0f172a;--mut:#475569;--line:#d5dbe4;--top:#0f1720;--topt:#f1f5f9;--red:#E2231A;--redd:#b91c1c;--pri:#1746a2;--chip:#eef2f8;--chipt:#1e293b;--sh:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.07);
  --c1:#1746a2;--c1b:#e3ecfb;--c2:#0f766e;--c2b:#dcf3f0;--c3:#b45309;--c3b:#fdefd8;--c4:#b91c1c;--c4b:#fde4e2;--c5:#334155;--c5b:#e5eaf0;--c6:#15803d;--c6b:#dff3e5}
@@ -18,7 +21,7 @@ a{color:inherit}:focus-visible{outline:3px solid #f59e0b;outline-offset:3px;bord
 .logo{width:40px;height:40px;border-radius:9px;background:var(--red);display:grid;place-items:center;flex:none}
 .logo svg{width:26px;height:26px;stroke:#fff}
 .top b{font-size:18px;letter-spacing:.01em;display:block;line-height:1.2}.top small{color:#b8c2d0;font-size:13px}
-.thm{margin-left:auto;min-height:44px;min-width:44px;padding:8px 12px;border-radius:9px;border:1px solid #334155;background:transparent;color:var(--topt);font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.top .in>span:not(.logo){margin-right:auto}.thm{min-height:44px;min-width:44px;padding:8px 12px;border-radius:9px;border:1px solid #334155;background:transparent;color:var(--topt);font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .thm svg{width:18px;height:18px}.thm:hover{border-color:#64748b}
 main{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
 .hero{display:grid;gap:8px;margin:6px 0 18px}
@@ -57,17 +60,18 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 32px;color:var(--mut);font-
 <header class="top"><div class="in">
   <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></span>
   <span><b>Bộ công cụ QC xưởng</b><small>DDC An Hạ · kết cấu thép, ống, tấm cuốn</small></span>
+  <button class="thm" id="cai" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Cài như app</span></button>
   <button class="thm" id="thm" type="button" aria-label="Đổi giao diện sáng / tối"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg><span id="thmT">Sáng / tối</span></button>
 </div></header>
 <main>
   <div class="hero">
     <h1>Đo, tính, soát sketch — <em>ngay tại xưởng</em></h1>
     <p class="lead">Sáu công cụ mở thẳng trên điện thoại hoặc máy tính. Số liệu anh nhập và file anh nạp chỉ nằm trên máy của anh, không gửi đi đâu.</p>
-    <ul class="stats" aria-label="Tóm tắt"><li><b>6</b> công cụ</li><li><b>113</b> phép tính và bảng tra</li><li><b>26</b> mẫu sketch kiểm tra</li><li>Tiếng Việt · sáng / tối</li></ul>
+    <ul class="stats" aria-label="Tóm tắt"><li><b>6</b> công cụ</li><li><b>113</b> phép tính và bảng tra</li><li><b>26</b> mẫu sketch kiểm tra</li><li>Cài như app · mở được khi mất mạng</li></ul>
   </div>
   <div class="grid">
     <a class="card big k1" href="cong-cu/tinh-toan.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h4M8 16h2M12 16h4"/></svg></span><h2>Tính toán xưởng</h2><span class="new">Mới</span><span class="ver">v3.37</span></div>
+      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h4M8 16h2M12 16h4"/></svg></span><h2>Tính toán xưởng</h2><span class="new">Mới</span><span class="ver">v4.0</span></div>
       <p>Nạp sketch PDF để tự nhận mã điểm đo và đánh giá, lập phiếu đo có dung sai ISO 13920, xem điểm đo trên hình 3D. Kèm khai triển, đường ống, hàn, thép, hình học và bảng tra.</p>
       <ul class="chips"><li>Nạp sketch PDF</li><li>Phiếu đo ACC / không đạt</li><li>Hình 3D điểm đo</li><li>Khai triển · chấn tôn</li><li>Ống · co · isometric</li><li>Hàn · purge · khí</li><li>Bích · bu lông · mác thép</li></ul>
       <div class="art" aria-hidden="true"><svg viewBox="0 0 520 170" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="120" cy="40" rx="80" ry="20"/><path d="M40 40v80c0 11 36 20 80 20s80-9 80-20V40"/><path d="M40 120c0-11 36-20 80-20s80 9 80 20" stroke-dasharray="5 5"/><path d="M40 40l160 80M200 40L40 120" stroke-dasharray="6 5" opacity=".7"/><path d="M216 40v80M210 40h12M210 120h12"/><g font-family="system-ui,Arial" font-size="13" font-weight="700" fill="currentColor" stroke="none"><text x="226" y="84">A11</text><text x="104" y="74">A15</text><text x="100" y="30">A5</text></g><g opacity=".9"><path d="M300 28h200M300 62h200M300 96h200M300 130h200" opacity=".35"/><path d="M300 28v118M360 28v118M440 28v118M500 28v118" opacity=".35"/><path d="M452 45l8 8 14-16M452 79l8 8 14-16"/><path d="M455 106l14 14M469 106l-14 14"/><g font-family="system-ui,Arial" font-size="13" font-weight="700" fill="currentColor" stroke="none"><text x="312" y="50">A1</text><text x="372" y="50">7248</text><text x="312" y="84">A9</text><text x="372" y="84">22933</text><text x="312" y="118">L4</text><text x="372" y="118">±2</text></g></g></svg></div>
@@ -101,7 +105,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 32px;color:var(--mut);font-
   </div>
   <h2 class="sec">Mới cập nhật</h2>
   <ul class="news">
-    <li><time datetime="2026-11-29">29/11</time><span><b>Tính toán xưởng 3.37</b> — hình 3D kiểu thực tế (ánh sáng, bề mặt kim loại), hình 3D cho bảng Schedule và 12 phụ kiện rèn B16.11, danh mục tiêu chuẩn đường ống, bảng Schedule 40 / 60 / 80 / XS / 160 / XXS, măng sông 3000 – 9000#, ô tìm kiếm, thư viện 12 phụ kiện ống có hình 3D, măng sông hàn lồng 3000# (hình 3D, cách kiểm), nạp sketch PDF tự dựng hình 3D, thêm hình 3D cho 28 phép tính, trụ cắt xéo suy từ 4 điểm đo, tấm dốc xoắn quanh thân trụ, mép dốc trên thân trụ (dốc đều / cắt chéo), mẫu thân đứng có nhánh ngang lớn (A1–A31), nạp sketch PDF tự nhận mã điểm đo, sơ đồ ống isometric, chấn tôn, khí purge.</span></li>
+    <li><time datetime="2026-11-29">29/11</time><span><b>Tính toán xưởng 4.0</b> — giao diện mới, ghim mục hay dùng, hình 3D toàn màn hình; trang web cài được như app. Trước đó: hình 3D kiểu thực tế (ánh sáng, bề mặt kim loại), hình 3D cho bảng Schedule và 12 phụ kiện rèn B16.11, danh mục tiêu chuẩn đường ống, bảng Schedule 40 / 60 / 80 / XS / 160 / XXS, măng sông 3000 – 9000#, ô tìm kiếm, thư viện 12 phụ kiện ống có hình 3D, măng sông hàn lồng 3000# (hình 3D, cách kiểm), nạp sketch PDF tự dựng hình 3D, thêm hình 3D cho 28 phép tính, trụ cắt xéo suy từ 4 điểm đo, tấm dốc xoắn quanh thân trụ, mép dốc trên thân trụ (dốc đều / cắt chéo), mẫu thân đứng có nhánh ngang lớn (A1–A31), nạp sketch PDF tự nhận mã điểm đo, sơ đồ ống isometric, chấn tôn, khí purge.</span></li>
     <li><time datetime="2026-11-29">29/11</time><span><b>PDF xưởng 1.0</b> — công cụ mới: gộp, tách, đóng dấu, đánh số trang.</span></li>
     <li><time datetime="2026-11-28">28/11</time><span><b>Vẽ CAD 2D 1.1</b> — cắt xén, bo góc, vẽ theo số gõ vào.</span></li>
   </ul>
@@ -110,6 +114,8 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 32px;color:var(--mut);font-
 <script>
 (function(){ var r=document.documentElement, b=document.getElementById('thm'), k='qcx_theme';
   try{ var s=localStorage.getItem(k); if(s==='dark'||s==='light') r.setAttribute('data-theme',s); }catch(e){}
+  var dp=null, ci=document.getElementById('cai'); window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); dp=e; ci.hidden=false; }); ci.addEventListener('click',function(){ if(dp){ dp.prompt(); dp=null; ci.hidden=true; } }); window.addEventListener('appinstalled',function(){ ci.hidden=true; });
+  if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
   b.addEventListener('click',function(){ var cur=r.getAttribute('data-theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'), n=cur==='dark'?'light':'dark'; r.setAttribute('data-theme',n); try{ localStorage.setItem(k,n); }catch(e){} });
 })();
 </script>
