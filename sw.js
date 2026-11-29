@@ -1,10 +1,20 @@
 // Bo cong cu QC xuong - luu san cac trang de mo duoc khi mat mang.
-// Cach hoat dong: co mang thi lay ban moi nhat va cap nhat kho luu; mat mang thi dung ban da luu.
-const KHO = 'qcx-v1';
+// Cach hoat dong: thu lay ban moi tren mang trong 3 giay; mang cham hoac mat mang thi dung ngay ban da luu
+// (ban moi van duoc tai ngam va luu lai cho lan mo sau).
+const KHO = 'qcx-v1', CHO_MS = 3000;
 const TRANG = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'cong-cu/tinh-toan.html', 'cong-cu/marking-pro.html', 'cong-cu/pdf-xuong.html', 'cong-cu/ve-cad.html', 'cong-cu/thep-3d.html', 'cong-cu/nha-3d.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(KHO).then(c => Promise.all(TRANG.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== KHO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  e.respondWith(fetch(r).then(res => { if (res && res.ok) { const cp = res.clone(); caches.open(KHO).then(c => c.put(r, cp)); } return res; }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('index.html'))));
+  e.respondWith((async () => {
+    const kho = await caches.open(KHO), daLuu = await kho.match(r, { ignoreSearch: true });
+    const mang = fetch(r).then(res => { if (res && res.ok) kho.put(r, res.clone()); return res; });
+    if (!daLuu) return mang.catch(() => kho.match('index.html'));
+    const cho = new Promise(ok => setTimeout(() => ok(null), CHO_MS));
+    const kq = await Promise.race([mang.catch(() => null), cho]);
+    if (kq && kq.ok) return kq;
+    e.waitUntil(mang.catch(() => null));
+    return daLuu;
+  })());
 });
