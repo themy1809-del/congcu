@@ -5,7 +5,7 @@ Năm công cụ chạy ngay trên trình duyệt, không cần máy chủ, khôn
 | File | Công cụ | Phiên bản |
 |---|---|---|
 | `cong-cu/marking-pro.html` | Marking Pro — đánh dấu bản vẽ (ảnh / PDF): kích thước đúng tỉ lệ, sai lệch (+1) (−1), vết cắt A-A, ký hiệu hàn, weld map, dấu ĐẠT / NCR, bảng kích thước | 3.0 |
-| `cong-cu/tinh-toan.html` | Tính toán xưởng — sketch kiểm tra có phiếu đo và hình 3D tương tác, khai triển, đường ống, khối lượng thép, hàn & QC, hình học, tiêu chuẩn, tra cứu, máy tính | 3.27 |
+| `cong-cu/tinh-toan.html` | Tính toán xưởng — sketch kiểm tra có phiếu đo và hình 3D tương tác, khai triển, đường ống, khối lượng thép, hàn & QC, hình học, tiêu chuẩn, tra cứu, máy tính | 3.28 |
 | `cong-cu/thep-3d.html` | Thép 3D — dựng khung kết cấu thép theo lưới trục | 1.0 |
 | `cong-cu/nha-3d.html` | Nhà 3D — vẽ mặt bằng 2D, dựng phối cảnh 3D | 1.0 |
 | `cong-cu/ve-cad.html` | Vẽ CAD 2D — vẽ sketch theo số, bắt điểm, kích thước, sao chép / đối xứng / xoay / cắt xén / bo góc, mở / xuất DXF | 1.1 |

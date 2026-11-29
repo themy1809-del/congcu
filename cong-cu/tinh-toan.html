@@ -56,7 +56,7 @@
   @media print{header,nav,.left,.acts{display:none}.wrap{display:block}body{background:#fff}}
 </style></head>
 <body>
-<header><h1>Tính toán xưởng</h1><span class="v" title="Phiên bản 3.27 — 29/11/2026">v3.27</span><span style="opacity:.9;font-size:13px">Khai triển · đường ống · thép · hàn &amp; QC · hình học 2D / 3D · tra cứu · máy tính — có hình 3D xoay được, chạy không cần mạng</span></header>
+<header><h1>Tính toán xưởng</h1><span class="v" title="Phiên bản 3.28 — 29/11/2026">v3.28</span><span style="opacity:.9;font-size:13px">Khai triển · đường ống · thép · hàn &amp; QC · hình học 2D / 3D · tra cứu · máy tính — có hình 3D xoay được, chạy không cần mạng</span></header>
 <nav id="groups" role="tablist" aria-label="Nhóm công cụ"></nav>
 <div class="wrap">
   <div class="card left">
@@ -261,6 +261,17 @@
           polys:[{pts:circle(Rr),closed:true},{pts:circle(ri),closed:true,thin:true},{pts:[[-rb,Math.sqrt(Rr*Rr-rb*rb)],[-rb,Lb],[rb,Lb],[rb,Math.sqrt(Rr*Rr-rb*rb)]]},{pts:rect(ex-Rr,0,ex+Rr,H),closed:true},{pts:rect(ex+Rr,hb-rb,ex+Lb,hb+rb),closed:true}],
           dims:[{a:[0,-Rr],b:[0,Lb],t:'A27',p:0.75},{a:[-rb,Lb],b:[0,-Rr],t:'A25',dash:true,p:0.25},{a:[rb,Lb],b:[0,-Rr],t:'A26',dash:true,p:0.25},{a:[ex-Rr*1.1,0],b:[ex-Rr*1.1,H],t:'A11'},{a:[ex+Rr,H],b:[ex-Rr+t,0],t:'A16',dash:true,p:0.3},{a:[ex-Rr,H],b:[ex+Rr-t,0],t:'A15',dash:true,p:0.3},{a:[ex+Lb*1.04,0],b:[ex+Lb*1.04,hb],t:'A28'},{a:[ex,H*1.05],b:[ex+Lb,H*1.05],t:'A23'}],
           chk, d3x:d3, s3:[{a:circ(Rr,0),b:circ(Rr,H)},{a:sad,b:ringC([0,Lb,hb],X3,Z3,rb),c:ORG},{a:circ(Rr*1.07,-H*0.004),b:circ(Rr*1.07,0),c:GRY},{a:circ(Rr*1.07,0),b:circ(ri,0),c:GRY}]}; }},
+    kRamp:{g:'skt',name:'Mép dốc trên thân trụ: dốc đều hoặc cắt chéo',
+      fields:[['kind','Kiểu mép dốc','','sel',['Dốc đều quanh thân (đường xoắn)','Cắt chéo bằng mặt phẳng'],'Dốc đều quanh thân (đường xoắn)'],['D','Đường kính tại mặt đo (thường là ngoài)','mm','req'],['hs','Chiều cao cạnh ngắn','mm','req'],['hl','Chiều cao cạnh dài','mm','req'],['A','Góc quét từ cạnh ngắn tới cạnh dài (dốc đều; để trống = 360°)','°',''],['N','Số khoảng chia','khoảng','req'],['tol','Dung sai chung ± (điền sẵn vào phiếu)','mm',''],CLS],
+      note:'Hai trường hợp <b>khác nhau</b>, đừng nhầm. <b>Dốc đều quanh thân (đường xoắn):</b> trên tấm khai triển mép là một <b>đường thẳng</b>, chiều cao tăng đều theo cung: h = ngắn + (dài − ngắn) × góc ÷ góc quét. <b>Cắt chéo bằng mặt phẳng</b> (đầu ống vát): trên tấm khai triển mép là <b>đường hình sin</b>, cạnh ngắn và cạnh dài cách nhau 180°: h = (dài + ngắn) ÷ 2 − (dài − ngắn) ÷ 2 × cos(góc). Bảng cho chiều cao tại từng điểm chia và cung cộng dồn (đo bằng thước dây quấn trên mặt đo) để lấy dấu và kiểm. Kiểm nhanh dốc đều: căng dây trên tấm phẳng trước khi cuốn — mép phải sát dây.',
+      demo:{kind:'Dốc đều quanh thân (đường xoắn)',D:2000,hs:400,hl:1600,A:360,N:8,tol:3},
+      calc(v){ const {D,hs,hl,N}=v, hel=/^Dốc/.test(v.kind), A=hel?(v.A>0?v.A:360):360; need(D>0&&hs>=0&&hl>0&&N>=2&&N<=72&&Number.isInteger(N),'Hãy nhập D, hai chiều cao và số khoảng chia (số nguyên 2 – 72).'); need(hl>hs,'Cạnh dài phải lớn hơn cạnh ngắn.'); need(A<=360,'Góc quét không quá 360 độ.');
+        const arcT=PI*D*A/360, dh=hl-hs, chk=[], pts=[], hAt=q=>hel?hs+dh*q/A:(hl+hs)/2-dh/2*Math.cos(q*D2R), top=[], bot=[], n3=48;
+        for(let i=0;i<=N;i++){ const q=A*i/N, h=hAt(q); chk.push(['H'+i,'Chiều cao tại '+r2(q)+'° (cung '+f2(PI*D*q/360)+' mm)','Thước lá / thước dây dọc đường sinh, từ mặt chuẩn (đáy) lên mép dốc',r2(h)]); }
+        for(let i=0;i<=120;i++){ const q=A*i/120; pts.push([PI*D*q/360,hAt(q)]); }
+        for(let i=0;i<n3;i++){ const q=A*i/(hel&&A<360?n3-1:n3), c=Math.cos(q*D2R)*D/2, sn=Math.sin(q*D2R)*D/2; bot.push([c,sn,0]); top.push([c,sn,hAt(q)]); }
+        const kv=hel?[['Độ dốc theo cung',f2(dh/arcT*100)+' % ('+f2(Math.atan2(dh,arcT)/D2R)+'°)'],['Mỗi khoảng chia tăng',f2(dh/N)+' mm'],['Cung mỗi khoảng',f2(arcT/N)+' mm'],['Chiều dài mép dốc (đường xoắn)',f2(Math.hypot(arcT,dh))+' mm'],['Cung từ cạnh ngắn tới cạnh dài',f2(arcT)+' mm']]:[['Góc cắt so với mặt vuông góc trục',f2(Math.atan2(dh,D)/D2R)+'°'],['Chiều cao tại 90° và 270°',f2((hl+hs)/2)+' mm'],['Cung mỗi khoảng',f2(arcT/N)+' mm'],['Chu vi tại mặt đo',f2(PI*D)+' mm'],['Trục dài elip mặt cắt',f2(Math.hypot(D,dh))+' mm']];
+        return {title:hel?'Tấm khai triển — mép dốc đều là đường thẳng':'Tấm khai triển — mép cắt chéo là đường hình sin', kv, polys:[{pts:[[0,0],[arcT,0]]},{pts},{pts:[[0,0],[0,hAt(0)]]},{pts:[[arcT,0],[arcT,hAt(A)]]}], ticks:chk.map((c,i)=>({x:arcT*i/N,y0:0,y1:hAt(A*i/N),label:c[0]+' = '+f2(hAt(A*i/N))})), chk, s3:[{a:bot,b:top,open:hel&&A<360}]}; }},
     kCyl:{g:'skt',name:'Thân ống trụ (đoạn vỏ cuốn)',
       fields:[['D','Đường kính ngoài D','mm','req'],['L','Chiều dài L','mm','req'],['t','Chiều dày t','mm',''],['tol','Dung sai chung ± (điền sẵn vào phiếu)','mm',''],CLS,['ov','Độ ôvan cho phép (Dmax − Dmin)','mm','']],
       note:'Đoạn vỏ trụ cuốn từ tấm. Kiểm chu vi và đường kính 4 hướng ở cả hai đầu, chiều dài 4 đường sinh (chênh nhau là đầu ống không vuông), hai đường chéo trên tấm khai triển trước khi cuốn.',demo:{D:4000,L:2500,t:12,tol:5,ov:20},
