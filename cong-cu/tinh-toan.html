@@ -56,7 +56,7 @@
   @media print{header,nav,.left,.acts{display:none}.wrap{display:block}body{background:#fff}}
 </style></head>
 <body>
-<header><h1>Tính toán xưởng</h1><span class="v" title="Phiên bản 3.25 — 29/11/2026">v3.25</span><span style="opacity:.9;font-size:13px">Khai triển · đường ống · thép · hàn &amp; QC · hình học 2D / 3D · tra cứu · máy tính — có hình 3D xoay được, chạy không cần mạng</span></header>
+<header><h1>Tính toán xưởng</h1><span class="v" title="Phiên bản 3.26 — 29/11/2026">v3.26</span><span style="opacity:.9;font-size:13px">Khai triển · đường ống · thép · hàn &amp; QC · hình học 2D / 3D · tra cứu · máy tính — có hình 3D xoay được, chạy không cần mạng</span></header>
 <nav id="groups" role="tablist" aria-label="Nhóm công cụ"></nav>
 <div class="wrap">
   <div class="card left">
@@ -1223,6 +1223,7 @@
       const cnt={}; codes.forEach(c=>{ if(c.n) cnt[c.n.v]=(cnt[c.n.v]||0)+1; });
       codes.forEach(c=>{ const L=c.code[0]==='L', P=c.code[0]==='P'; out.push({code:c.code,nom:(L||P)?null:(c.n?c.n.v:null),ang:c.ang,type:L?'Level':P?'Plumb':(c.n&&plan&&cnt[c.n.v]>=3)?'Đường kính':(c.n&&c.n.ob)?'Đường chéo':'Kích thước',note:'',pg:pi}); });
       if(plan){ const ac={}; angs.forEach(a=>{ ac[a.v]=(ac[a.v]||0)+1; }); const std=[0,45,90,135,180,225,270,315], base=Math.min(...[0,90,180].map(a=>ac[a]||0)), mis=std.filter(a=>!ac[a]), dup=std.filter(a=>(ac[a]||0)>base); if(base>0&&mis.length&&dup.length) iss.push(['Lỗi','Trang '+(pi+1)+' ('+pg.file+'): không có nhãn góc '+mis.map(a=>a+'°').join(', ')+', trong khi nhãn '+dup.map(a=>a+'°').join(', ')+' xuất hiện '+ac[dup[0]]+' lần (các góc khác '+base+' lần).','Nhiều khả năng vị trí '+mis.map(a=>a+'°').join(', ')+' đang bị ghi nhầm thành '+dup.map(a=>a+'°').join(', ')+' — sửa lại nhãn góc trên hình tròn.']); } });
+    out.filter(r=>r.type==='Chu vi'&&r.nom).forEach(c=>{ const d=c.nom/PI, m=out.filter(r=>r.type!=='Chu vi'&&r.type!=='Level'&&r.type!=='Plumb'&&r.nom&&Math.abs(r.nom-d)<=1.5); if(m.length>=2) m.forEach(r=>{ r.type='Đường kính'; }); });
     return {rows:out,iss,hasTol,nText,nPage:pages.length}; }
   const skLine=r=>[r.code,r.nom!=null?String(r.nom).replace('.',','):'',r.ang!=null?r.ang:'',r.type,r.note+(r.pg!=null?(r.note?' · ':'')+'tr.'+(r.pg+1):'')].join(' ; ');
   function skParse(txt){ return String(txt||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{ const p=l.split(';').map(x=>x.trim()); return {code:(p[0]||'').toUpperCase(),nom:p[1]?num(p[1]):null,ang:p[2]!==''&&p[2]!=null&&!isNaN(+p[2])?+p[2]:null,type:HOW[p[3]]?p[3]:'Kích thước',note:p[4]||''}; }).filter(r=>r.code); }
