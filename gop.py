@@ -1,0 +1,65 @@
+import io, base64
+apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/marking-pro.html'),
+      ('kt','Tính toán xưởng','Khai triển, ống, thép, hình học','cong-cu/tinh-toan.html'),
+      ('t3','Thép 3D','Dựng khung kết cấu thép','cong-cu/thep-3d.html'),
+      ('n3','Nhà 3D','Vẽ mặt bằng 2D, dựng phối cảnh 3D','cong-cu/nha-3d.html'),
+      ('cad','Vẽ CAD 2D','Vẽ sketch 2D kiểu CAD, mở và xuất DXF','cong-cu/ve-cad.html')]
+tabs='<button class="tb" role="tab" data-a="home" aria-selected="true">Trang chủ</button>'+''.join('<button class="tb" role="tab" data-a="%s" aria-selected="false" title="%s">%s</button>'%(a[0],a[2],a[1]) for a in apps)
+data=''.join('<script type="application/octet-stream" id="src_%s">%s</script>\n'%(a[0],base64.b64encode(io.open(a[3],'rb').read()).decode()) for a in apps)
+html='''<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bộ công cụ QC xưởng — Marking · Tính toán · Thép 3D · Nhà 3D</title>
+<style>
+  html,body{height:100%;margin:0} body{display:flex;flex-direction:column;background:#1e2126;color:#e6e9ee;font:14px/1.4 "Segoe UI",Arial,sans-serif}
+  .bar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#15171b;border-bottom:1px solid #3a4048;flex-wrap:wrap}
+  .bar b{margin-right:8px} .v{font-size:11px;color:#a3adba;border:1px solid #3a4048;border-radius:20px;padding:1px 8px;margin-right:8px}
+  .tb{background:#282c33;color:#e6e9ee;border:1px solid #3a4048;border-radius:8px;padding:7px 14px;cursor:pointer;min-height:36px;font:inherit}
+  .tb[aria-selected=true]{background:#2f6fd6;border-color:#4c8dff;color:#fff;font-weight:600}
+  .tb:focus-visible{outline:2px solid #4c8dff;outline-offset:2px}
+  #stage{flex:1;position:relative;min-height:0} #stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#1e2126}
+  #home{position:absolute;inset:0;overflow:auto;padding:28px 18px}
+  #home h1{font-size:22px;margin:0 0 4px;text-align:center} #home p.sub{color:#a3adba;text-align:center;margin:0 0 22px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;max-width:1100px;margin:0 auto}
+  .cd{background:#282c33;border:1px solid #3a4048;border-radius:14px;padding:18px;text-align:left;color:#e6e9ee;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:8px;min-height:230px}
+  .cd:hover{border-color:#4c8dff;background:#2d323a} .cd:focus-visible{outline:2px solid #4c8dff;outline-offset:2px}
+  .cd svg{width:54px;height:54px;color:#6ea4ff} .cd h2{font-size:18px;margin:0} .cd span{color:#a3adba;font-size:13px;line-height:1.5}
+  .cd b.go{margin-top:auto;color:#6ea4ff;font-size:14px}
+  .foot{max-width:1100px;margin:22px auto 0;color:#a3adba;font-size:12.5px;text-align:center;line-height:1.6}
+  @media (pointer:coarse){.tb{min-height:44px}}
+</style></head><body>
+<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 29/11/2026: Marking Pro 3.0 · Tính toán xưởng 3.21 · Thép 3D 1.0 · Nhà 3D 1.0 · Vẽ CAD 2D 1.1">gộp 28/11</span>__TABS__</div>
+<div id="stage"><div id="home">
+  <h1>Bộ công cụ QC xưởng</h1><p class="sub">Chọn công cụ muốn dùng. Tất cả chạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu.</p>
+  <div class="cards">
+    <button class="cd" data-a="mp"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="8" width="36" height="30" rx="3"/><path d="M12 30h14M12 30v-4M26 30v-4"/><circle cx="33" cy="18" r="5"/><path d="M29 22l-7 6"/></svg>
+      <h2>Vẽ marking bản vẽ</h2><span>Marking Pro 3.0 — mở ảnh / PDF bản vẽ rồi đánh dấu: kích thước đúng tỉ lệ, sai lệch (+1) (−1), vết cắt A-A, ký hiệu hàn, weld map có trạng thái, dấu ĐẠT / NCR, bảng kích thước, xuất PNG / PDF.</span><b class="go">Mở Marking Pro →</b></button>
+    <button class="cd" data-a="t3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40V18l16-8 16 8v22"/><path d="M8 18l16 8 16-8M24 26v16M8 30l16 8 16-8"/></svg>
+      <h2>Vẽ 3D kết cấu thép</h2><span>Thép 3D 1.0 — dựng khung theo lưới trục và cao độ: cột, dầm, giằng, bản mã, số mối hàn, kích thước; xoay xem 3D, thống kê chiều dài và khối lượng, xuất ảnh và bảng.</span><b class="go">Mở Thép 3D →</b></button>
+    <button class="cd" data-a="kt"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4"/><rect x="14" y="10" width="20" height="8" rx="1.5"/><path d="M15 25h3M23 25h3M31 25h3M15 31h3M23 31h3M31 31h3M15 37h3M23 37h3M31 37h3"/></svg>
+      <h2>Công cụ tính toán</h2><span>Tính toán xưởng 3.21 — 80 phép tính và bảng tra: <b>sketch kiểm tra có phiếu đo</b>, khai triển ống / nón / cút / vuông ra tròn, đường ống, khối lượng thép, hàn &amp; QC, hình học 2D và không gian, tiêu chuẩn (ASME VIII, ISO 13920), bảng tra, máy tính khoa học.</span><b class="go">Mở công cụ tính toán →</b></button>
+    <button class="cd" data-a="n3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 24L24 9l18 15"/><path d="M11 21v19h26V21"/><path d="M20 40V29h8v11M30 25h4v4h-4z"/></svg>
+      <h2>Vẽ nhà 2D lên 3D</h2><span>Nhà 3D 1.0 — vẽ mặt bằng tường trên lưới, đặt cửa đi và cửa sổ, chọn số tầng và kiểu mái; phối cảnh 3D dựng ngay bên cạnh, xoay xem, xuất ảnh, thống kê diện tích sàn và tường.</span><b class="go">Mở Nhà 3D →</b></button>
+    <button class="cd" data-a="cad"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 41h34M7 41V7"/><path d="M13 35l9-18 8 10 9-14"/><circle cx="22" cy="17" r="2.5"/><circle cx="30" cy="27" r="2.5"/></svg>
+      <h2>Vẽ sketch kiểu CAD</h2><span>Vẽ CAD 2D 1.1 — đường, chữ nhật, tròn, cung, kích thước, chữ; sao chép, đối xứng, xoay, cắt xén, bo góc; vẽ theo số gõ vào (1500, 1500&lt;30, @200,100), bắt điểm, khoá vuông góc, ba kiểu nét; mở file DXF (kể cả bản khai triển từ công cụ tính toán) và xuất DXF, ảnh.</span><b class="go">Mở Vẽ CAD 2D →</b></button>
+  </div>
+  <div class="foot">Mỗi công cụ giữ nguyên việc đang làm khi anh chuyển qua lại bằng thanh trên cùng. Kết quả tính là hình học lý thuyết — kiểm lại trước khi cắt thép.</div>
+</div></div>
+__DATA__
+<script>
+"use strict";
+(function(){ const st=document.getElementById('stage'), fr={};
+  const home=document.getElementById('home');
+  function open(a){ document.querySelectorAll('.tb').forEach(b=>b.setAttribute('aria-selected',b.dataset.a===a));
+    if(a==='home'){ for(const k in fr) fr[k].style.display='none'; home.style.display='block'; return; }
+    home.style.display='none';
+    if(!fr[a]){ const b64=document.getElementById('src_'+a).textContent, bin=atob(b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+      const f=document.createElement('iframe'); f.title=document.querySelector('.tb[data-a="'+a+'"]').textContent; f.setAttribute('allow','clipboard-read; clipboard-write');
+      f.srcdoc=new TextDecoder('utf-8').decode(u); st.appendChild(f); fr[a]=f; }
+    for(const k in fr) fr[k].style.display=(k===a)?'block':'none';
+    setTimeout(()=>{ try{ fr[a].contentWindow.focus(); fr[a].contentWindow.dispatchEvent(new Event('resize')); }catch(e){} },60); }
+  document.querySelector('.bar').addEventListener('click',e=>{ const b=e.target.closest('.tb'); if(b) open(b.dataset.a); });
+  home.addEventListener('click',e=>{ const b=e.target.closest('.cd'); if(b) open(b.dataset.a); });
+  open('home'); window.__bct={open,fr};
+})();
+</script></body></html>'''.replace('__TABS__',tabs).replace('__DATA__',data)
+io.open('ban-gop/Bo-Cong-Cu-QC.html','w',encoding='utf-8').write(html); print(len(html))

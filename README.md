@@ -1,0 +1,38 @@
+# Bộ công cụ QC xưởng
+
+Năm công cụ chạy ngay trên trình duyệt, không cần máy chủ, không gửi dữ liệu đi đâu.
+
+| File | Công cụ | Phiên bản |
+|---|---|---|
+| `cong-cu/marking-pro.html` | Marking Pro — đánh dấu bản vẽ (ảnh / PDF): kích thước đúng tỉ lệ, sai lệch (+1) (−1), vết cắt A-A, ký hiệu hàn, weld map, dấu ĐẠT / NCR, bảng kích thước | 3.0 |
+| `cong-cu/tinh-toan.html` | Tính toán xưởng — sketch kiểm tra có phiếu đo và hình 3D tương tác, khai triển, đường ống, khối lượng thép, hàn & QC, hình học, tiêu chuẩn, tra cứu, máy tính | 3.21 |
+| `cong-cu/thep-3d.html` | Thép 3D — dựng khung kết cấu thép theo lưới trục | 1.0 |
+| `cong-cu/nha-3d.html` | Nhà 3D — vẽ mặt bằng 2D, dựng phối cảnh 3D | 1.0 |
+| `cong-cu/ve-cad.html` | Vẽ CAD 2D — vẽ sketch theo số, bắt điểm, kích thước, sao chép / đối xứng / xoay / cắt xén / bo góc, mở / xuất DXF | 1.1 |
+
+## Cách dùng
+
+- Mở trực tiếp từng file trong `cong-cu/` bằng Chrome hoặc Edge.
+- Gộp cả năm thành một file có trang chủ: `python3 gop.py` → ra `ban-gop/Bo-Cong-Cu-QC.html`.
+
+## Kiểm tra trước khi giao
+
+```bash
+node kiem-tra/kiem_tra.js
+```
+
+Phải ra `DAT HET`. Bài kiểm chạy mọi phép tính với số ví dụ và so các số đối chiếu đã biết
+(cắt chéo ống trùng app mẫu, tê vuông, co ba đoạn, đốt co, nón hai tầng).
+
+## Lưu ý quan trọng về số liệu
+
+- Kết quả khai triển và phiếu đo là **hình học lý thuyết**: chưa trừ khe hở lắp, mép vát, hệ số cuốn tấm dày.
+- Các **bảng tra và bảng dung sai** (bu lông, ống, thép H, ISO 13920, ISO 2768-1) phần lớn là số nhập tay,
+  **chưa đối chiếu đủ với bản tiêu chuẩn gốc** — mức đối chiếu ghi ngay trong từng bảng. Kiểm lại trước khi dùng để nghiệm thu.
+- Công thức ASME VIII Div. 1 và phép tính dầm chỉ để ước lượng, không thay bản tính thiết kế được duyệt.
+- Phiếu đã lưu nằm trong trình duyệt của từng máy; dùng "Xuất tất cả ra file" để sao lưu.
+- Repo này nên để **riêng tư**: phiếu đo, tiêu chí nghiệm thu của dự án và tên người không đưa lên nơi công khai.
+
+## Thư viện bên thứ ba (nhúng sẵn trong file)
+
+three.js r149 (MIT) trong Thép 3D và Nhà 3D; jsPDF, pdf.js, JSZip, docx-preview, TensorFlow.js trong Marking Pro — giữ nguyên giấy phép của từng thư viện.

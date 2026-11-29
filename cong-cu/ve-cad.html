@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vẽ sketch 2D — kiểu CAD</title>
+<style>
+  :root{--bg:#1e2126;--panel:#282c33;--panel2:#30353d;--line:#3a4048;--txt:#e6e9ee;--muted:#a3adba;--accent:#4c8dff;--accent2:#2f6fd6;--danger:#e0533d;}
+  *{box-sizing:border-box} html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+  button,input,select{font:inherit} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .brand{font-weight:700;font-size:15px;margin-right:8px} .brand span{color:var(--accent)}
+  .pill{font-size:11px;background:#1c1f24;border:1px solid var(--line);border-radius:20px;padding:2px 8px;color:var(--muted)}
+  .btn{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer;min-height:32px}
+  .btn:hover{background:#3a414b} .btn.on,.btn.pri{background:var(--accent2);border-color:var(--accent);color:#fff}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 3px} .sp{flex:1}
+  select{background:#1c1f24;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:32px}
+  #stage{flex:1;position:relative;min-height:0;background:#14171b}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  .bot{display:flex;gap:8px;align-items:center;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line);flex-wrap:wrap}
+  #cmd{flex:1;min-width:180px;background:#11141a;color:#e6e9ee;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-family:Consolas,monospace;min-height:34px}
+  #hint{color:var(--muted);flex:2;min-width:240px} #pos{font-family:Consolas,monospace;color:var(--muted);min-width:170px;text-align:right}
+  .chk{display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted)} .chk input{width:16px;height:16px}
+  @media (pointer:coarse){.btn,select,#cmd{min-height:44px}} @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<div class="top">
+  <div class="brand">Vẽ <span>CAD 2D</span> <span class="pill" title="Phiên bản 1.1 — 28/11/2026">v1.1</span></div>
+  <span id="tools" role="toolbar" aria-label="Công cụ vẽ" style="display:flex;gap:5px;flex-wrap:wrap"></span>
+  <div class="sep"></div>
+  <label for="ls" class="chk">Kiểu nét</label><select id="ls"><option value="0">Nét thấy (liền)</option><option value="1">Nét khuất (đứt)</option><option value="2">Đường tâm (chấm gạch)</option></select>
+  <label class="chk"><input type="checkbox" id="ortho" checked> Vuông góc (F8)</label>
+  <label class="chk"><input type="checkbox" id="snapG" checked> Lưới</label>
+  <label for="fr" class="chk">R bo</label><input id="fr" type="text" inputmode="decimal" value="50" style="width:64px;background:#1c1f24;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:32px">
+  <select id="grid" aria-label="Bước lưới"><option>1</option><option>5</option><option selected>10</option><option>50</option><option>100</option><option>500</option></select>
+  <div class="sp"></div>
+  <button class="btn" id="bUndo" title="Ctrl+Z">Hoàn tác</button><button class="btn" id="bRedo" title="Ctrl+Y">Làm lại</button><button class="btn" id="bFit">Vừa khung</button>
+  <div class="sep"></div>
+  <button class="btn" id="bNew">Mới</button><button class="btn" id="bOpen" title="Mở file .dxf hoặc file bản vẽ .json đã lưu">Mở</button><button class="btn" id="bSave">Lưu</button>
+  <input type="file" id="fOpen" accept=".dxf,.json" hidden aria-label="Chọn file bản vẽ">
+  <button class="btn pri" id="bDxf" title="Xuất DXF tỉ lệ 1:1 (mm) cho AutoCAD / FreeCAD / máy cắt">Xuất DXF</button><button class="btn pri" id="bPng">Xuất ảnh</button>
+</div>
+<div id="stage"><canvas id="cv" aria-label="Vùng vẽ"></canvas></div>
+<div class="bot"><input id="cmd" type="text" placeholder="gõ số rồi Enter: 1500 · 1500<30 · @200,100 · 0,0" aria-label="Dòng lệnh nhập số" autocomplete="off"><span id="hint"></span><span id="pos"></span></div>
+<script>
+"use strict";
+(function(){
+  const $=id=>document.getElementById(id), cv=$('cv'), g=cv.getContext('2d'), PI=Math.PI;
+  const TOOLS=[['sel','Chọn','V'],['line','Đường','L'],['rect','Chữ nhật','R'],['circle','Tròn','C'],['arc','Cung 3 điểm','A'],['dim','Kích thước','D'],['text','Chữ','T'],['move','Dời','M'],['copy','Sao chép','O'],['mirror','Đối xứng','I'],['rot','Xoay','X'],['trim','Cắt xén','K'],['fil','Bo góc','F']];
+  const HINT={sel:'Bấm vào đối tượng để chọn (giữ Shift để chọn thêm), kéo khung để chọn nhiều. Delete để xoá.',line:'Bấm điểm đầu, rồi bấm điểm tiếp — hoặc gõ chiều dài rồi Enter (đi theo hướng chuột). Gõ 1500<30 = dài 1500 góc 30°. Esc để kết thúc chuỗi.',rect:'Bấm góc thứ nhất, rồi bấm góc đối diện — hoặc gõ @rộng,cao rồi Enter.',circle:'Bấm tâm, rồi bấm một điểm trên đường tròn — hoặc gõ bán kính rồi Enter.',arc:'Bấm điểm đầu, điểm cuối, rồi một điểm nằm trên cung.',dim:'Bấm hai điểm cần ghi kích thước, rồi bấm vị trí đặt đường kích thước.',text:'Bấm vị trí đặt chữ, gõ nội dung vào dòng lệnh rồi Enter.',move:'Chọn đối tượng trước, rồi bấm điểm gốc và điểm đến — hoặc gõ @dx,dy rồi Enter.',copy:'Chọn đối tượng trước, rồi bấm điểm gốc và điểm đến (hoặc gõ @dx,dy). Bấm tiếp các điểm đến khác để chép nhiều bản; Esc để thôi.',mirror:'Chọn đối tượng trước, rồi bấm hai điểm của trục đối xứng. Bản gốc được giữ lại.',rot:'Chọn đối tượng trước, bấm tâm xoay, rồi gõ góc (độ, ngược chiều kim đồng hồ là dương) và Enter — hoặc bấm điểm thứ hai để lấy góc.',trim:'Bấm vào đoạn thẳng thừa cần cắt bỏ: phần nằm giữa hai giao điểm gần nhất (với đường, tròn khác) sẽ bị xoá.',fil:'Đặt bán kính ở ô R bo, rồi bấm lần lượt hai đường thẳng cần bo góc.'};
+  let E=[], sel=new Set(), tool='line', pts=[], mouse=[0,0], snapPt=null, uid=1, hist=[], hi=-1, box=null, pan=null, txtAt=null;
+  const V={k:0.5,ox:200,oy:400};
+  const W2S=p=>[p[0]*V.k+V.ox,-p[1]*V.k+V.oy], S2W=(x,y)=>[(x-V.ox)/V.k,-(y-V.oy)/V.k], D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const f1=n=>{ const r=Math.round(n*10)/10; return (Math.abs(r-Math.round(r))<1e-9?String(Math.round(r)):r.toFixed(1)).replace('.',','); };
+  function hint(t){ $('hint').innerHTML=t||HINT[tool]; }
+  function commit(){ hist.splice(hi+1); hist.push(JSON.stringify(E)); if(hist.length>100) hist.shift(); hi=hist.length-1; try{ localStorage.setItem('vecad',hist[hi]); }catch(e){} draw(); }
+  function undo(d){ const n=hi+d; if(n<0||n>=hist.length) return; hi=n; E=JSON.parse(hist[hi]); sel.clear(); pts=[]; draw(); }
+  function add(o){ o.id=uid++; if(o.ls==null) o.ls=+$('ls').value; E.push(o); return o; }
+  // ---------- hình học ----------
+  function arc3(a,b,m){ const d=2*(a[0]*(b[1]-m[1])+b[0]*(m[1]-a[1])+m[0]*(a[1]-b[1])); if(Math.abs(d)<1e-9) return null;
+    const ux=((a[0]*a[0]+a[1]*a[1])*(b[1]-m[1])+(b[0]*b[0]+b[1]*b[1])*(m[1]-a[1])+(m[0]*m[0]+m[1]*m[1])*(a[1]-b[1]))/d, uy=((a[0]*a[0]+a[1]*a[1])*(m[0]-b[0])+(b[0]*b[0]+b[1]*b[1])*(a[0]-m[0])+(m[0]*m[0]+m[1]*m[1])*(b[0]-a[0]))/d, c=[ux,uy], r=D(c,a);
+    let a0=Math.atan2(a[1]-uy,a[0]-ux), a1=Math.atan2(b[1]-uy,b[0]-ux), am=Math.atan2(m[1]-uy,m[0]-ux); const nm=x=>((x%(2*PI))+2*PI)%(2*PI); if(nm(am-a0)>nm(a1-a0)){ const t=a0; a0=a1; a1=t; } return {t:'arc',c,r,a0,a1}; }
+  const arcPt=(o,a)=>[o.c[0]+o.r*Math.cos(a),o.c[1]+o.r*Math.sin(a)], arcLen=o=>{ let s=o.a1-o.a0; while(s<=0) s+=2*PI; return s; };
+  function snaps(o){ if(o.t==='line') return [o.a,o.b,[(o.a[0]+o.b[0])/2,(o.a[1]+o.b[1])/2]]; if(o.t==='circle') return [o.c,[o.c[0]+o.r,o.c[1]],[o.c[0]-o.r,o.c[1]],[o.c[0],o.c[1]+o.r],[o.c[0],o.c[1]-o.r]];
+    if(o.t==='arc') return [o.c,arcPt(o,o.a0),arcPt(o,o.a1),arcPt(o,o.a0+arcLen(o)/2)]; if(o.t==='dim') return [o.a,o.b]; return [o.p]; }
+  function distTo(o,p){ if(o.t==='line'){ const dx=o.b[0]-o.a[0], dy=o.b[1]-o.a[1], L=dx*dx+dy*dy, t=L?Math.max(0,Math.min(1,((p[0]-o.a[0])*dx+(p[1]-o.a[1])*dy)/L)):0; return D(p,[o.a[0]+t*dx,o.a[1]+t*dy]); }
+    if(o.t==='circle') return Math.abs(D(p,o.c)-o.r); if(o.t==='arc'){ let a=Math.atan2(p[1]-o.c[1],p[0]-o.c[0])-o.a0; while(a<0) a+=2*PI; return a<=arcLen(o)?Math.abs(D(p,o.c)-o.r):Math.min(D(p,arcPt(o,o.a0)),D(p,arcPt(o,o.a1))); }
+    if(o.t==='dim'){ const q=dimGeo(o); return distTo({t:'line',a:q.p1,b:q.p2},p); } return D(p,o.p)-(o.h||30)*0.5; }
+  function dimGeo(o){ const L=D(o.a,o.b)||1, ux=(o.b[0]-o.a[0])/L, uy=(o.b[1]-o.a[1])/L, nx=-uy, ny=ux; return {L,ux,uy,nx,ny,p1:[o.a[0]+nx*o.off,o.a[1]+ny*o.off],p2:[o.b[0]+nx*o.off,o.b[1]+ny*o.off]}; }
+  function moveEnt(o,dx,dy){ for(const k of ['a','b','c','p']) if(o[k]){ o[k]=[o[k][0]+dx,o[k][1]+dy]; } }
+  function bounds(L){ let x0=1e99,x1=-1e99,y0=1e99,y1=-1e99; const up=p=>{ x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); y0=Math.min(y0,p[1]); y1=Math.max(y1,p[1]); };
+    for(const o of L){ if(o.t==='circle'||o.t==='arc'){ up([o.c[0]-o.r,o.c[1]-o.r]); up([o.c[0]+o.r,o.c[1]+o.r]); } else if(o.t==='dim'){ const q=dimGeo(o); up(o.a); up(o.b); up(q.p1); up(q.p2); } else snaps(o).forEach(up); } return x1<x0?null:{x0,x1,y0,y1}; }
+  // ---------- bắt điểm ----------
+  function resolve(sx,sy,from){ const w=S2W(sx,sy); let best=null, bd=11; for(const o of E) for(const p of snaps(o)){ const s=W2S(p), d=Math.hypot(s[0]-sx,s[1]-sy); if(d<bd){ bd=d; best=p; } }
+    snapPt=best; let p=best?best.slice():w; if(!best&&$('snapG').checked){ const st=+$('grid').value; p=[Math.round(w[0]/st)*st,Math.round(w[1]/st)*st]; }
+    if(!best&&from&&$('ortho').checked&&(tool==='line'||tool==='move'||tool==='copy')){ if(Math.abs(p[0]-from[0])>=Math.abs(p[1]-from[1])) p[1]=from[1]; else p[0]=from[0]; } return p; }
+  // ---------- vẽ ----------
+  const DASH=[[],[10,6],[18,5,3,5]];
+  function drawEnt(c,o,k,T,col,scale){ c.strokeStyle=col; c.fillStyle=col; c.lineWidth=(o.ls===0?1.6:1)*(scale||1); c.setLineDash(DASH[o.ls||0].map(x=>x*(scale||1)));
+    if(o.t==='line'){ const a=T(o.a), b=T(o.b); c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.stroke(); }
+    else if(o.t==='circle'){ const s=T(o.c); c.beginPath(); c.arc(s[0],s[1],o.r*k,0,2*PI); c.stroke(); }
+    else if(o.t==='arc'){ const s=T(o.c); c.beginPath(); c.arc(s[0],s[1],o.r*k,-o.a0,-o.a1,true); c.stroke(); }
+    else if(o.t==='text'){ c.setLineDash([]); c.font=Math.max(9,(o.h||30)*k)+'px Arial'; c.textAlign='left'; c.textBaseline='alphabetic'; const s=T(o.p); c.fillText(o.s,s[0],s[1]); }
+    else if(o.t==='dim'){ c.setLineDash([]); c.lineWidth=1*(scale||1); const q=dimGeo(o), a=T(o.a), b=T(o.b), p1=T(q.p1), p2=T(q.p2), ex=Math.sign(o.off||1)*8*(scale||1); c.beginPath();
+      c.moveTo(a[0],a[1]); c.lineTo(p1[0]+q.nx*ex,p1[1]-q.ny*ex); c.moveTo(b[0],b[1]); c.lineTo(p2[0]+q.nx*ex,p2[1]-q.ny*ex); c.moveTo(p1[0],p1[1]); c.lineTo(p2[0],p2[1]); c.stroke();
+      const tk=6*(scale||1); for(const p of [p1,p2]){ c.beginPath(); c.moveTo(p[0]-(q.ux+q.nx)*tk,p[1]+(q.uy+q.ny)*tk); c.lineTo(p[0]+(q.ux+q.nx)*tk,p[1]-(q.uy+q.ny)*tk); c.stroke(); }
+      let ang=-Math.atan2(q.uy,q.ux); if(ang>PI/2+1e-9||ang<-PI/2-1e-9) ang+=PI; c.save(); c.translate((p1[0]+p2[0])/2,(p1[1]+p2[1])/2); c.rotate(ang); c.font=Math.max(10,13*(scale||1))+'px Arial'; c.textAlign='center'; c.textBaseline='bottom'; c.fillText(f1(q.L),0,-3*(scale||1)); c.restore(); } }
+  function draw(){ const r=cv.getBoundingClientRect(), dpr=Math.min(2,window.devicePixelRatio||1); if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(r.height*dpr)){ cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); }
+    g.setTransform(dpr,0,0,dpr,0,0); g.fillStyle='#14171b'; g.fillRect(0,0,r.width,r.height); g.setLineDash([]);
+    let st=+$('grid').value; while(st*V.k<8) st*=5; const a=S2W(0,r.height), b=S2W(r.width,0); g.lineWidth=1;
+    for(const [m,col] of [[1,'#1d2127'],[5,'#272c34']]){ const s=st*m; g.strokeStyle=col; g.beginPath(); for(let x=Math.floor(a[0]/s)*s;x<=b[0];x+=s){ const X=x*V.k+V.ox; g.moveTo(X,0); g.lineTo(X,r.height); } for(let y=Math.floor(a[1]/s)*s;y<=b[1];y+=s){ const Y=-y*V.k+V.oy; g.moveTo(0,Y); g.lineTo(r.width,Y); } g.stroke(); }
+    g.strokeStyle='#5b6675'; g.beginPath(); g.moveTo(V.ox,0); g.lineTo(V.ox,r.height); g.moveTo(0,V.oy); g.lineTo(r.width,V.oy); g.stroke();
+    for(const o of E) drawEnt(g,o,V.k,W2S,sel.has(o.id)?'#ff9f43':(o.t==='dim'||o.t==='text'?'#5eead4':o.ls===2?'#f87171':'#e6e9ee'));
+    // xem trước
+    g.setLineDash([5,4]); g.strokeStyle='#4c8dff'; g.lineWidth=1.4; const m=mouse, P=pts;
+    if(P.length){ const s0=W2S(P[0]), sm=W2S(m); g.beginPath();
+      if(tool==='line'||tool==='move'||tool==='copy'||tool==='mirror'||tool==='rot'||(tool==='dim'&&P.length===1)||(tool==='arc'&&P.length===1)){ g.moveTo(s0[0],s0[1]); g.lineTo(sm[0],sm[1]); }
+      else if(tool==='rect'){ g.rect(Math.min(s0[0],sm[0]),Math.min(s0[1],sm[1]),Math.abs(sm[0]-s0[0]),Math.abs(sm[1]-s0[1])); }
+      else if(tool==='circle'){ g.arc(s0[0],s0[1],D(P[0],m)*V.k,0,2*PI); }
+      g.stroke(); g.setLineDash([]);
+      if(tool==='arc'&&P.length===2){ const o=arc3(P[0],P[1],m); if(o) drawEnt(g,Object.assign(o,{ls:0}),V.k,W2S,'#4c8dff'); }
+      if(tool==='dim'&&P.length===2){ const L=D(P[0],P[1])||1, nx=-(P[1][1]-P[0][1])/L, ny=(P[1][0]-P[0][0])/L; drawEnt(g,{t:'dim',a:P[0],b:P[1],off:(m[0]-P[0][0])*nx+(m[1]-P[0][1])*ny},V.k,W2S,'#4c8dff'); }
+      if(tool==='line'||tool==='circle'||tool==='move'||tool==='copy'||tool==='rot'){ g.fillStyle='#4c8dff'; g.font='bold 13px Arial'; g.textAlign='left'; const L=D(P[0],m), an=Math.atan2(m[1]-P[0][1],m[0]-P[0][0])*180/PI; g.fillText(f1(L)+(tool==='circle'?' (R)':'  <'+f1(an)+'°'),sm[0]+12,sm[1]-10); }
+      else if(tool==='rect'){ g.fillStyle='#4c8dff'; g.font='bold 13px Arial'; g.textAlign='left'; g.fillText(f1(Math.abs(m[0]-P[0][0]))+' × '+f1(Math.abs(m[1]-P[0][1])),sm[0]+12,sm[1]-10); } }
+    g.setLineDash([]); if(box){ g.strokeStyle='#4c8dff'; g.fillStyle='rgba(76,141,255,.12)'; g.fillRect(box.x,box.y,box.w,box.h); g.strokeRect(box.x,box.y,box.w,box.h); }
+    if(snapPt){ const s=W2S(snapPt); g.strokeStyle='#ffd23d'; g.lineWidth=2; g.strokeRect(s[0]-6,s[1]-6,12,12); }
+    $('pos').textContent='X '+f1(mouse[0])+'   Y '+f1(mouse[1])+'   · '+E.length+' đối tượng'; }
+  // ---------- thao tác ----------
+  // ---------- biến đổi: sao chép, đối xứng, xoay, cắt xén, bo góc ----------
+  const clone=o=>{ const c=JSON.parse(JSON.stringify(o)); delete c.id; return c; }, selL=()=>E.filter(o=>sel.has(o.id));
+  function rotEnt(o,c,a){ const f=p=>{ const dx=p[0]-c[0], dy=p[1]-c[1]; return [c[0]+dx*Math.cos(a)-dy*Math.sin(a),c[1]+dx*Math.sin(a)+dy*Math.cos(a)]; }; for(const k of ['a','b','c','p']) if(o[k]) o[k]=f(o[k]); if(o.t==='arc'){ o.a0+=a; o.a1+=a; } }
+  function mirEnt(o,p1,p2){ const dx=p2[0]-p1[0], dy=p2[1]-p1[1], L=dx*dx+dy*dy, f=p=>{ const t=((p[0]-p1[0])*dx+(p[1]-p1[1])*dy)/L, fx=p1[0]+t*dx, fy=p1[1]+t*dy; return [2*fx-p[0],2*fy-p[1]]; }; for(const k of ['a','b','c','p']) if(o[k]) o[k]=f(o[k]);
+    if(o.t==='arc'){ const ph=Math.atan2(dy,dx), n0=2*ph-o.a1, n1=2*ph-o.a0; o.a0=n0; o.a1=n1; } if(o.t==='dim') o.off=-o.off; }
+  function lineHits(o){ const T=[], ax=o.a[0], ay=o.a[1], dx=o.b[0]-ax, dy=o.b[1]-ay; for(const q of E){ if(q===o) continue;
+      if(q.t==='line'){ const ex=q.b[0]-q.a[0], ey=q.b[1]-q.a[1], den=dx*ey-dy*ex; if(Math.abs(den)<1e-12) continue; const t=((q.a[0]-ax)*ey-(q.a[1]-ay)*ex)/den, u=((q.a[0]-ax)*dy-(q.a[1]-ay)*dx)/den; if(u>=-1e-9&&u<=1+1e-9&&t>1e-9&&t<1-1e-9) T.push(t); }
+      else if(q.t==='circle'||q.t==='arc'){ const fx=ax-q.c[0], fy=ay-q.c[1], A=dx*dx+dy*dy, B=2*(fx*dx+fy*dy), C=fx*fx+fy*fy-q.r*q.r, dsc=B*B-4*A*C; if(dsc<0) continue; for(const sg of [-1,1]){ const t=(-B+sg*Math.sqrt(dsc))/(2*A); if(t>1e-9&&t<1-1e-9){ if(q.t==='arc'){ let an=Math.atan2(ay+t*dy-q.c[1],ax+t*dx-q.c[0])-q.a0; while(an<0) an+=2*PI; if(an>arcLen(q)+1e-9) continue; } T.push(t); } } } } return T.sort((p,q)=>p-q); }
+  function trimAt(w){ let hit=null, bd=8/V.k; for(const o of E){ if(o.t!=='line') continue; const d=distTo(o,w); if(d<bd){ bd=d; hit=o; } } if(!hit){ hint('Cắt xén hiện làm được với đoạn thẳng. Bấm vào đoạn thẳng cần cắt.'); return; }
+    const T=lineHits(hit); if(!T.length){ hint('Đoạn này không cắt đường nào khác — dùng Chọn rồi Delete nếu muốn xoá cả đoạn.'); return; } const dx=hit.b[0]-hit.a[0], dy=hit.b[1]-hit.a[1], tc=((w[0]-hit.a[0])*dx+(w[1]-hit.a[1])*dy)/(dx*dx+dy*dy), cuts=[0].concat(T,[1]); let i=0; while(i<cuts.length-2&&tc>cuts[i+1]) i++;
+    const P=t=>[hit.a[0]+t*dx,hit.a[1]+t*dy], keep=[]; if(cuts[i]>1e-9) keep.push([0,cuts[i]]); if(cuts[i+1]<1-1e-9) keep.push([cuts[i+1],1]); E=E.filter(o=>o!==hit); keep.forEach(k=>add({t:'line',a:P(k[0]),b:P(k[1]),ls:hit.ls})); commit(); hint(); }
+  let fil1=null;
+  function filletAt(w){ let hit=null, bd=8/V.k; for(const o of E){ if(o.t!=='line') continue; const d=distTo(o,w); if(d<bd){ bd=d; hit=o; } } if(!hit){ hint('Bấm vào một đường thẳng.'); return; } if(!fil1){ fil1=hit; sel.clear(); sel.add(hit.id); hint('Đã chọn đường thứ nhất — bấm đường thứ hai.'); draw(); return; }
+    const A=fil1, B=hit; fil1=null; sel.clear(); if(A===B){ hint(); draw(); return; } const Rr=parseFloat(String($('fr').value).replace(',','.')); if(!(Rr>=0)){ hint('Bán kính bo phải là số không âm.'); return; }
+    const d1=[A.b[0]-A.a[0],A.b[1]-A.a[1]], d2=[B.b[0]-B.a[0],B.b[1]-B.a[1]], den=d1[0]*d2[1]-d1[1]*d2[0]; if(Math.abs(den)<1e-9){ hint('Hai đường song song — không bo góc được.'); draw(); return; }
+    const t=((B.a[0]-A.a[0])*d2[1]-(B.a[1]-A.a[1])*d2[0])/den, X=[A.a[0]+t*d1[0],A.a[1]+t*d1[1]], far=o=>D(o.a,X)>=D(o.b,X)?o.a:o.b, fa=far(A), fb=far(B), ua=[(fa[0]-X[0])/D(fa,X),(fa[1]-X[1])/D(fa,X)], ub=[(fb[0]-X[0])/D(fb,X),(fb[1]-X[1])/D(fb,X)], th=Math.acos(Math.max(-1,Math.min(1,ua[0]*ub[0]+ua[1]*ub[1])));
+    const dd=Rr/Math.tan(th/2); if(dd>D(fa,X)-1e-6||dd>D(fb,X)-1e-6){ hint('Bán kính quá lớn so với chiều dài hai đường.'); draw(); return; } const ta=[X[0]+ua[0]*dd,X[1]+ua[1]*dd], tb=[X[0]+ub[0]*dd,X[1]+ub[1]*dd];
+    A.a=fa; A.b=ta; B.a=fb; B.b=tb; if(Rr>0){ const bx=ua[0]+ub[0], by=ua[1]+ub[1], bl=Math.hypot(bx,by), h=Rr/Math.sin(th/2)-Rr, m=[X[0]+bx/bl*h,X[1]+by/bl*h], o=arc3(ta,tb,m); if(o) add(Object.assign(o,{ls:A.ls})); } commit(); hint(); }
+  function point(p){ const P=pts;
+    if(tool==='line'){ if(P.length){ if(D(P[0],p)>1e-6){ add({t:'line',a:P[0],b:p}); pts=[p]; commit(); } } else pts=[p]; }
+    else if(tool==='rect'){ if(P.length){ const a=P[0]; if(Math.abs(p[0]-a[0])>1e-6&&Math.abs(p[1]-a[1])>1e-6){ [[a,[p[0],a[1]]],[[p[0],a[1]],p],[p,[a[0],p[1]]],[[a[0],p[1]],a]].forEach(s=>add({t:'line',a:s[0],b:s[1]})); pts=[]; commit(); } } else pts=[p]; }
+    else if(tool==='circle'){ if(P.length){ const r=D(P[0],p); if(r>1e-6){ add({t:'circle',c:P[0],r}); pts=[]; commit(); } } else pts=[p]; }
+    else if(tool==='arc'){ P.push(p); if(P.length===3){ const o=arc3(P[0],P[1],P[2]); if(o) add(o); else hint('Ba điểm thẳng hàng — không tạo được cung.'); pts=[]; commit(); } }
+    else if(tool==='dim'){ P.push(p); if(P.length===3){ const L=D(P[0],P[1])||1, nx=-(P[1][1]-P[0][1])/L, ny=(P[1][0]-P[0][0])/L; if(L>1e-6) add({t:'dim',a:P[0],b:P[1],off:(p[0]-P[0][0])*nx+(p[1]-P[0][1])*ny,ls:0}); pts=[]; commit(); } }
+    else if(tool==='text'){ txtAt=p; hint('Gõ nội dung chữ vào dòng lệnh rồi Enter.'); $('cmd').focus(); }
+    else if(tool==='trim'){ trimAt(p); return; }
+    else if(tool==='fil'){ filletAt(p); return; }
+    else if(tool==='copy'||tool==='mirror'||tool==='rot'){ if(!sel.size){ hint('Hãy chọn đối tượng trước (công cụ Chọn), rồi bấm lại công cụ này.'); return; }
+      if(!P.length){ pts=[p]; } else if(tool==='copy'){ const dx=p[0]-P[0][0], dy=p[1]-P[0][1]; if(Math.hypot(dx,dy)>1e-6){ selL().forEach(o=>{ const c=clone(o); moveEnt(c,dx,dy); add(c); }); commit(); } }
+      else if(tool==='mirror'){ if(D(P[0],p)>1e-6){ selL().forEach(o=>{ const c=clone(o); mirEnt(c,P[0],p); add(c); }); pts=[]; commit(); } }
+      else { const a=Math.atan2(p[1]-P[0][1],p[0]-P[0][0]); selL().forEach(o=>rotEnt(o,P[0],a)); pts=[]; commit(); } }
+    else if(tool==='move'){ if(!sel.size){ hint('Hãy chọn đối tượng cần dời trước (công cụ Chọn), rồi bấm Dời.'); return; } if(P.length){ const dx=p[0]-P[0][0], dy=p[1]-P[0][1]; E.filter(o=>sel.has(o.id)).forEach(o=>moveEnt(o,dx,dy)); pts=[]; commit(); } else pts=[p]; }
+    draw(); }
+  function cmd(s){ s=s.trim().replace(/\s+/g,''); if(!s) return; if(tool==='text'&&txtAt){ add({t:'text',p:txtAt,s:$('cmd').value.trim(),h:Math.max(10,14/V.k),ls:0}); txtAt=null; commit(); hint(); return; }
+    const n=x=>parseFloat(x.replace(',','.')), last=pts[pts.length-1]; let m;
+    if(tool==='rot'&&pts.length===1&&/^-?[\d.,]+$/.test(s)){ const a=n(s)*PI/180; selL().forEach(o=>rotEnt(o,pts[0],a)); pts=[]; commit(); hint(); return; }
+    if((m=s.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))){ if(!last){ hint('Cần bấm điểm đầu trước khi dùng @dx,dy.'); return; } point([last[0]+parseFloat(m[1]),last[1]+parseFloat(m[2])]); }
+    else if((m=s.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))){ point([parseFloat(m[1]),parseFloat(m[2])]); }
+    else if((m=s.match(/^([\d.,]+)<(-?[\d.,]+)$/))){ if(!last){ hint('Cần bấm điểm đầu trước.'); return; } const L=n(m[1]), a=n(m[2])*PI/180; point([last[0]+L*Math.cos(a),last[1]+L*Math.sin(a)]); }
+    else if(/^[\d.,]+$/.test(s)){ if(!last){ hint('Cần bấm điểm đầu trước khi gõ chiều dài.'); return; } const L=n(s), d=D(last,mouse)||1; point([last[0]+(mouse[0]-last[0])/d*L,last[1]+(mouse[1]-last[1])/d*L]); }
+    else hint('Không hiểu "'+s.replace(/[<>&]/g,'')+'". Gõ: 1500 · 1500<30 · @200,100 · 0,0'); }
+  function setTool(t){ tool=t; pts=[]; txtAt=null; fil1=null; document.querySelectorAll('#tools .btn').forEach(b=>{ b.classList.toggle('on',b.dataset.t===t); b.setAttribute('aria-pressed',b.dataset.t===t); }); cv.style.cursor=t==='sel'?'default':'crosshair'; hint(); draw(); }
+  function fit(){ const B=bounds(E), r=cv.getBoundingClientRect(); if(!B||r.width<10){ V.k=0.5; V.ox=r.width*0.2; V.oy=r.height*0.75; draw(); return; } V.k=Math.min((r.width-120)/Math.max(1,B.x1-B.x0),(r.height-120)/Math.max(1,B.y1-B.y0),20); V.ox=r.width/2-(B.x0+B.x1)/2*V.k; V.oy=r.height/2+(B.y0+B.y1)/2*V.k; draw(); }
+  const ev=e=>{ const r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top]; };
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{ const [x,y]=ev(e); cv.setPointerCapture(e.pointerId); if(e.button!==0){ pan={x,y,ox:V.ox,oy:V.oy}; return; }
+    if(tool==='sel'){ const w=S2W(x,y); let hit=null, bd=7/V.k; for(const o of E){ const d=distTo(o,w); if(d<bd){ bd=d; hit=o; } } if(hit){ if(!e.shiftKey) sel.clear(); sel.has(hit.id)&&e.shiftKey?sel.delete(hit.id):sel.add(hit.id); draw(); } else { if(!e.shiftKey) sel.clear(); box={x,y,w:0,h:0,x0:x,y0:y}; draw(); } return; }
+    point(resolve(x,y,pts[pts.length-1])); });
+  cv.addEventListener('pointermove',e=>{ const [x,y]=ev(e); if(pan){ V.ox=pan.ox+x-pan.x; V.oy=pan.oy+y-pan.y; draw(); return; } if(box){ box.x=Math.min(x,box.x0); box.y=Math.min(y,box.y0); box.w=Math.abs(x-box.x0); box.h=Math.abs(y-box.y0); draw(); return; } mouse=resolve(x,y,pts[pts.length-1]); draw(); });
+  cv.addEventListener('pointerup',()=>{ pan=null; if(box){ if(box.w>4&&box.h>4){ const a=S2W(box.x,box.y+box.h), b=S2W(box.x+box.w,box.y); E.forEach(o=>{ const B=bounds([o]); if(B&&B.x0>=a[0]&&B.x1<=b[0]&&B.y0>=a[1]&&B.y1<=b[1]) sel.add(o.id); }); } box=null; draw(); } });
+  cv.addEventListener('wheel',e=>{ e.preventDefault(); const [x,y]=ev(e), w=S2W(x,y); V.k=Math.min(200,Math.max(0.0005,V.k*(e.deltaY<0?1.15:1/1.15))); V.ox=x-w[0]*V.k; V.oy=y+w[1]*V.k; draw(); },{passive:false});
+  // ---------- DXF ----------
+  const LAY=['NET_THAY','NET_KHUAT','DUONG_TAM'];
+  function toDxf(){ const L=['0','SECTION','2','ENTITIES'], f=n=>n.toFixed(4), ln=(a,b,l)=>L.push('0','LINE','8',l,'10',f(a[0]),'20',f(a[1]),'30','0','11',f(b[0]),'21',f(b[1]),'31','0'), tx=(p,s,h,l,rot)=>L.push('0','TEXT','8',l,'10',f(p[0]),'20',f(p[1]),'30','0','40',f(h),'1',s,'50',f(rot||0));
+    for(const o of E){ const l=LAY[o.ls||0]; if(o.t==='line') ln(o.a,o.b,l); else if(o.t==='circle') L.push('0','CIRCLE','8',l,'10',f(o.c[0]),'20',f(o.c[1]),'30','0','40',f(o.r));
+      else if(o.t==='arc') L.push('0','ARC','8',l,'10',f(o.c[0]),'20',f(o.c[1]),'30','0','40',f(o.r),'50',f(o.a0*180/PI),'51',f(o.a1*180/PI)); else if(o.t==='text') tx(o.p,o.s,o.h||30,'CHU');
+      else { const q=dimGeo(o); ln(o.a,q.p1,'KICH_THUOC'); ln(o.b,q.p2,'KICH_THUOC'); ln(q.p1,q.p2,'KICH_THUOC'); const h=Math.max(q.L*0.03,8); tx([(q.p1[0]+q.p2[0])/2+q.nx*h*0.3,(q.p1[1]+q.p2[1])/2+q.ny*h*0.3],String(Math.round(q.L*10)/10),h,'KICH_THUOC',Math.atan2(q.uy,q.ux)*180/PI); } }
+    return L.concat(['0','ENDSEC','0','EOF']).join('\r\n')+'\r\n'; }
+  function fromDxf(txt){ const ln=txt.split(/\r?\n/), P=[]; for(let i=0;i+1<ln.length;i+=2) P.push([ln[i].trim(),ln[i+1].trim()]); let i=P.findIndex((p,k)=>p[0]==='2'&&p[1]==='ENTITIES'&&k>0&&P[k-1][1]==='SECTION'); if(i<0) throw 0; const out=[]; let cur=null;
+    const flush=()=>{ if(!cur) return; const v=k=>parseFloat(cur.d[k]), ls=/KHUAT|HIDDEN|DASH/i.test(cur.d['8']||'')?1:/TAM|CENTER/i.test(cur.d['8']||'')?2:0;
+      if(cur.t==='LINE') out.push({t:'line',a:[v('10'),v('20')],b:[v('11'),v('21')],ls}); else if(cur.t==='CIRCLE') out.push({t:'circle',c:[v('10'),v('20')],r:v('40'),ls}); else if(cur.t==='ARC') out.push({t:'arc',c:[v('10'),v('20')],r:v('40'),a0:v('50')*PI/180,a1:v('51')*PI/180,ls});
+      else if(cur.t==='TEXT') out.push({t:'text',p:[v('10'),v('20')],s:cur.d['1']||'',h:v('40')||30,ls:0}); else if(cur.t==='LWPOLYLINE'){ const q=cur.xy; for(let k=1;k<q.length;k++) out.push({t:'line',a:q[k-1],b:q[k],ls}); if((parseInt(cur.d['70'])&1)&&q.length>2) out.push({t:'line',a:q[q.length-1],b:q[0],ls}); } cur=null; };
+    for(i++;i<P.length;i++){ const [c,val]=P[i]; if(c==='0'){ flush(); if(val==='ENDSEC') break; cur={t:val,d:{},xy:[]}; } else if(cur){ if(cur.t==='LWPOLYLINE'&&c==='10') cur.xy.push([parseFloat(val),0]); else if(cur.t==='LWPOLYLINE'&&c==='20'&&cur.xy.length) cur.xy[cur.xy.length-1][1]=parseFloat(val); else cur.d[c]=val; } }
+    flush(); return out.filter(o=>snaps(o).every(p=>p.every(isFinite))&&(o.r==null||o.r>0)); }
+  function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); }
+  // ---------- nối dây ----------
+  $('tools').innerHTML=TOOLS.map(t=>'<button class="btn" data-t="'+t[0]+'" aria-pressed="false" title="Phím '+t[2]+'">'+t[1]+'</button>').join('');
+  $('tools').addEventListener('click',e=>{ const b=e.target.closest('[data-t]'); if(b) setTool(b.dataset.t); });
+  $('cmd').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter'){ cmd($('cmd').value); $('cmd').value=''; } else if(e.key==='Escape'){ $('cmd').value=''; $('cmd').blur(); pts=[]; txtAt=null; hint(); draw(); } });
+  $('bUndo').addEventListener('click',()=>undo(-1)); $('bRedo').addEventListener('click',()=>undo(1)); $('bFit').addEventListener('click',fit);
+  ['grid','snapG','ortho','ls'].forEach(id=>$(id).addEventListener('change',()=>{ if(id==='ls'&&sel.size){ E.filter(o=>sel.has(o.id)&&o.t!=='dim'&&o.t!=='text').forEach(o=>{ o.ls=+$('ls').value; }); commit(); } draw(); }));
+  $('bNew').addEventListener('click',()=>{ if(E.length&&!confirm('Xoá toàn bộ bản vẽ hiện tại?')) return; E=[]; sel.clear(); pts=[]; commit(); fit(); });
+  $('bSave').addEventListener('click',()=>dl(new Blob([JSON.stringify({loai:'vecad',ban:1,ents:E})],{type:'application/json'}),'ban_ve.json'));
+  $('bDxf').addEventListener('click',()=>{ if(!E.length){ hint('Chưa có gì để xuất.'); return; } dl(new Blob([toDxf()],{type:'application/dxf'}),'ban_ve.dxf'); });
+  $('bPng').addEventListener('click',()=>{ const B=bounds(E); if(!B){ hint('Chưa có gì để xuất.'); return; } const pad=60, k=Math.min(3000/Math.max(1,B.x1-B.x0),3000/Math.max(1,B.y1-B.y0),20), c=document.createElement('canvas'); c.width=Math.ceil((B.x1-B.x0)*k)+2*pad; c.height=Math.ceil((B.y1-B.y0)*k)+2*pad; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
+    const T=p=>[(p[0]-B.x0)*k+pad,(B.y1-p[1])*k+pad]; for(const o of E) drawEnt(x,o,k,T,o.t==='dim'||o.t==='text'?'#0f766e':o.ls===2?'#c0261d':'#111',1.4); c.toBlob(b=>dl(b,'ban_ve.png'),'image/png'); });
+  $('bOpen').addEventListener('click',()=>$('fOpen').click());
+  $('fOpen').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ try{ let L; if(/\.json$/i.test(f.name)){ const o=JSON.parse(rd.result); if(!o||o.loai!=='vecad'||!Array.isArray(o.ents)) throw 0; L=o.ents; } else L=fromDxf(String(rd.result)); if(!L.length) throw 0;
+        const app=E.length&&confirm('Bản vẽ đang có '+E.length+' đối tượng.\nOK = thêm file này vào bản vẽ hiện tại.\nHuỷ = thay bản vẽ hiện tại bằng file này.'); if(!app) E=[]; L.forEach(o=>{ o.id=uid++; E.push(o); }); sel.clear(); pts=[]; commit(); fit(); hint('Đã mở '+L.length+' đối tượng từ '+f.name.replace(/[<>&]/g,'')+'.'); }catch(x){ hint('Không đọc được file này. Hỗ trợ: DXF dạng chữ (LINE, CIRCLE, ARC, LWPOLYLINE, TEXT) và file .json của công cụ này.'); } }; rd.readAsText(f); e.target.value=''; });
+  window.addEventListener('keydown',e=>{ const mod=e.ctrlKey||e.metaKey, tg=(e.target.tagName||'').toLowerCase(); if(mod&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(e.shiftKey?1:-1); return; } if(mod&&e.key.toLowerCase()==='y'){ e.preventDefault(); undo(1); return; }
+    if(e.key==='F8'){ e.preventDefault(); $('ortho').checked=!$('ortho').checked; draw(); return; } if(tg==='input'||tg==='select') return;
+    if(e.key==='Escape'){ if(pts.length||txtAt){ pts=[]; txtAt=null; hint(); } else { sel.clear(); setTool('sel'); } draw(); }
+    else if(e.key==='Delete'||e.key==='Backspace'){ if(sel.size){ e.preventDefault(); E=E.filter(o=>!sel.has(o.id)); sel.clear(); commit(); } }
+    else if(mod&&e.key.toLowerCase()==='a'){ e.preventDefault(); E.forEach(o=>sel.add(o.id)); draw(); }
+    else if(/^[\d@.\-,<]$/.test(e.key)&&!mod){ $('cmd').focus(); }
+    else if(mod&&e.key.toLowerCase()==='c'){ e.preventDefault(); if(sel.size) setTool('copy'); }
+    else { const t=TOOLS.find(x=>x[2].toLowerCase()===e.key.toLowerCase()); if(t&&!mod) setTool(t[0]); } });
+  window.addEventListener('resize',draw);
+  let sv=null; try{ sv=localStorage.getItem('vecad'); }catch(e){} try{ const L=JSON.parse(sv||'[]'); if(Array.isArray(L)){ E=L; uid=1+Math.max(0,...E.map(o=>o.id||0)); } }catch(e){ E=[]; }
+  commit(); setTool('line'); setTimeout(fit,40);
+  window.__cad={trimAt,filletAt,rotEnt,mirEnt,get E(){return E;},set E(v){E=v;},point,cmd,setTool,toDxf,fromDxf,fit,commit,sel,get pts(){return pts;},set mouse(v){mouse=v;}};
+})();
+</script>
+</body></html>
