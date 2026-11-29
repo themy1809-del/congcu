@@ -9,6 +9,7 @@ Năm công cụ chạy ngay trên trình duyệt, không cần máy chủ, khôn
 | `cong-cu/thep-3d.html` | Thép 3D — dựng khung kết cấu thép theo lưới trục | 1.0 |
 | `cong-cu/nha-3d.html` | Nhà 3D — vẽ mặt bằng 2D, dựng phối cảnh 3D | 1.0 |
 | `cong-cu/ve-cad.html` | Vẽ CAD 2D — vẽ sketch theo số, bắt điểm, kích thước, sao chép / đối xứng / xoay / cắt xén / bo góc, mở / xuất DXF | 1.1 |
+| `cong-cu/pdf-xuong.html` | PDF xưởng — gộp, tách, sắp trang, xoay, đóng dấu, đánh số trang |
 
 ## Cách dùng
 
