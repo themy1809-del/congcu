@@ -1,6 +1,6 @@
 # Bộ công cụ QC xưởng
 
-Năm công cụ chạy ngay trên trình duyệt, không cần máy chủ, không gửi dữ liệu đi đâu.
+Bảy công cụ chạy ngay trên trình duyệt, không cần máy chủ, không gửi dữ liệu đi đâu.
 
 | File | Công cụ | Phiên bản |
 |---|---|---|
@@ -9,6 +9,7 @@ Năm công cụ chạy ngay trên trình duyệt, không cần máy chủ, khôn
 | `cong-cu/thep-3d.html` | Thép 3D — dựng khung kết cấu thép theo lưới trục | 1.0 |
 | `cong-cu/nha-3d.html` | Nhà 3D — vẽ mặt bằng 2D, dựng phối cảnh 3D | 1.0 |
 | `cong-cu/ve-cad.html` | Vẽ CAD 2D — vẽ sketch theo số, bắt điểm, kích thước, sao chép / đối xứng / xoay / cắt xén / bo góc, mở / xuất DXF | 1.1 |
+| `cong-cu/khoi-3d.html` | Khối 3D xưởng — dựng khối đặc cấu kiện từ kích thước (bộ máy Sculta), xoay xem, xuất STEP / STL / GLB / OBJ, bản vẽ SVG, in PDF | 1.0 |
 | `cong-cu/pdf-xuong.html` | PDF xưởng — gộp, tách, sắp trang, xoay, đóng dấu, đánh số trang |
 
 ## Cách dùng
@@ -36,4 +37,6 @@ Phải ra `DAT HET`. Bài kiểm chạy mọi phép tính với số ví dụ v�
 
 ## Thư viện bên thứ ba (nhúng sẵn trong file)
 
-three.js r149 (MIT) trong Thép 3D và Nhà 3D; jsPDF, pdf.js, JSZip, docx-preview, TensorFlow.js trong Marking Pro — giữ nguyên giấy phép của từng thư viện.
+three.js r149 (MIT) trong Thép 3D, Nhà 3D, Tính toán xưởng và Khối 3D; jsPDF, pdf.js, JSZip, docx-preview, TensorFlow.js trong Marking Pro — giữ nguyên giấy phép của từng thư viện.
+
+**Khối 3D xưởng** (`cong-cu/khoi-3d.html`) nhúng bộ máy dựng hình Sculta (https://github.com/wrong-nebula/forma, commit `afcc929145b9e225f439472562b7a4cecd4c4e9e`), giấy phép GNU GPL-3.0-or-later. Vì vậy riêng file `khoi-3d.html` phát hành theo GPL-3.0-or-later; toàn văn giấy phép ở `cong-cu/LICENSE-GPL3.txt`, mã nguồn tương ứng của bộ máy ở kho mã gốc, đúng commit trên. Các công cụ khác không chứa mã Sculta.

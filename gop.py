@@ -4,7 +4,8 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('t3','Thép 3D','Dựng khung kết cấu thép','cong-cu/thep-3d.html'),
       ('n3','Nhà 3D','Vẽ mặt bằng 2D, dựng phối cảnh 3D','cong-cu/nha-3d.html'),
       ('cad','Vẽ CAD 2D','Vẽ sketch 2D kiểu CAD, mở và xuất DXF','cong-cu/ve-cad.html'),
-      ('pdf','PDF xưởng','Gộp, tách, sắp trang, đóng dấu PDF','cong-cu/pdf-xuong.html')]
+      ('pdf','PDF xưởng','Gộp, tách, sắp trang, đóng dấu PDF','cong-cu/pdf-xuong.html'),
+      ('k3d','Khối 3D','Dựng khối đặc, xuất STEP / STL','cong-cu/khoi-3d.html')]
 tabs='<button class="tb" role="tab" data-a="home" aria-selected="true">Trang chủ</button>'+''.join('<button class="tb" role="tab" data-a="%s" aria-selected="false" title="%s">%s</button>'%(a[0],a[2],a[1]) for a in apps)
 data=''.join('<script type="application/octet-stream" id="src_%s">%s</script>\n'%(a[0],base64.b64encode(io.open(a[3],'rb').read().replace(b'</head>',b'<style>#qcxbar-el,header .lg,header .hb a{display:none!important}</style></head>',1)).decode()) for a in apps)
 html='''<!DOCTYPE html>
@@ -28,7 +29,7 @@ html='''<!DOCTYPE html>
   .foot{max-width:1100px;margin:22px auto 0;color:#a3adba;font-size:12.5px;text-align:center;line-height:1.6}
   @media (pointer:coarse){.tb{min-height:44px}}
 </style></head><body>
-<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 30/11/2026: Marking Pro 3.0 · Tính toán xưởng 4.8 · Thép 3D 1.0 · Nhà 3D 1.0 · Vẽ CAD 2D 1.1 · PDF xưởng 1.0">gộp 30/11</span>__TABS__</div>
+<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 08/12/2026: Marking Pro 3.0 · Tính toán xưởng 4.9 · Thép 3D 1.0 · Nhà 3D 1.0 · Vẽ CAD 2D 1.1 · PDF xưởng 1.0 · Khối 3D 1.0">gộp 08/12</span>__TABS__</div>
 <div id="stage"><div id="home">
   <h1>Bộ công cụ QC xưởng</h1><p class="sub">Chọn công cụ muốn dùng. Tất cả chạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu.</p>
   <div class="cards">
@@ -37,13 +38,15 @@ html='''<!DOCTYPE html>
     <button class="cd" data-a="t3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40V18l16-8 16 8v22"/><path d="M8 18l16 8 16-8M24 26v16M8 30l16 8 16-8"/></svg>
       <h2>Vẽ 3D kết cấu thép</h2><span>Thép 3D 1.0 — dựng khung theo lưới trục và cao độ: cột, dầm, giằng, bản mã, số mối hàn, kích thước; xoay xem 3D, thống kê chiều dài và khối lượng, xuất ảnh và bảng.</span><b class="go">Mở Thép 3D →</b></button>
     <button class="cd" data-a="kt"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4"/><rect x="14" y="10" width="20" height="8" rx="1.5"/><path d="M15 25h3M23 25h3M31 25h3M15 31h3M23 31h3M31 31h3M15 37h3M23 37h3M31 37h3"/></svg>
-      <h2>Công cụ tính toán</h2><span>Tính toán xưởng 4.8 — 116 phép tính và bảng tra: <b>sketch kiểm tra có phiếu đo</b>, khai triển ống / nón / cút / vuông ra tròn, đường ống, khối lượng thép, hàn &amp; QC, hình học 2D và không gian, tiêu chuẩn (ASME VIII, ISO 13920), bảng tra, máy tính khoa học.</span><b class="go">Mở công cụ tính toán →</b></button>
+      <h2>Công cụ tính toán</h2><span>Tính toán xưởng 4.9 — 116 phép tính và bảng tra: <b>sketch kiểm tra có phiếu đo</b>, khai triển ống / nón / cút / vuông ra tròn, đường ống, khối lượng thép, hàn &amp; QC, hình học 2D và không gian, tiêu chuẩn (ASME VIII, ISO 13920), bảng tra, máy tính khoa học.</span><b class="go">Mở công cụ tính toán →</b></button>
     <button class="cd" data-a="n3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 24L24 9l18 15"/><path d="M11 21v19h26V21"/><path d="M20 40V29h8v11M30 25h4v4h-4z"/></svg>
       <h2>Vẽ nhà 2D lên 3D</h2><span>Nhà 3D 1.0 — vẽ mặt bằng tường trên lưới, đặt cửa đi và cửa sổ, chọn số tầng và kiểu mái; phối cảnh 3D dựng ngay bên cạnh, xoay xem, xuất ảnh, thống kê diện tích sàn và tường.</span><b class="go">Mở Nhà 3D →</b></button>
     <button class="cd" data-a="cad"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 41h34M7 41V7"/><path d="M13 35l9-18 8 10 9-14"/><circle cx="22" cy="17" r="2.5"/><circle cx="30" cy="27" r="2.5"/></svg>
       <h2>Vẽ sketch kiểu CAD</h2><span>Vẽ CAD 2D 1.1 — đường, chữ nhật, tròn, cung, kích thước, chữ; sao chép, đối xứng, xoay, cắt xén, bo góc; vẽ theo số gõ vào (1500, 1500&lt;30, @200,100), bắt điểm, khoá vuông góc, ba kiểu nét; mở file DXF (kể cả bản khai triển từ công cụ tính toán) và xuất DXF, ảnh.</span><b class="go">Mở Vẽ CAD 2D →</b></button>
     <button class="cd" data-a="pdf"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h17l9 9v27H12z"/><path d="M29 6v9h9"/><path d="M18 26h12M18 33h12M18 19h6"/></svg>
       <h2>Gộp, tách, đóng dấu PDF</h2><span>PDF xưởng 1.0 — nạp nhiều PDF và ảnh, kéo thả sắp lại trang, xoay, xoá, nhân đôi; gộp thành một hồ sơ hoặc tách từng trang; đóng dấu chữ tiếng Việt (ĐÃ KIỂM, ACC…) và đánh số trang; lấy chữ của trang. File không rời khỏi máy.</span><b class="go">Mở PDF xưởng →</b></button>
+    <button class="cd" data-a="k3d"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18L24 42 8 33V15z"/><path d="M24 24l16-9M24 24v18M24 24L8 15"/></svg>
+      <h2>Dựng khối 3D, xuất STEP</h2><span>Khối 3D xưởng 1.0 — nhập kích thước là dựng khối đặc cấu kiện (thân có nhánh, nón lệch tâm, co vát, vuông ra tròn, ống có họng chờ…), xoay xem, xuất STEP / STL / GLB, bản vẽ hình chiếu. Dùng bộ máy Sculta, giấy phép GPL-3.0.</span><b class="go">Mở Khối 3D →</b></button>
   </div>
   <div class="foot">Mỗi công cụ giữ nguyên việc đang làm khi anh chuyển qua lại bằng thanh trên cùng. Kết quả tính là hình học lý thuyết — kiểm lại trước khi cắt thép.</div>
 </div></div>
