@@ -185,7 +185,7 @@
 </head>
 <body>
 <div class="app">
-<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 3.0 — bảng kích thước, weld map có trạng thái, dấu kiểm tra, lớp, khoá nhãn, kính lúp">v3.0</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
+<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 3.1 — bảng kích thước, weld map có trạng thái, dấu kiểm tra, lớp, khoá nhãn, kính lúp — 09/12/2026: kẻ xiên theo chủ thể, kéo dài vạch chân">v3.1</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
   <!-- TOP BAR -->
   <div class="topbar">
     <button class="tb-btn primary" id="btnOpen"><svg class="uxi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg> Mở ảnh</button>
@@ -510,9 +510,15 @@
           <button class="btn-sm on" id="lnSolid">Liền</button>
           <button class="btn-sm" id="lnDash">Đứt</button>
         </div>
+        <div class="row"><label>Canh góc</label>
+          <button class="btn-sm" id="snAuto" title="Kẻ gần ngang / đứng / 45° (lệch không quá 3°) thì tự canh thẳng">Tự canh</button>
+          <button class="btn-sm" id="snFree" title="Không canh — kẻ xiên đúng theo chủ thể">Tự do</button>
+          <button class="btn-sm" id="snRef" title="Canh song song / vuông góc với nét đang chọn (vd thanh cánh hơi xiên)">Theo nét chọn</button>
+          <span class="pill" id="snRefVal"></span>
+        </div>
         <div class="row"><label>Độ dày</label>
           <input type="range" id="lnWidth" min="1" max="20" value="3"><span class="pill" id="lnWidthVal">3</span></div>
-        <div class="hint"><b>Đường</b>: kéo để kẻ đường/đường dẫn (áp dụng đầu mũi tên &amp; nét ở trên). <b>Kích thước</b>: kéo 2 điểm → ra đường kích thước 2 mũi tên + vạch chân, rồi gõ trị số ở giữa (vd 500, Ø300). Chọn <b>Đứt</b> để đường kích thước ở dạng nét đứt.<br>➡️ Kẻ <b>đứng / ngang</b>: vẽ gần thẳng là tự canh; giữ <b>Shift</b> để khóa <b>ngang/đứng/nghiêng theo bước 15°</b>. Kéo hai đầu (giữ Shift) cũng canh như vậy.</div>
+        <div class="hint"><b>Đường</b>: kéo để kẻ đường/đường dẫn (áp dụng đầu mũi tên &amp; nét ở trên). <b>Kích thước</b>: kéo 2 điểm → ra đường kích thước 2 mũi tên + vạch chân, rồi gõ trị số ở giữa (vd 500, Ø300). Chọn <b>Đứt</b> để đường kích thước ở dạng nét đứt.<br>➡️ Kẻ <b>đứng / ngang</b>: vẽ gần thẳng là tự canh; giữ <b>Shift</b> để khóa <b>ngang/đứng/nghiêng theo bước 15°</b>. Kéo hai đầu (giữ Shift) cũng canh như vậy.<br><b>Kẻ xiên theo chủ thể</b> (thanh hơi nghiêng): Canh góc → <b>Tự do</b>, hoặc giữ <b>Alt</b> khi kéo. Muốn nhiều nét cùng song song / vuông góc với một thanh: kẻ một nét dọc thanh, chọn nó rồi bấm <b>Theo nét chọn</b>.<br><b>Kéo dài vạch chân</b>: chọn đường kích thước, kéo <b>chấm vuông ở giữa</b> ra ngoài — đường kích thước dời ra, hai vạch chân tự kéo dài tới điểm đo.</div>
       </div>
 
       <!-- Note / callout -->
@@ -714,7 +720,7 @@
   const $ = id => document.getElementById(id);
 
   // ---------- State ----------
-  const state = {
+  const state = { snapMode:(function(){ try{ const v=localStorage.getItem('mp_snap'); return v==='free'?'free':'auto'; }catch(e){ return 'auto'; } })(), refAng:null,
     img:null, imgName:'marked',
     marks:[], sel:null,
     tool:'select',
@@ -888,28 +894,32 @@
       if(m.ends==='both') arrowHead(c,m.x1,m.y1,ang+Math.PI,m.width,m.color);
     } else if(m.type==='dim'){
       const ang=Math.atan2(m.y2-m.y1,m.x2-m.x1), dx=Math.cos(ang), dy=Math.sin(ang);
-      const mx=(m.x1+m.x2)/2, my=(m.y1+m.y2)/2;
+      const off=m.off||0, X1=m.x1-dy*off, Y1=m.y1+dx*off, X2=m.x2-dy*off, Y2=m.y2+dx*off;   // v3.1: đường kích thước đặt lệch khỏi điểm đo
+      const mx=(X1+X2)/2, my=(Y1+Y2)/2;
       const pix=Math.hypot(m.x2-m.x1,m.y2-m.y1); const txt=(m.auto&&state.cal.ppu)?(measureLen(pix)||''):(m.text||'');
       const lm={text:txt,size:m.size,bold:m.bold,font:m.font,align:'center'};
       const dv=m.dev?devText(m.dev):''; let gap=0, wT=0, wS=0, wD=0;
       if(txt||dv){ setFont(c,lm); wT=txt?c.measureText(txt).width:0; wD=dv?c.measureText(dv).width:0; wS=(txt&&dv)?m.size*0.28:0; gap=wT+wS+wD + m.size*0.55; }
       c.strokeStyle=m.color; c.lineWidth=m.width; c.lineCap='butt';
       if(m.dash) c.setLineDash([m.width*3, m.width*2.2]);
-      c.beginPath(); c.moveTo(m.x1,m.y1); c.lineTo(mx-dx*gap/2, my-dy*gap/2); c.stroke();
-      c.beginPath(); c.moveTo(mx+dx*gap/2, my+dy*gap/2); c.lineTo(m.x2,m.y2); c.stroke();
+      c.beginPath(); c.moveTo(X1,Y1); c.lineTo(mx-dx*gap/2, my-dy*gap/2); c.stroke();
+      c.beginPath(); c.moveTo(mx+dx*gap/2, my+dy*gap/2); c.lineTo(X2,Y2); c.stroke();
       c.setLineDash([]);
-      arrowHead(c,m.x1,m.y1,ang+Math.PI,m.width,m.color);
-      arrowHead(c,m.x2,m.y2,ang,m.width,m.color);
+      arrowHead(c,X1,Y1,ang+Math.PI,m.width,m.color);
+      arrowHead(c,X2,Y2,ang,m.width,m.color);
       if(m.ext!==false){ const px=-dy, py=dx, tl=Math.max(7,(m.size||24)*0.5);
-        c.beginPath(); c.moveTo(m.x1-px*tl,m.y1-py*tl); c.lineTo(m.x1+px*tl,m.y1+py*tl); c.stroke();
-        c.beginPath(); c.moveTo(m.x2-px*tl,m.y2-py*tl); c.lineTo(m.x2+px*tl,m.y2+py*tl); c.stroke(); }
+        if(Math.abs(off)<tl){ c.beginPath(); c.moveTo(X1-px*tl,Y1-py*tl); c.lineTo(X1+px*tl,Y1+py*tl); c.stroke();
+          c.beginPath(); c.moveTo(X2-px*tl,Y2-py*tl); c.lineTo(X2+px*tl,Y2+py*tl); c.stroke(); }
+        else { const sg=off>0?1:-1, g0=Math.min(Math.max(3,m.width*1.5),Math.abs(off)*0.25);   // v3.1: vạch chân (đường dóng) từ điểm đo tới quá đường kích thước một đoạn
+          c.beginPath(); c.moveTo(m.x1+px*sg*g0,m.y1+py*sg*g0); c.lineTo(X1+px*sg*tl,Y1+py*sg*tl); c.stroke();
+          c.beginPath(); c.moveTo(m.x2+px*sg*g0,m.y2+py*sg*g0); c.lineTo(X2+px*sg*tl,Y2+py*sg*tl); c.stroke(); } }
       if(txt||dv){ let ta=ang; if(ta>Math.PI/2) ta-=Math.PI; if(ta<-Math.PI/2) ta+=Math.PI;
         if(!dv) drawTextLabel(c,{text:txt,color:m.color,size:m.size,bold:m.bold,font:m.font,align:'center',rot:ta}, mx, my);
         else { const cs=Math.cos(ta), sn=Math.sin(ta), a0=-(wT+wS+wD)/2;   // trị số bên trái, sai lệch bên phải, canh giữa cả cụm
           if(txt) drawTextLabel(c,{text:txt,color:m.color,size:m.size,bold:m.bold,font:m.font,align:'left',rot:ta}, mx+cs*a0, my+sn*a0);
           const a1=a0+wT+wS; drawTextLabel(c,{text:dv,color:devColor(m.dev,m.tol,m.color),size:m.size,bold:m.bold,font:m.font,align:'left',rot:ta}, mx+cs*a1, my+sn*a1); } }
       if(m.no){ let qx=dy, qy=-dx; if(qy>0.001||(Math.abs(qy)<=0.001&&qx>0)){ qx=-qx; qy=-qy; }   // v3.0: bong bóng số thứ tự — nằm phía trên / bên trái đầu đường kích thước
-        const r=m.size*0.58, bx=m.x1+dx*(r+m.size*0.3)+qx*(r+m.size*0.6), by=m.y1+dy*(r+m.size*0.3)+qy*(r+m.size*0.6);
+        const r=m.size*0.58, bx=X1+dx*(r+m.size*0.3)+qx*(r+m.size*0.6), by=Y1+dy*(r+m.size*0.3)+qy*(r+m.size*0.6);
         c.beginPath(); c.arc(bx,by,r,0,Math.PI*2); c.fillStyle='#ffffff'; c.fill(); c.lineWidth=Math.max(1.5,m.size*0.06); c.strokeStyle=m.color; c.stroke();
         drawTextLabel(c,{text:String(m.no),color:m.color,size:m.size*(String(m.no).length>2?0.5:0.66),bold:true,font:m.font,align:'center'},bx,by+m.size*0.03); }
     } else if(m.type==='note'){
@@ -1243,7 +1253,10 @@
       const rp={x:m.cx+m.rx*cr, y:m.cy+m.rx*sr};
       const bp={x:m.cx-m.ry*sr, y:m.cy+m.ry*cr};
       return [{name:'center',x:m.cx,y:m.cy},{name:'rx',x:rp.x,y:rp.y},{name:'ry',x:bp.x,y:bp.y}];
-    } else if(m.type==='arrow'||m.type==='line'||m.type==='dim'||m.type==='cut'||m.type==='weld'||m.type==='wtag'){
+    } else if(m.type==='dim'){
+      const L=Math.hypot(m.x2-m.x1,m.y2-m.y1)||1, nx=-(m.y2-m.y1)/L, ny=(m.x2-m.x1)/L, off=m.off||0, q=Math.max(14,Math.min(L*0.25,60));
+      return [{name:'p1',x:m.x1,y:m.y1},{name:'p2',x:m.x2,y:m.y2},{name:'off',x:(m.x1+m.x2)/2+nx*off+(m.x2-m.x1)/L*q,y:(m.y1+m.y2)/2+ny*off+(m.y2-m.y1)/L*q}];
+    } else if(m.type==='arrow'||m.type==='line'||m.type==='cut'||m.type==='weld'||m.type==='wtag'){
       return [{name:'p1',x:m.x1,y:m.y1},{name:'p2',x:m.x2,y:m.y2}];
     } else if(m.type==='note'){
       return [{name:'target',x:m.tx,y:m.ty},{name:'box',x:m.bx,y:m.by}];
@@ -1335,7 +1348,9 @@
         if(hitWtag(m,wx,wy)) return m;
       } else if(m.type==='arrow'||m.type==='line'||m.type==='dim'){
         if(distToSeg(wx,wy,m.x1,m.y1,m.x2,m.y2) < Math.max(9,(m.width||3)*1.6)) return m;
-        if(m.type==='dim' && m.text){ const mx=(m.x1+m.x2)/2,my=(m.y1+m.y2)/2;
+        if(m.type==='dim' && m.off){ const L=Math.hypot(m.x2-m.x1,m.y2-m.y1)||1, nx=-(m.y2-m.y1)/L*m.off, ny=(m.x2-m.x1)/L*m.off, tol=Math.max(9,(m.width||3)*1.6);
+          if(distToSeg(wx,wy,m.x1+nx,m.y1+ny,m.x2+nx,m.y2+ny)<tol||distToSeg(wx,wy,m.x1,m.y1,m.x1+nx,m.y1+ny)<tol||distToSeg(wx,wy,m.x2,m.y2,m.x2+nx,m.y2+ny)<tol) return m; }
+        if(m.type==='dim' && m.text){ const L0=Math.hypot(m.x2-m.x1,m.y2-m.y1)||1, mx=(m.x1+m.x2)/2-(m.y2-m.y1)/L0*(m.off||0),my=(m.y1+m.y2)/2+(m.x2-m.x1)/L0*(m.off||0);
           const b=textBounds({text:m.text,size:m.size,bold:m.bold,font:m.font,align:'center',x:mx,y:my});
           if(wx>=b.x-4&&wx<=b.x+b.w+4&&wy>=b.y-4&&wy<=b.y+b.h+4) return m; }
       } else if(m.type==='note'){
@@ -1774,15 +1789,23 @@
     pushHistory(); render(); showToast('Đã đặt điểm đo'+(m.label?' '+m.label:''));
   }
   // Canh góc: giữ Shift = khóa bước 15°; không giữ = tự canh về ngang/đứng/45° nếu rất gần
+  let SNAP_ALT=false, SNAPPED=false, snapTold=false;
+  document.addEventListener('pointermove',e=>{ SNAP_ALT=e.altKey; },true); document.addEventListener('pointerdown',e=>{ SNAP_ALT=e.altKey; },true);
   function snapSeg(x1,y1,x2,y2, shift){
-    const len=Math.hypot(x2-x1,y2-y1); if(len<0.001) return {x2,y2};
+    SNAPPED=false; const len=Math.hypot(x2-x1,y2-y1); if(len<0.001) return {x2,y2};
     let deg=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
     if(shift){ deg=Math.round(deg/15)*15; }
-    else { const near=[0,45,90,135,180,-45,-90,-135,-180];
-      for(const a of near){ if(Math.abs(deg-a)<=3){ deg=a; break; } } }
+    else if(!SNAP_ALT && state.snapMode!=='free'){ const near=[];
+      if(state.snapMode==='ref'&&state.refAng!=null){ const r=state.refAng; [r,r+90,r-90,r+180,r-180].forEach(a=>near.push(((a%360)+540)%360-180)); }   // v3.1: canh song song / vuông góc với nét chuẩn
+      near.push(0,45,90,135,180,-45,-90,-135,-180);
+      for(const a of near){ if(Math.abs(deg-a)<=3){ if(Math.abs(deg-a)>0.05) SNAPPED=true; deg=a; break; } } }
     const r=deg*Math.PI/180;
     return {x2:x1+len*Math.cos(r), y2:y1+len*Math.sin(r)};
   }
+  function snapHint(){ if(SNAPPED&&!snapTold&&state.snapMode==='auto'){ snapTold=true; setTimeout(()=>showToast('Đường vừa được tự canh về ngang / đứng. Muốn kẻ xiên đúng theo chủ thể: bảng Đường → Canh góc → "Tự do" (hoặc giữ Alt khi kéo).',5200),60); } }
+  function snapSync(){ ['snAuto','snFree','snRef'].forEach(id=>{ const b=$(id); if(b) b.classList.toggle('on',({snAuto:'auto',snFree:'free',snRef:'ref'})[id]===state.snapMode); }); const r=$('snRefVal'); if(r) r.textContent=(state.snapMode==='ref'&&state.refAng!=null)?('chuẩn '+(Math.round(-state.refAng*10)/10).toString().replace('.',',')+'°'):''; }
+  function snapSet(mode){ if(mode==='ref'){ const m=state.sel&&findMark(state.sel); if(!m||m.x1==null||m.x2==null){ showToast('Chọn trước một nét Đường / Kích thước / Vết cắt nằm theo chủ thể (vd dọc thanh xiên), rồi bấm "Theo nét chọn".',4200); return; } state.refAng=Math.atan2(m.y2-m.y1,m.x2-m.x1)*180/Math.PI; showToast('Các nét mới sẽ canh song song / vuông góc với nét chuẩn ('+(Math.round(-state.refAng*10)/10).toString().replace('.',',')+'°).',3200); }
+    state.snapMode=mode; try{ localStorage.setItem('mp_snap',mode); }catch(e){} snapSync(); }
   // ----- Chuỗi nhãn rải đều theo một đường -----
   function seriesText(num){ return String(state.series.tpl||'{n}').replace(/\{n\}/g, num); }
   function placeSeriesOne(x,y){ // bấm từng vị trí mối nối, tự tăng 1-1, 2-2, 3-3...
@@ -2112,11 +2135,11 @@
     }
     else if(drag.mode==='line-create'){
       const {sx,sy}=evtWorld(e); const w=screenToWorld(sx,sy);
-      if(Math.hypot(w.x-drag.x1,w.y-drag.y1)>8){ const q=snapSeg(drag.x1,drag.y1,w.x,w.y,e.shiftKey); const m=makeLine(drag.x1,drag.y1,q.x2,q.y2); state.marks.push(m); state.sel=m.id; pushHistory(); }
+      if(Math.hypot(w.x-drag.x1,w.y-drag.y1)>8){ const q=snapSeg(drag.x1,drag.y1,w.x,w.y,e.shiftKey); snapHint(); const m=makeLine(drag.x1,drag.y1,q.x2,q.y2); state.marks.push(m); state.sel=m.id; pushHistory(); }
     }
     else if(drag.mode==='dim-create'){
       const {sx,sy}=evtWorld(e); const w=screenToWorld(sx,sy);
-      if(Math.hypot(w.x-drag.x1,w.y-drag.y1)>8){ const q=snapSeg(drag.x1,drag.y1,w.x,w.y,e.shiftKey); const m=makeDim(drag.x1,drag.y1,q.x2,q.y2); state.marks.push(m); state.sel=m.id; pushHistory(); if(!state.cal.ppu) startEdit(m,'','dim'); }
+      if(Math.hypot(w.x-drag.x1,w.y-drag.y1)>8){ const q=snapSeg(drag.x1,drag.y1,w.x,w.y,e.shiftKey); snapHint(); const m=makeDim(drag.x1,drag.y1,q.x2,q.y2); state.marks.push(m); state.sel=m.id; pushHistory(); if(!state.cal.ppu) startEdit(m,'','dim'); }
     }
     else if(drag.mode==='cal-create'){
       const {sx,sy}=evtWorld(e); const w=screenToWorld(sx,sy);
@@ -2208,6 +2231,8 @@
       if(handle==='center'){ m.cx=w.x; m.cy=w.y; }
       else if(handle==='rx'){ m.rx=Math.max(4,Math.hypot(w.x-m.cx,w.y-m.cy)); }
       else if(handle==='ry'){ m.ry=Math.max(4,Math.hypot(w.x-m.cx,w.y-m.cy)); }
+    } else if(m.type==='dim'&&handle==='off'){
+      const L=Math.hypot(m.x2-m.x1,m.y2-m.y1)||1; m.off=((w.x-m.x1)*(-(m.y2-m.y1)/L)+(w.y-m.y1)*((m.x2-m.x1)/L)); if(Math.abs(m.off)<4) m.off=0;
     } else if(m.type==='line'||m.type==='dim'||m.type==='cut'){
       if(handle==='p1'){ const q=snapSeg(m.x2,m.y2,w.x,w.y,shift); m.x1=q.x2; m.y1=q.y2; }
       else { const q=snapSeg(m.x1,m.y1,w.x,w.y,shift); m.x2=q.x2; m.y2=q.y2; }
@@ -2517,6 +2542,7 @@
   $('lnEndsBoth').addEventListener('click',()=>setLineEnds('both'));
   $('lnSolid').addEventListener('click',()=>{ state.line.dash=false; syncLineControls(); applyStyleToSel(); });
   $('lnDash').addEventListener('click',()=>{ state.line.dash=true; syncLineControls(); applyStyleToSel(); });
+  $('snAuto').addEventListener('click',()=>snapSet('auto')); $('snFree').addEventListener('click',()=>snapSet('free')); $('snRef').addEventListener('click',()=>snapSet('ref')); snapSync();
   $('lnWidth').addEventListener('input',e=>{ state.line.width=+e.target.value; $('lnWidthVal').textContent=e.target.value; applyStyleToSel(); });
 
   // xoay ảnh
