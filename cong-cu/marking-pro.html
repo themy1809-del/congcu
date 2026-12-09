@@ -66,6 +66,12 @@
 
   /* Stage */
   .stage-wrap{flex:1;position:relative;min-width:0;background:#15171b;}
+  #snapQuick{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;gap:4px;align-items:center;background:rgba(15,23,42,.88);color:#e2e8f0;padding:4px 6px;border-radius:10px;font:600 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center}
+  #snapQuick span{padding:0 4px}#snapQuick button{font:inherit;color:#e2e8f0;background:transparent;border:1px solid #64748b;border-radius:7px;padding:5px 9px;cursor:pointer;min-height:32px}
+  #snapQuick button.on{background:#2563EB;border-color:#2563EB;color:#fff}
+  #snapQuick i{font-style:normal}#snapQuick .s{display:none}
+  @media (pointer:coarse){#snapQuick button{min-height:44px}}
+  @media (max-width:700px){#snapQuick{top:4px;left:4px;transform:none;flex-wrap:nowrap;padding:3px;gap:3px;font-size:12px}#snapQuick span,#snapQuick .l{display:none}#snapQuick .s{display:inline}#snapQuick button{padding:4px 8px}}
   canvas{display:block;position:absolute;inset:0;}
   .drop-hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;color:var(--muted);pointer-events:none;text-align:center;gap:10px;}
@@ -253,6 +259,7 @@
     <!-- STAGE -->
     <div class="stage-wrap" id="stageWrap">
       <canvas id="cv" width="2778" height="1433" style="width: 926px; height: 477.5px; cursor: default;"></canvas>
+      <div id="snapQuick" role="group" aria-label="Canh góc khi kẻ" style="display:none"><span>Góc kẻ:</span><button type="button" data-m="free" title="Kẻ đúng theo tay kéo — xiên theo thanh"><i class="l">Xiên tự do</i><i class="s">Xiên</i></button><button type="button" data-m="ref" title="Chọn trước một nét nằm dọc thanh, các nét sau song song / vuông góc với nó"><i class="l">Theo nét chọn</i><i class="s">Song song</i></button><button type="button" data-m="auto" title="Lệch dưới 3° thì tự canh về ngang / đứng / 45°"><i class="l">Canh ngang-đứng</i><i class="s">Ngang</i></button></div>
       <div class="drop-hint" id="dropHint" style="display: flex;">
         <div class="big"><svg class="uxi" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></div>
         <div>Kéo &amp; thả ảnh vào đây, <b>Dán (Ctrl+V)</b> ảnh chụp màn hình,<br>hoặc bấm <b>“Mở ảnh”</b> ở trên.</div>
@@ -720,7 +727,7 @@
   const $ = id => document.getElementById(id);
 
   // ---------- State ----------
-  const state = { snapMode:(function(){ try{ const v=localStorage.getItem('mp_snap'); return v==='free'?'free':'auto'; }catch(e){ return 'auto'; } })(), refAng:null,
+  const state = { snapMode:(function(){ try{ const v=localStorage.getItem('mp_snap2'); return v==='auto'?'auto':'free'; }catch(e){ return 'free'; } })(), refAng:null,
     img:null, imgName:'marked',
     marks:[], sel:null,
     tool:'select',
@@ -1802,10 +1809,11 @@
     const r=deg*Math.PI/180;
     return {x2:x1+len*Math.cos(r), y2:y1+len*Math.sin(r)};
   }
-  function snapHint(){ if(SNAPPED&&!snapTold&&state.snapMode==='auto'){ snapTold=true; setTimeout(()=>showToast('Đường vừa được tự canh về ngang / đứng. Muốn kẻ xiên đúng theo chủ thể: bảng Đường → Canh góc → "Tự do" (hoặc giữ Alt khi kéo).',5200),60); } }
-  function snapSync(){ ['snAuto','snFree','snRef'].forEach(id=>{ const b=$(id); if(b) b.classList.toggle('on',({snAuto:'auto',snFree:'free',snRef:'ref'})[id]===state.snapMode); }); const r=$('snRefVal'); if(r) r.textContent=(state.snapMode==='ref'&&state.refAng!=null)?('chuẩn '+(Math.round(-state.refAng*10)/10).toString().replace('.',',')+'°'):''; }
+  function snapHint(){ if(SNAPPED&&!snapTold&&state.snapMode==='auto'){ snapTold=true; setTimeout(()=>showToast('Đường vừa được tự canh về ngang / đứng. Muốn kẻ xiên đúng theo thanh: bấm "Xiên tự do" ở thanh Góc kẻ phía trên vùng vẽ (hoặc giữ Alt khi kéo).',5200),60); } }
+  function snapSync(){ ['snAuto','snFree','snRef'].forEach(id=>{ const b=$(id); if(b) b.classList.toggle('on',({snAuto:'auto',snFree:'free',snRef:'ref'})[id]===state.snapMode); });
+    document.querySelectorAll('#snapQuick button').forEach(b=>{ const on=b.dataset.m===state.snapMode; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); }); const r=$('snRefVal'); if(r) r.textContent=(state.snapMode==='ref'&&state.refAng!=null)?('chuẩn '+(Math.round(-state.refAng*10)/10).toString().replace('.',',')+'°'):''; }
   function snapSet(mode){ if(mode==='ref'){ const m=state.sel&&findMark(state.sel); if(!m||m.x1==null||m.x2==null){ showToast('Chọn trước một nét Đường / Kích thước / Vết cắt nằm theo chủ thể (vd dọc thanh xiên), rồi bấm "Theo nét chọn".',4200); return; } state.refAng=Math.atan2(m.y2-m.y1,m.x2-m.x1)*180/Math.PI; showToast('Các nét mới sẽ canh song song / vuông góc với nét chuẩn ('+(Math.round(-state.refAng*10)/10).toString().replace('.',',')+'°).',3200); }
-    state.snapMode=mode; try{ localStorage.setItem('mp_snap',mode); }catch(e){} snapSync(); }
+    state.snapMode=mode; try{ localStorage.setItem('mp_snap2',mode==='ref'?'free':mode); }catch(e){} snapSync(); }
   // ----- Chuỗi nhãn rải đều theo một đường -----
   function seriesText(num){ return String(state.series.tpl||'{n}').replace(/\{n\}/g, num); }
   function placeSeriesOne(x,y){ // bấm từng vị trí mối nối, tự tăng 1-1, 2-2, 3-3...
@@ -2139,7 +2147,7 @@
     }
     else if(drag.mode==='dim-create'){
       const {sx,sy}=evtWorld(e); const w=screenToWorld(sx,sy);
-      if(Math.hypot(w.x-drag.x1,w.y-drag.y1)>8){ const q=snapSeg(drag.x1,drag.y1,w.x,w.y,e.shiftKey); snapHint(); const m=makeDim(drag.x1,drag.y1,q.x2,q.y2); state.marks.push(m); state.sel=m.id; pushHistory(); if(!state.cal.ppu) startEdit(m,'','dim'); }
+      if(Math.hypot(w.x-drag.x1,w.y-drag.y1)>8){ const q=snapSeg(drag.x1,drag.y1,w.x,w.y,e.shiftKey); snapHint(); const m=makeDim(drag.x1,drag.y1,q.x2,q.y2); state.marks.push(m); state.sel=m.id; pushHistory(); if(!SNAPPED&&!window.__offTold&&state.cal.ppu){ window.__offTold=1; setTimeout(()=>showToast('Mẹo: kéo chấm vuông ở giữa kích thước ra ngoài để kéo dài 2 vạch chân.',4500),80); } if(!state.cal.ppu) startEdit(m,'','dim'); }
     }
     else if(drag.mode==='cal-create'){
       const {sx,sy}=evtWorld(e); const w=screenToWorld(sx,sy);
@@ -2460,12 +2468,14 @@
   // ---------- Tools ----------
   function setTool(t, silent){
     state.tool=t; pendingPts=null;
+    { const q=$('snapQuick'); if(q) q.style.display=(t==='line'||t==='dim'||t==='cut')?'flex':'none'; snapSync(); }
     document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));
     updateStatus();
     if(!silent){ const ck=TOOL_CARD[t]; if(ck) openCard(ck); }
     render();
   }
   document.querySelectorAll('.tool').forEach(b=> b.addEventListener('click',()=>setTool(b.dataset.tool)));
+  document.querySelectorAll('#snapQuick button').forEach(b=> b.addEventListener('click',e=>{ e.stopPropagation(); snapSet(b.dataset.m); }));
 
   // ---------- Swatches ----------
   const SW=['#ff0000','#1f3864','#00b050','#000000','#ffffff','#ed7d31','#7030a0','#ffc000'];
