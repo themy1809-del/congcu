@@ -3716,8 +3716,8 @@
   function mpxInit(){
     // 1) Thanh công cụ trái chia nhóm, gập/mở được
     const rail=document.querySelector('.rail'); const btn={}; rail.querySelectorAll('.tool').forEach(b=>{ btn[b.dataset.tool]=b; });
-    const GROUPS=[['chu','Chữ · số',['text','num','bdg','bub','note','angle']],['chon','Chọn',['select','hand']],['do','Đo · kích thước',['dim','line','dev','point','ang','rad','arc','ring','auto']],
-      ['han','Hàn · QC',['weld','wtag','cut','sec','stamp','series']],
+    const GROUPS=[['chu','Chữ · số',['text','num','series','sec','bdg','bub','note','angle']],['chon','Chọn',['select','hand']],['do','Đo · kích thước',['dim','line','dev','point','ang','rad','arc','ring','auto']],
+      ['han','Hàn · QC',['weld','wtag','cut','stamp']],
       ['ve','Vẽ · đánh dấu',['arw','rect','oval','pen','mk','cloud','hl','spot','mag']],['che','Ảnh · nhãn dán · che',['img','stk','red']]];
     let fold={}; try{ fold=JSON.parse(localStorage.getItem('mp_rg')||'{}')||{}; }catch(e){}
     const used={};
