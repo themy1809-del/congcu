@@ -39,4 +39,12 @@ const F=f=>'file://'+path.resolve(__dirname,'..','cong-cu',f);
     await q.keyboard.press('Control+k'); await q.keyboard.type('lich su'); const top=await q.$eval('.cmd-it .cmd-nm',e=>e.textContent); await q.keyboard.press('Escape');
     /Lịch sử/.test(top)?ok('Marking Pro: o tim lenh (Ctrl+K) tim khong dau'):bad('Marking Pro tim lenh: '+top);
     e3.length?bad('marking-pro.html loi: '+e3.join(' | ')):ok('marking-pro.html khong loi khi chen anh / luu lich su'); await q.close(); }
+  { const q=await b.newPage(); const e4=[]; q.on('pageerror',e=>e4.push(e.message)); await q.goto(F('nha-3d.html')); await q.waitForTimeout(600);
+    const r=await q.evaluate(()=>{ const N=window.__n3; localStorage.removeItem('nha3d'); N.demo(); const l=N.S.lv[0]; return {lv:N.S.lv.length, rooms:l.rooms.map(x=>(Math.abs(N.polyArea(x.pts))/1e6).toFixed(2)).join(','), items:l.items.length, obj:N.toOBJ().split('\n').filter(x=>x[0]==='f').length}; });
+    r.rooms==='30.00,12.80,11.20'?ok('Nha 3D: tu nhan 3 phong 30 / 12,8 / 11,2 m2'):bad('Nha 3D tu nhan phong: '+r.rooms);
+    (r.lv===2&&r.items===8)?ok('Nha 3D: nha mau 2 tang, 8 do noi that'):bad('Nha 3D nha mau: '+JSON.stringify(r));
+    r.obj>500?ok('Nha 3D: xuat OBJ ('+r.obj+' mat)'):bad('Nha 3D OBJ: '+r.obj);
+    const mg=await q.evaluate(()=>{ localStorage.setItem('nha3d',JSON.stringify({walls:[{id:1,a:[0,0],b:[4000,0]}],ops:[],cfg:{t:200,h:3000,n:3,rf:'flat',rp:30,ro:500}})); return 1; }); await q.reload(); await q.waitForTimeout(500);
+    const m=await q.evaluate(()=>{ const S=window.__n3.S; return S.v+'/'+S.lv.length+'/'+S.lv[2].walls.length+'/'+S.lv[0].h; }); m==='2/3/1/3000'?ok('Nha 3D: mo du lieu ban 1.0 (3 tang) dung'):bad('Nha 3D chuyen ban 1.0: '+m);
+    e4.length?bad('nha-3d.html loi: '+e4.join(' | ')):ok('nha-3d.html khong loi'); await q.evaluate(()=>localStorage.clear()); await q.close(); }
   await b.close(); console.log(fail?('\nCON '+fail+' LOI'):'\nDAT HET'); process.exit(fail?1:0); })();
