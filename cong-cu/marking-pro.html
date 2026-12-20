@@ -198,6 +198,15 @@
   .rg-h:hover{color:var(--txt)}
   .rg-b{display:flex;flex-direction:column;align-items:center;gap:3px}
   .rg.fold .rg-b{display:none}
+  /* màu nhận diện từng nhóm công cụ (20/12) */
+  .rg[data-g="chon"]{--gc:#CBD5E1}.rg[data-g="do"]{--gc:#60A5FA}.rg[data-g="han"]{--gc:#FBBF24}
+  .rg[data-g="chu"]{--gc:#2DD4BF}.rg[data-g="ve"]{--gc:#F87171}.rg[data-g="che"]{--gc:#4ADE80}
+  .rg{border-left:3px solid var(--gc);border-radius:2px}
+  .rg-h{color:var(--gc)}
+  .rg-h::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--gc);margin-right:3px;vertical-align:1px}
+  .rg-h:hover{color:var(--txt)}
+  .rg .tool:not(.active) .ic{color:var(--gc)}
+  .rg .tool:not(.active){box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--gc) 45%,transparent)}
   .mpx-dd{position:relative;display:inline-flex}
   .mpx-menu{display:none;position:fixed;z-index:200;min-width:240px;max-width:min(300px,calc(100vw - 12px));max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45);flex-direction:column;gap:3px}
   .mpx-dd.open .mpx-menu{display:flex}
@@ -256,6 +265,7 @@
     .tb-btn kbd{display:none}
     .rg,.rg-b{display:contents}
     .rg-h{display:none}
+    .rail .rg .tool:not(.active){box-shadow:inset 0 -3px 0 var(--gc)}
     .rg.fold .rg-b{display:contents}
     .hx-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
     .hx-card img{height:110px}
@@ -265,7 +275,7 @@
 </head>
 <body>
 <div class="app">
-<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 4.0 — 20/12/2026: lịch sử đã làm (mở lại sửa tiếp), chèn ảnh lên bản vẽ, mũi tên nhiều kiểu, khung, oval, bút vẽ tay, dạ quang, spotlight, kính lúp, che thông tin, xuất JPG/WebP, sao chép ảnh, kiểu của tôi, thanh công cụ chia nhóm">v4.0</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
+<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 4.0 — 20/12/2026: màu nhận diện nhóm công cụ; lịch sử đã làm (mở lại sửa tiếp), chèn ảnh lên bản vẽ, mũi tên nhiều kiểu, khung, oval, bút vẽ tay, dạ quang, spotlight, kính lúp, che thông tin, xuất JPG/WebP, sao chép ảnh, kiểu của tôi, thanh công cụ chia nhóm">v4.0</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
   <!-- TOP BAR -->
   <div class="topbar">
     <button class="tb-btn primary" id="btnOpen"><svg class="uxi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg> Mở ảnh</button>
@@ -3706,8 +3716,8 @@
   function mpxInit(){
     // 1) Thanh công cụ trái chia nhóm, gập/mở được
     const rail=document.querySelector('.rail'); const btn={}; rail.querySelectorAll('.tool').forEach(b=>{ btn[b.dataset.tool]=b; });
-    const GROUPS=[['chon','Chọn',['select','hand']],['do','Đo · kích thước',['dim','line','dev','point','ang','rad','arc','ring','auto']],
-      ['han','Hàn · QC',['weld','wtag','cut','sec','stamp','series']],['chu','Chữ · số',['text','num','bdg','bub','note','angle']],
+    const GROUPS=[['chu','Chữ · số',['text','num','bdg','bub','note','angle']],['chon','Chọn',['select','hand']],['do','Đo · kích thước',['dim','line','dev','point','ang','rad','arc','ring','auto']],
+      ['han','Hàn · QC',['weld','wtag','cut','sec','stamp','series']],
       ['ve','Vẽ · đánh dấu',['arw','rect','oval','pen','mk','cloud','hl','spot','mag']],['che','Ảnh · nhãn dán · che',['img','stk','red']]];
     let fold={}; try{ fold=JSON.parse(localStorage.getItem('mp_rg')||'{}')||{}; }catch(e){}
     const used={};
