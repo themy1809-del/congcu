@@ -1,7 +1,7 @@
 // Bo cong cu QC xuong - luu san cac trang de mo duoc khi mat mang.
 // Cach hoat dong: thu lay ban moi tren mang trong 3 giay; mang cham hoac mat mang thi dung ngay ban da luu
 // (ban moi van duoc tai ngam va luu lai cho lan mo sau).
-const KHO = 'qcx-v4', CHO_MS = 3000;
+const KHO = 'qcx-v5', CHO_MS = 3000;
 const TRANG = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'cong-cu/tinh-toan.html', 'cong-cu/marking-pro.html', 'cong-cu/pdf-xuong.html', 'cong-cu/ve-cad.html', 'cong-cu/thep-3d.html', 'cong-cu/nha-3d.html', 'cong-cu/khoi-3d.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(KHO).then(c => Promise.all(TRANG.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== KHO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

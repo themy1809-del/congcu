@@ -20,4 +20,23 @@ const F=f=>'file://'+path.resolve(__dirname,'..','cong-cu',f);
   { const q=await b.newPage(); await q.goto(F('ve-cad.html')); await q.waitForTimeout(300); const r=await q.evaluate(()=>{ const c=window.__cad; c.E=[]; c.setTool('line'); c.point([0,0]); c.mouse=[10,0]; c.cmd('2000'); c.cmd('1000<90'); c.cmd('@-2000,0'); c.cmd('0,0'); const d=c.toDxf(); return {n:c.E.length,len:c.E.map(o=>Math.round(Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1]))).join(','),back:c.fromDxf(d).length}; }); (r.n===4&&r.len==='2000,1000,2000,1000'&&r.back===4)?ok('Ve CAD: ve chu nhat bang lenh go so, xuat va doc lai DXF'):bad('Ve CAD: '+JSON.stringify(r)); await q.close(); }
   { const q=await b.newPage(); await q.goto(F('ve-cad.html')); await q.waitForTimeout(300); const r=await q.evaluate(()=>{ const c=window.__cad; const L=(a,b)=>{ c.setTool('line'); c.point(a); c.point(b); c.setTool('sel'); }; c.E=[]; L([0,0],[2000,0]); L([1000,-500],[1000,500]); c.setTool('trim'); c.point([1500,0]); const t=c.E.filter(o=>o.t==='line'&&Math.abs(o.a[1])<1e-6&&Math.abs(o.b[1])<1e-6).map(o=>Math.round(Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1]))).join(',');
       c.E=[]; L([0,0],[1000,0]); L([1000,0],[1000,800]); document.getElementById('fr').value='100'; c.setTool('fil'); c.point([500,0]); c.point([1000,400]); return {t,f:c.E.map(o=>o.t==='arc'?'R'+Math.round(o.r):Math.round(Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1]))).join(',')}; }); (r.t==='1000'&&r.f==='900,700,R100')?ok('Ve CAD: cat xen va bo goc dung'):bad('Ve CAD cat xen / bo goc: '+JSON.stringify(r)); await q.close(); }
+  { const q=await b.newPage(); const e3=[]; q.on('pageerror',e=>e3.push(e.message)); await q.goto(F('marking-pro.html')); await q.waitForFunction(()=>window.__mark&&window.__mark.mpxInsertURL,null,{timeout:20000});
+    const r=await q.evaluate(async()=>{ const M=window.__mark, c=document.createElement('canvas'); c.width=800; c.height=500; const x=c.getContext('2d'); x.fillStyle='#ddd'; x.fillRect(0,0,800,500); const u=c.toDataURL();
+      M.loadImageFromSrc(u,'kt'); await new Promise(r=>setTimeout(r,300)); const k=document.createElement('canvas'); k.width=200; k.height=100;
+      const m=await M.mpxInsertURL(k.toDataURL(),'chen.png'); m.x2=m.x1+900; M.render(); const out=M.mpxRenderOut('png');
+      M.state.marks.push({id:'kt1',type:'arw',st:'solid',color:'#f00',width:5,x1:10,y1:10,x2:200,y2:100}); M.pushHistory(); await M.hxSave(true);
+      const a=await M.hxIdx(); const e=a.find(z=>z.id===M.HX.cur); return {img:!!M.state.mpxImgs[m.iid], ar:Math.round(m.ar*100)/100, grown:out.grown, w:out.canvas.width, hx:e?e.n:-1, rg:document.querySelectorAll('.rg').length}; });
+    (r.img&&r.ar===2)?ok('Marking Pro: chen anh len ban ve (giu ti le 2:1)'):bad('Marking Pro chen anh: '+JSON.stringify(r));
+    (r.grown&&r.w>800)?ok('Marking Pro: xuat anh tu noi nen khi nhan vuot khung ('+r.w+' px)'):bad('Marking Pro xuat noi nen: '+JSON.stringify(r));
+    (r.hx===2)?ok('Marking Pro: lich su tu luu, ghi dung so nhan'):bad('Marking Pro lich su: '+JSON.stringify(r));
+    (r.rg===6)?ok('Marking Pro: thanh cong cu chia 6 nhom'):bad('Marking Pro nhom cong cu: '+r.rg);
+    const r2=await q.evaluate(()=>{ const M=window.__mark, S=M.state; S.mpx.bd.fmt='pre'; S.mpx.bd.pre='W-'; S.mpx.bd.next=7; M.setTool('bdg');
+      document.getElementById('cmdIn'); return {t:S.tool}; });
+    const pt=await q.evaluate(()=>{ const v=window.__mark.state.view, r=document.getElementById('cv').getBoundingClientRect(); return [r.left+60*v.scale+v.ox, r.top+440*v.scale+v.oy, 60*v.scale]; });
+    await q.mouse.click(pt[0],pt[1]); await q.mouse.click(pt[0]+Math.max(40,pt[2]*2),pt[1]);
+    const bd=await q.evaluate(()=>window.__mark.state.marks.filter(m=>m.type==='bdg').map(m=>m.text).join(','));
+    bd==='W-7,W-8'?ok('Marking Pro: huy hieu danh so tu tang W-7, W-8'):bad('Marking Pro huy hieu: '+bd);
+    await q.keyboard.press('Control+k'); await q.keyboard.type('lich su'); const top=await q.$eval('.cmd-it .cmd-nm',e=>e.textContent); await q.keyboard.press('Escape');
+    /Lịch sử/.test(top)?ok('Marking Pro: o tim lenh (Ctrl+K) tim khong dau'):bad('Marking Pro tim lenh: '+top);
+    e3.length?bad('marking-pro.html loi: '+e3.join(' | ')):ok('marking-pro.html khong loi khi chen anh / luu lich su'); await q.close(); }
   await b.close(); console.log(fail?('\nCON '+fail+' LOI'):'\nDAT HET'); process.exit(fail?1:0); })();
