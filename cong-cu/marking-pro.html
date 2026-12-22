@@ -275,7 +275,7 @@
 </head>
 <body>
 <div class="app">
-<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 4.0 — 20/12/2026: màu nhận diện nhóm công cụ; lịch sử đã làm (mở lại sửa tiếp), chèn ảnh lên bản vẽ, mũi tên nhiều kiểu, khung, oval, bút vẽ tay, dạ quang, spotlight, kính lúp, che thông tin, xuất JPG/WebP, sao chép ảnh, kiểu của tôi, thanh công cụ chia nhóm">v4.0</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
+<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 4.1 — 22/12/2026: ảnh PNG xuất ra mở lại sửa được, công cụ Thay chữ trên ảnh phẳng; màu nhận diện nhóm công cụ; lịch sử đã làm (mở lại sửa tiếp), chèn ảnh lên bản vẽ, mũi tên nhiều kiểu, khung, oval, bút vẽ tay, dạ quang, spotlight, kính lúp, che thông tin, xuất JPG/WebP, sao chép ảnh, kiểu của tôi, thanh công cụ chia nhóm">v4.1</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
   <!-- TOP BAR -->
   <div class="topbar">
     <button class="tb-btn primary" id="btnOpen"><svg class="uxi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg> Mở ảnh</button>
@@ -338,6 +338,7 @@
       <button class="tool" data-tool="arc"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17a9.5 9.5 0 0 1 18 0"/><path d="M3 17h.01M21 17h.01"/></svg></span><small>Cung</small></button>
       <button class="tool" data-tool="cloud"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 0 1 0 9z"/></svg></span><small>Đám mây</small></button>
       <button class="tool" data-tool="hl"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 11l8-8M3 19L19 3M9 21L21 9M17 21l4-4"/></svg></span><small>Tô vùng</small></button>
+      <button class="tool" data-tool="fix" title="Thay / xoá chữ đã in sẵn trong ảnh: kéo khung trùm lên chữ cũ rồi gõ chữ mới"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5h10v2M9 5v10M7 15h4"/><path d="M14 20l6-6 2 2-6 6h-2z"/></svg></span><small>Thay chữ</small></button>
       <button class="tool" data-tool="arw" title="Mũi tên thẳng / cong / viền / mờ đuôi / 2 đầu (phím U)"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg></span><small>Mũi tên</small></button>
       <button class="tool" data-tool="rect" title="Khung chữ nhật (phím Q, giữ Shift = vuông)"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></span><small>Khung</small></button>
       <button class="tool" data-tool="oval" title="Khoanh oval / tròn (phím O, giữ Shift = tròn)"><span class="ic"><svg class="uxi" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></span><small>Oval</small></button>
@@ -1629,9 +1630,9 @@
   }
   function loadImageFile(file, keepMarks){
     if(!file || !file.type.startsWith('image/')){ showToast('Vui lòng chọn tệp ảnh.'); return; }
-    const rd=new FileReader();
-    rd.onload=e=>loadImageFromSrc(e.target.result, file.name, keepMarks);
-    rd.readAsDataURL(file);
+    const plain=()=>{ const rd=new FileReader(); rd.onload=e=>{ loadImageFromSrc(e.target.result, file.name, keepMarks); if(!keepMarks&&/_marked/i.test(file.name||'')) setTimeout(()=>mpxActToast('Ảnh này đã in chết chữ. Muốn sửa chữ cũ, dùng công cụ Thay chữ.','Thay chữ',()=>setTool('fix')),900); }; rd.readAsDataURL(file); };
+    if(keepMarks){ plain(); return; }
+    pngProject(file).then(o=>{ if(o) openEmbedded(o); else plain(); });
   }
   function fitView(){
     if(!state.img) return;
@@ -2523,7 +2524,7 @@
   function updateStatus(){
     $('stZoom').textContent=Math.round(state.view.scale*100)+'%';
     $('stCount').textContent=state.marks.length;
-    const names={arw:'Mũi tên',rect:'Khung',oval:'Oval',pen:'Bút vẽ tay',mk:'Bút dạ quang',red:'Che thông tin',spot:'Spotlight',mag:'Kính lúp',select:'Chọn',hand:'Di chuyển',text:'Chữ',num:'Số tự tăng',sec:'Mặt cắt',angle:'Góc gõ',series:'Mối nối',ring:'Vòng góc',auto:'Tự dò',line:'Đường',dim:'Kích thước',note:'Chú thích',point:'Điểm đo',ang:'Góc',rad:'Bán kính',arc:'Cung',cal:'Chuẩn tỉ lệ',cloud:'Đám mây',hl:'Tô vùng',arrow:'Mũi tên',cut:'Vết cắt A-A',weld:'Ký hiệu hàn',wtag:'Số mối hàn',dev:'Sai lệch',stamp:'Dấu kiểm tra'};
+    const names={fix:'Thay chữ',arw:'Mũi tên',rect:'Khung',oval:'Oval',pen:'Bút vẽ tay',mk:'Bút dạ quang',red:'Che thông tin',spot:'Spotlight',mag:'Kính lúp',select:'Chọn',hand:'Di chuyển',text:'Chữ',num:'Số tự tăng',sec:'Mặt cắt',angle:'Góc gõ',series:'Mối nối',ring:'Vòng góc',auto:'Tự dò',line:'Đường',dim:'Kích thước',note:'Chú thích',point:'Điểm đo',ang:'Góc',rad:'Bán kính',arc:'Cung',cal:'Chuẩn tỉ lệ',cloud:'Đám mây',hl:'Tô vùng',arrow:'Mũi tên',cut:'Vết cắt A-A',weld:'Ký hiệu hàn',wtag:'Số mối hàn',dev:'Sai lệch',stamp:'Dấu kiểm tra'};
     $('stTool').textContent=names[state.tool]||state.tool;
   }
   function updateSelInfo(){
@@ -3360,7 +3361,7 @@
 
   // ==================== v4.0 — HÌNH MỚI · ẢNH CHÈN · LỊCH SỬ · XUẤT ẢNH · SẮP XẾP GỌN ====================
   const MPXT={arw:1,rect:1,oval:1,pen:1,red:1,spot:1,mag:1,img:1};
-  const MPXTOOL={arw:1,rect:1,oval:1,pen:1,mk:1,red:1,spot:1,mag:1};
+  const MPXTOOL={fix:1,arw:1,rect:1,oval:1,pen:1,mk:1,red:1,spot:1,mag:1};
   const MPX_BOX={rect:1,oval:1,red:1,spot:1,mag:1,img:1};
   state.mpx={arw:'solid', curve:false, fill:'none', red:'blur', redS:14, spot:'oval', spotA:0.6, magZ:2, penW:5, mkW:24, imgOp:1, imgBd:0, bg:'white'};
   state.mpxImgs={};                                    // ảnh chèn: iid -> dataURL (tách khỏi nhãn cho nhẹ hoàn tác)
@@ -3503,6 +3504,7 @@
   function mpxMake(d,w,final){
     const st=state.style, base={id:final?genId():'_prev', color:st.color};
     const t=d.tool;
+    if(t==='fix') return Object.assign(base,{type:'rect', fill:'none', width:Math.max(1,2/state.view.scale), color:'#0ea5e9', x1:d.x1,y1:d.y1,x2:w.x,y2:w.y});
     if(t==='bdg'){ const lead=Math.hypot(w.x-d.x1,w.y-d.y1)>12/state.view.scale; const B=state.mpx.bd;
       return Object.assign(base,{type:'bdg', shape:B.shape, size:st.size, text:bdText(), lead, x1:d.x1,y1:d.y1, x2:lead?w.x:d.x1, y2:lead?w.y:d.y1}); }
     if(t==='stk'){ let r=Math.hypot(w.x-d.x1,w.y-d.y1); if(r<10/state.view.scale) r=st.size*1.1; return Object.assign(base,{type:'stk', kind:state.mpx.stk, x1:d.x1-r,y1:d.y1-r,x2:d.x1+r,y2:d.y1+r}); }
@@ -3527,6 +3529,7 @@
     if(d.tool==='pen'||d.tool==='mk'||(d.tool==='spot'&&state.mpx.spot==='free')){ const L=d.pts[d.pts.length-1]; if(Math.hypot(w.x-L[0],w.y-L[1])>=1.5/state.view.scale) d.pts.push([w.x,w.y]); }
     renderWithPreview(mpxMake(d,w,false)); }
   function mpxUp(d,w,e){ d.shift=e.shiftKey; const dist=Math.hypot(w.x-d.x1,w.y-d.y1);
+    if(d.tool==='fix'){ if(dist<10/state.view.scale) showToast('Kéo một khung trùm lên chữ cũ trong ảnh.'); else fixText({x:Math.min(d.x1,w.x),y:Math.min(d.y1,w.y),w:Math.abs(w.x-d.x1),h:Math.abs(w.y-d.y1)}); return; }
     if(d.tool==='pen'||d.tool==='mk'){ if(d.pts.length<2&&dist<1){ d.pts.push([w.x+0.5,w.y]); } }
     else if(d.tool==='spot'&&state.mpx.spot==='free'){ if(d.pts.length<4){ showToast('Khoanh một vòng quanh chi tiết cần làm nổi bật.'); return; } }
     else if(d.tool!=='mag'&&d.tool!=='bdg'&&d.tool!=='stk'&&d.tool!=='bub' && dist<10/state.view.scale){ showToast('Kéo chuột (hoặc kéo ngón tay) để vẽ '+(MPX_NAME[d.tool==='mk'?'pen':d.tool]||'').toLowerCase()+'.'); return; }
@@ -3552,7 +3555,8 @@
       const m={id:genId(), type:'img', iid, x1:c.x-w/2+off, y1:c.y-h/2+off, x2:c.x+w/2+off, y2:c.y+h/2+off, ar:w/h, op:state.mpx.imgOp, bd:state.mpx.imgBd, color:state.style.color, name:name||''};
       state.marks.push(m); state.sel=m.id; state.multi=[]; setTool('select',true); pushHistory(); render(); updateSelInfo(); mpxSyncCard(); openCard('mpx');
       return m; }); }
-  function mpxInsertFiles(files){ const L=[...files].filter(f=>f&&f.type&&f.type.startsWith('image/')); if(!L.length){ showToast('Hãy chọn tệp ảnh.'); return Promise.resolve(); }
+  function mpxInsertFiles(files){ const F1=[...files]; if(F1.length===1) pngProject(F1[0]).then(o=>{ if(o) setTimeout(()=>mpxActToast('Ảnh này là bản vẽ Marking Pro, sửa lại được.','Mở để sửa',()=>openEmbedded(o)),700); });
+    const L=[...files].filter(f=>f&&f.type&&f.type.startsWith('image/')); if(!L.length){ showToast('Hãy chọn tệp ảnh.'); return Promise.resolve(); }
     let p=Promise.resolve(); L.forEach(f=>{ p=p.then(()=>mpxReadFile(f)).then(u=>mpxInsertURL(u,f.name)); });
     return p.then(()=>{ if(state.img) mpxActToast('Đã chèn '+L.length+' ảnh lên bản vẽ. Kéo 4 góc để đổi cỡ.', L.length===1?'Dùng làm ảnh nền':'', ()=>{ undo(); loadImageFile(L[0],false); }); }); }
   function mpxActToast(msg,label,fn){ let b=$('mpxAct'); if(!b){ b=document.createElement('div'); b.id='mpxAct'; b.setAttribute('role','status'); stageWrap.appendChild(b); }
@@ -3570,7 +3574,8 @@
   function mpxRenderOut(fmt){
     const D=srcDims(state.img); let x0=0,y0=0,x1=D.W,y1=D.H; const bg=state.mpx.bg;
     if(bg!=='crop'){ for(const m of state.marks){ if(!layerOn(m)) continue; let b; try{ b=boundsOf(m); }catch(e){ continue; } if(!b||!isFinite(b.x)) continue;
-      const p=4+((m.size||0)*0.2)+(m.width||0); x0=Math.min(x0,b.x-p); y0=Math.min(y0,b.y-p); x1=Math.max(x1,b.x+b.w+p); y1=Math.max(y1,b.y+b.h+p); }
+      const p=4+((m.size||0)*0.2)+(m.width||0), e=m.type==='text'&&!m.stamp?-0.05*(m.size||0):(m.width||0)/2;   // chỉ nới phía nào nhãn thật sự tràn ra ngoài
+      if(b.x-e<0) x0=Math.min(x0,b.x-p); if(b.y-e<0) y0=Math.min(y0,b.y-p); if(b.x+b.w+e>D.W) x1=Math.max(x1,b.x+b.w+p); if(b.y+b.h+e>D.H) y1=Math.max(y1,b.y+b.h+p); }
       x0=Math.max(x0,-D.W*2); y0=Math.max(y0,-D.H*2); x1=Math.min(x1,D.W*3); y1=Math.min(y1,D.H*3); }
     x0=Math.floor(x0); y0=Math.floor(y0); const W=Math.ceil(x1-x0), H=Math.ceil(y1-y0);
     const off=document.createElement('canvas'); off.width=W; off.height=H; const oc=off.getContext('2d');
@@ -3583,9 +3588,11 @@
   function mpxExport(fmt){
     if(!state.img){ showToast('Chưa có ảnh để xuất.'); return; }
     const r=mpxRenderOut(fmt), type={png:'image/png',jpg:'image/jpeg',webp:'image/webp'}[fmt]||'image/png';
-    r.canvas.toBlob(blob=>{ if(!blob){ showToast('Trình duyệt không xuất được định dạng này.'); return; }
+    const why=fmt==='png'?embedWhy():'off', emb=(fmt==='png'&&!why)?embedObj():null;
+    r.canvas.toBlob(async blob=>{ if(!blob){ showToast('Trình duyệt không xuất được định dạng này.'); return; }
+      if(emb){ try{ blob=await pngEmbed(blob,emb); }catch(e){} }
       const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(state.imgName||'marked')+'_marked.'+(fmt==='jpg'?'jpg':fmt); a.click();
-      setTimeout(()=>URL.revokeObjectURL(a.href),3000); showToast('Đã xuất '+fmt.toUpperCase()+(r.grown?' (đã nới nền cho nhãn nằm ngoài ảnh)':'')+' ✓'); }, type, 0.92);
+      setTimeout(()=>URL.revokeObjectURL(a.href),3000); showToast('Đã xuất '+fmt.toUpperCase()+(r.grown?' (đã nới nền cho nhãn nằm ngoài ảnh)':'')+(emb?' — mở lại file này là sửa tiếp được':why==='red'?' — có vùng Che nên không kèm ảnh gốc, muốn sửa lại hãy dùng Lịch sử':'')+' ✓',3200); }, type, 0.92);
   }
   function mpxCopy(){ if(!state.img){ showToast('Chưa có ảnh.'); return; }
     const r=mpxRenderOut('png');
@@ -3716,7 +3723,7 @@
   function mpxInit(){
     // 1) Thanh công cụ trái chia nhóm, gập/mở được
     const rail=document.querySelector('.rail'); const btn={}; rail.querySelectorAll('.tool').forEach(b=>{ btn[b.dataset.tool]=b; });
-    const GROUPS=[['chu','Chữ · số',['text','num','series','sec','bdg','bub','note','angle']],['chon','Chọn',['select','hand']],['do','Đo · kích thước',['dim','line','dev','point','ang','rad','arc','ring','auto']],
+    const GROUPS=[['chu','Chữ · số',['text','fix','num','series','sec','bdg','bub','note','angle']],['chon','Chọn',['select','hand']],['do','Đo · kích thước',['dim','line','dev','point','ang','rad','arc','ring','auto']],
       ['han','Hàn · QC',['weld','wtag','cut','stamp']],
       ['ve','Vẽ · đánh dấu',['arw','rect','oval','pen','mk','cloud','hl','spot','mag']],['che','Ảnh · nhãn dán · che',['img','stk','red']]];
     let fold={}; try{ fold=JSON.parse(localStorage.getItem('mp_rg')||'{}')||{}; }catch(e){}
@@ -3782,10 +3789,12 @@
       L.push({name:nm.trim(), style:Object.assign({},state.style), line:Object.assign({},state.line), mpx:{arw:state.mpx.arw,fill:state.mpx.fill,penW:state.mpx.penW,mkW:state.mpx.mkW}}); msSave(L); msFill(); showToast('Đã lưu kiểu “'+nm.trim()+'” ✓'); };
     $('msDel').onclick=()=>{ const s=$('msSel'); if(!s.value){ showToast('Chọn kiểu cần xoá.'); return; } const L=msLoad(); L.splice(+s.value,1); msSave(L); msFill(); };
     try{ mpx2Init(); }catch(e){ console.error('mpx2Init',e); }
-    Object.assign(TOOL_CARD,{bdg:'mpx',bub:'mpx',stk:'mpx',arw:'mpx',rect:'mpx',oval:'mpx',pen:'mpx',mk:'mpx',red:'mpx',spot:'mpx',mag:'mpx'});
+    Object.assign(TOOL_CARD,{bdg:'mpx',bub:'mpx',stk:'mpx',arw:'mpx',rect:'mpx',oval:'mpx',pen:'mpx',mk:'mpx',red:'mpx',spot:'mpx',mag:'mpx'}); delete TOOL_CARD.fix;
+    if(window.ResizeObserver){ let rz=0; new ResizeObserver(()=>{ cancelAnimationFrame(rz); rz=requestAnimationFrame(()=>{ const r=stageWrap.getBoundingClientRect(); if(Math.abs(parseFloat(cv.style.width)-r.width)>0.5||Math.abs(parseFloat(cv.style.height)-r.height)>0.5) resize(); }); }).observe(stageWrap); }   // thanh trên / thanh gợi ý đổi cao thì vùng vẽ đổi theo
+    try{ mpx4Init(); }catch(e){ console.error('mpx4Init',e); }
     try{ mpx3Init(); }catch(e){ console.error('mpx3Init',e); }
     mpxSyncCard();
-    window.__mpxExtra=({mpxInsertURL, mpxExport, mpxRenderOut, hxSave, hxShow, hxOpen, hxIdx, HX, mpxOrder, mpxSet, boundsOf, hitMark, idbSet});
+    window.__mpxExtra=({mpxInsertURL, mpxExport, mpxRenderOut, hxSave, hxShow, hxOpen, hxIdx, HX, mpxOrder, mpxSet, boundsOf, hitMark, idbSet, pngProject, pngEmbed, embedObj, embedWhy, fixText, fixAnalyse, loadImageFile});
   }
   // ==================== v4.0 đợt 2 — HUY HIỆU SỐ · BONG BÓNG · NHÃN DÁN · MŨI TÊN 3D · SPOTLIGHT TỰ DO · XỬ LÝ ẢNH CHÈN ====================
   Object.assign(MPXT,{bdg:1,bub:1,stk:1}); Object.assign(MPXTOOL,{bdg:1,bub:1,stk:1});
@@ -3979,6 +3988,62 @@
     document.querySelectorAll('.rail .tool').forEach(t=>{ const k=TOOL_KEY[t.dataset.tool]; const nm=(t.querySelector('small')||{}).textContent||''; let ti=t.title||nm; if(k&&!/phím/i.test(ti)) ti+=' (phím '+k+')'; t.title=ti; t.setAttribute('aria-label',ti); });
     panelArrange();
   }
+  // ===== 4.1: PNG mở lại sửa được + Thay chữ trên ảnh phẳng =====
+  const PNG_SIG=[137,80,78,71,13,10,26,10], PNG_KEY='mkPr';
+  let CRCT=null;
+  function crc32(u8){ if(!CRCT){ CRCT=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; CRCT[n]=c>>>0; } }
+    let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++) c=CRCT[(c^u8[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+  function pngFind(u8,key){ for(let i=0;i<8;i++) if(u8[i]!==PNG_SIG[i]) return null; const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength); let p=8;
+    while(p+12<=u8.length){ const n=dv.getUint32(p), t=String.fromCharCode(u8[p+4],u8[p+5],u8[p+6],u8[p+7]); if(p+12+n>u8.length) return null; if(t===key) return {at:p,data:u8.subarray(p+8,p+8+n)}; p+=12+n; if(t==='IEND') return null; } return null; }
+  async function gz(u8,un){ const s=new Blob([u8]).stream().pipeThrough(un?new DecompressionStream('gzip'):new CompressionStream('gzip')); return new Uint8Array(await new Response(s).arrayBuffer()); }
+  async function pngEmbed(blob,obj){ const u8=new Uint8Array(await blob.arrayBuffer()), iend=pngFind(u8,'IEND'); if(!iend) return blob;
+    let d=new TextEncoder().encode(JSON.stringify(obj)), z=0; if(window.CompressionStream){ d=await gz(d,false); z=1; }
+    const c=new Uint8Array(d.length+13), dv=new DataView(c.buffer); dv.setUint32(0,d.length+1); for(let i=0;i<4;i++) c[4+i]=PNG_KEY.charCodeAt(i); c[8]=z; c.set(d,9); dv.setUint32(9+d.length,crc32(c.subarray(4,9+d.length)));
+    return new Blob([u8.subarray(0,iend.at),c,u8.subarray(iend.at)],{type:'image/png'}); }
+  async function pngProject(file){ try{ if(!file||!(file.type==='image/png'||/\.png$/i.test(file.name||''))) return null; const r=pngFind(new Uint8Array(await file.arrayBuffer()),PNG_KEY); if(!r) return null;
+      let d=r.data.subarray(1); if(r.data[0]===1) d=await gz(d,true); const o=JSON.parse(new TextDecoder().decode(d)); return o&&Array.isArray(o.marks)&&/^data:image\//.test(o.image||'')?o:null; }catch(e){ return null; } }
+  function embedOn(){ try{ return localStorage.getItem('mp_embed')!=='0'; }catch(e){ return true; } }
+  // Có vùng "Che" thì KHÔNG kèm dữ liệu: ảnh gốc bên trong sẽ làm lộ phần đã che
+  function embedWhy(){ if(!embedOn()) return 'off'; if(state.marks.some(m=>m.type==='red')) return 'red'; return ''; }
+  function embedObj(){ const o=JSON.parse(JSON.stringify(hxProj())); o.image=hxImgData(); o.withImage=true; return o; }
+  function openEmbedded(o){ HX.pending=null; applyProject(o,false); setTimeout(()=>showToast('Đã mở lại bản vẽ từ ảnh — bấm công cụ Chọn để sửa từng nhãn ✓',3200),400); }
+
+  // --- lấp nền: trung bình theo kim tự tháp rồi làm mượt ---
+  function fillHoles(px,known,W,H){ const lv=[{W,H,c:new Float32Array(W*H*3),w:new Float32Array(W*H)}];
+    for(let i=0;i<W*H;i++) if(known[i]){ lv[0].w[i]=1; for(let k=0;k<3;k++) lv[0].c[i*3+k]=px[i*4+k]; }
+    while(lv[lv.length-1].W>1||lv[lv.length-1].H>1){ const a=lv[lv.length-1], w=(a.W+1)>>1, h=(a.H+1)>>1, b={W:w,H:h,c:new Float32Array(w*h*3),w:new Float32Array(w*h)};
+      for(let y=0;y<a.H;y++) for(let x=0;x<a.W;x++){ const i=y*a.W+x, j=(y>>1)*w+(x>>1); if(a.w[i]>0){ b.w[j]+=a.w[i]; for(let k=0;k<3;k++) b.c[j*3+k]+=a.c[i*3+k]*a.w[i]; } }
+      for(let j=0;j<w*h;j++) if(b.w[j]>0){ for(let k=0;k<3;k++) b.c[j*3+k]/=b.w[j]; b.w[j]=1; } lv.push(b); }
+    for(let l=lv.length-2;l>=0;l--){ const a=lv[l], b=lv[l+1]; for(let y=0;y<a.H;y++) for(let x=0;x<a.W;x++){ const i=y*a.W+x; if(!(a.w[i]>0)){ const j=(y>>1)*b.W+(x>>1); for(let k=0;k<3;k++) a.c[i*3+k]=b.c[j*3+k]; } } }
+    const c=lv[0].c, holes=[]; for(let i=0;i<W*H;i++) if(!known[i]) holes.push(i);
+    const it=Math.min(150,Math.max(20,Math.floor(3e7/Math.max(1,holes.length)/8)));
+    for(let n=0;n<it;n++) for(const i of holes){ const x=i%W, y=(i/W)|0; for(let k=0;k<3;k++){ let s=0,q=0; if(x>0){s+=c[(i-1)*3+k];q++;} if(x<W-1){s+=c[(i+1)*3+k];q++;} if(y>0){s+=c[(i-W)*3+k];q++;} if(y<H-1){s+=c[(i+W)*3+k];q++;} if(q) c[i*3+k]=s/q; } }
+    return c; }
+  // Tách chữ trong khung: so với nền suy từ mép khung
+  function fixAnalyse(b){ const D=srcDims(state.img), x0=Math.max(0,Math.floor(b.x)), y0=Math.max(0,Math.floor(b.y)), x1=Math.min(D.W,Math.ceil(b.x+b.w)), y1=Math.min(D.H,Math.ceil(b.y+b.h)), W=x1-x0, H=y1-y0; if(W<6||H<6) return null;
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d',{willReadFrequently:true}); g.drawImage(state.img,-x0,-y0);
+    for(const m of state.marks) if(m.fix){ const im=mpxImgEl(m.iid); if(im&&im.complete&&im.naturalWidth) g.drawImage(im,m.x1-x0,m.y1-y0,m.x2-m.x1,m.y2-m.y1); }
+    const im=g.getImageData(0,0,W,H), px=im.data, edge=new Uint8Array(W*H); for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(x<2||y<2||x>=W-2||y>=H-2) edge[y*W+x]=1;
+    const bg=fillHoles(px,edge,W,H), df=new Float32Array(W*H); let mx=0; for(let i=0;i<W*H;i++){ df[i]=Math.abs(px[i*4]-bg[i*3])+Math.abs(px[i*4+1]-bg[i*3+1])+Math.abs(px[i*4+2]-bg[i*3+2]); if(!edge[i]&&df[i]>mx) mx=df[i]; }
+    // màu chữ = màu lệch nền nhiều nhất và chiếm số đông
+    const bins=new Map(); for(let i=0;i<W*H;i++) if(!edge[i]&&df[i]>Math.max(40,mx*0.45)){ const k=(px[i*4]>>5)*64+(px[i*4+1]>>5)*8+(px[i*4+2]>>5); let q=bins.get(k); if(!q) bins.set(k,q=[0,0,0,0]); q[0]++; q[1]+=px[i*4]; q[2]+=px[i*4+1]; q[3]+=px[i*4+2]; }
+    let top=null; bins.forEach(q=>{ if(!top||q[0]>top[0]) top=q; }); if(!top) return {x0,y0,W,H,cv,none:true};
+    const col=[top[1]/top[0],top[2]/top[0],top[3]/top[0]], core=new Uint8Array(W*H); let bx0=W,by0=H,bx1=0,by1=0;
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const i=y*W+x, dt=Math.abs(px[i*4]-col[0])+Math.abs(px[i*4+1]-col[1])+Math.abs(px[i*4+2]-col[2]); if(dt<df[i]){ core[i]=1; if(dt<df[i]*0.6&&!edge[i]){ bx0=Math.min(bx0,x); by0=Math.min(by0,y); bx1=Math.max(bx1,x+1); by1=Math.max(by1,y+1); } } }
+    const r=Math.max(2,Math.round(Math.min(W,H)*0.05)), known=new Uint8Array(W*H).fill(1); for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(core[y*W+x]) for(let v=Math.max(0,y-r);v<=Math.min(H-1,y+r);v++) for(let u=Math.max(0,x-r);u<=Math.min(W-1,x+r);u++) known[v*W+u]=0;
+    if(!known.some(v=>v)) known.set(edge);
+    const f=fillHoles(px,known,W,H); for(let i=0;i<W*H;i++) if(!known[i]){ px[i*4]=f[i*3]; px[i*4+1]=f[i*3+1]; px[i*4+2]=f[i*3+2]; } g.putImageData(im,0,0);
+    return {x0,y0,W,H,cv,box:bx1>bx0?{x:x0+bx0,y:y0+by0,w:bx1-bx0,h:by1-by0}:null,color:'#'+col.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('')}; }
+  function fixText(b,given){ const a=fixAnalyse(b); if(!a){ showToast('Khoanh khung trùm lên chữ cũ trong ảnh.'); return null; } if(a.none||!a.box){ showToast('Không thấy chữ trong khung. Khoanh rộng hơn chữ một chút.'); return null; }
+    const v=given!==undefined?given:prompt('Chữ mới (để trống = chỉ xoá chữ cũ):',''); if(v===null) return null;
+    const iid='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); state.mpxImgs[iid]=a.cv.toDataURL('image/png');
+    const p={id:genId(),type:'img',iid,fix:true,x1:a.x0,y1:a.y0,x2:a.x0+a.W,y2:a.y0+a.H,ar:a.W/a.H,op:1,bd:0,color:'#000000',name:'Miếng vá nền'};
+    let at=0; state.marks.forEach((m,i)=>{ if(m.fix) at=i+1; }); state.marks.splice(at,0,p); mpxImgEl(iid);
+    const t=v.trim(); if(t){ const tall=a.box.h>a.box.w*1.6&&t.length>1, hh=tall?a.box.w:a.box.h, m=Object.assign({id:genId(),type:'text',text:t,align:'center'},styleForNew(),{x:a.box.x+a.box.w/2,y:a.box.y+a.box.h/2,color:a.color,halo:false,bold:true,rot:tall?-Math.PI/2:0,size:Math.max(8,Math.round(hh/0.72))}); state.marks.push(m); state.sel=m.id; } else state.sel=p.id;
+    state.multi=[]; pushHistory(); render(); updateSelInfo(); mpxSyncCard(); showToast(t?'Đã thay chữ. Dùng công cụ Chọn để dời, đổi cỡ, xoay.':'Đã xoá chữ cũ.',2600); return a; }
+  function mpx4Init(){ const om=$('btnExpEmb')?null:($('mpxBg')||{closest(){return null;}}).closest('.mpx-menu'); if(!om) return;
+    const w=document.createElement('label'); w.className='mi-row'; w.style.cssText='display:flex;gap:8px;align-items:center;cursor:pointer'; w.title='Ảnh PNG chứa sẵn nhãn và ảnh gốc, mở lại bằng Marking Pro là sửa tiếp được. Tắt đi nếu gửi ra ngoài và không muốn người khác xem được ảnh gốc.';
+    const c=document.createElement('input'); c.type='checkbox'; c.id='btnExpEmb'; c.checked=embedOn(); c.onchange=()=>{ try{ localStorage.setItem('mp_embed',c.checked?'1':'0'); }catch(e){} }; w.appendChild(c); w.appendChild(document.createTextNode('PNG mở lại sửa được (kèm ảnh gốc bên trong)')); om.insertBefore(w,$('mpxBg').closest('label')); }
 
   // ---------- Init ----------
   function init(){

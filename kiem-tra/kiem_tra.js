@@ -47,4 +47,19 @@ const F=f=>'file://'+path.resolve(__dirname,'..','cong-cu',f);
     const mg=await q.evaluate(()=>{ localStorage.setItem('nha3d',JSON.stringify({walls:[{id:1,a:[0,0],b:[4000,0]}],ops:[],cfg:{t:200,h:3000,n:3,rf:'flat',rp:30,ro:500}})); return 1; }); await q.reload(); await q.waitForTimeout(500);
     const m=await q.evaluate(()=>{ const S=window.__n3.S; return S.v+'/'+S.lv.length+'/'+S.lv[2].walls.length+'/'+S.lv[0].h; }); m==='2/3/1/3000'?ok('Nha 3D: mo du lieu ban 1.0 (3 tang) dung'):bad('Nha 3D chuyen ban 1.0: '+m);
     e4.length?bad('nha-3d.html loi: '+e4.join(' | ')):ok('nha-3d.html khong loi'); await q.evaluate(()=>localStorage.clear()); await q.close(); }
+  { const q=await b.newPage(); const e5=[]; q.on('pageerror',e=>e5.push(e.message)); await q.goto(F('marking-pro.html')); await q.waitForFunction(()=>window.__mark&&window.__mark.fixText,null,{timeout:20000}); await q.waitForTimeout(300);
+    const r=await q.evaluate(async()=>{ const M=window.__mark, w=ms=>new Promise(r=>setTimeout(r,ms)), c=document.createElement('canvas'); c.width=600; c.height=400; const x=c.getContext('2d'); x.fillStyle='#b8b0f8'; x.fillRect(0,0,600,400); x.fillStyle='#201a5a'; x.font='bold 36px Arial'; x.textAlign='center'; x.fillText('SEC 33A',300,45);
+      M.loadImageFromSrc(c.toDataURL('image/png'),'phang'); await w(300); const a=M.fixText({x:200,y:8,w:200,h:50},'SEC 33C'); await w(200);
+      const d=a.cv.getContext('2d').getImageData(0,0,a.W,a.H).data; let mx=0; for(let i=0;i<d.length;i+=4) mx=Math.max(mx,Math.abs(d[i]-184),Math.abs(d[i+1]-176),Math.abs(d[i+2]-248));
+      const t=M.state.marks.find(m=>m.type==='text'), o=M.mpxRenderOut('png'), blob=await new Promise(r=>o.canvas.toBlob(r)), png=await M.pngEmbed(blob,M.embedObj()), bm=await createImageBitmap(png);
+      const f=new File([png],'x_marked.png',{type:'image/png'}); M.state.marks=[]; M.loadImageFile(f,false); await w(700); const back=M.state.marks.map(m=>m.text||m.type).join(',');
+      const flat=await M.pngProject(new File([blob],'y.png',{type:'image/png'})); M.state.marks.push({id:'r9',type:'red',mode:'black',s:9,x1:1,y1:1,x2:50,y2:50}); const why=M.embedWhy();
+      const cv=document.querySelector('canvas').getBoundingClientRect(), wr=document.querySelector('canvas').parentElement.getBoundingClientRect();
+      return {mx,size:t.size,x:t.x,same:o.canvas.width+'x'+o.canvas.height,bm:bm.width,back,flat:flat===null,why,gap:Math.abs(cv.height-wr.height)}; });
+    (r.mx<=6&&Math.abs(r.size-36)<=3&&Math.abs(r.x-300)<4)?ok('Marking Pro: Thay chu tren anh phang (nen sach, dung co, dung cho)'):bad('Marking Pro thay chu: '+JSON.stringify(r));
+    (r.back==='img,SEC 33C'&&r.bm===600&&r.flat)?ok('Marking Pro: PNG xuat ra mo lai sua duoc'):bad('Marking Pro PNG mo lai: '+JSON.stringify(r));
+    r.why==='red'?ok('Marking Pro: co vung Che thi khong kem anh goc'):bad('Marking Pro: LO anh goc khi co vung Che');
+    r.same==='600x400'?ok('Marking Pro: nhan nam trong anh thi khong noi vien'):bad('Marking Pro noi vien thua: '+r.same);
+    r.gap<1?ok('Marking Pro: vung ve cao dung khung'):bad('Marking Pro vung ve lech '+r.gap+' px');
+    e5.length?bad('marking-pro.html (4.1) loi: '+e5.join(' | ')):ok('marking-pro.html (4.1) khong loi'); await q.close(); }
   await b.close(); console.log(fail?('\nCON '+fail+' LOI'):'\nDAT HET'); process.exit(fail?1:0); })();
