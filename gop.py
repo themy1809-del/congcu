@@ -29,12 +29,12 @@ html='''<!DOCTYPE html>
   .foot{max-width:1100px;margin:22px auto 0;color:#a3adba;font-size:12.5px;text-align:center;line-height:1.6}
   @media (pointer:coarse){.tb{min-height:44px}}
 </style></head><body>
-<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 22/12/2026: Marking Pro 4.2 · Tính toán xưởng 4.9 · Thép 3D 1.0 · Nhà 3D 2.0 · Vẽ CAD 2D 1.1 · PDF xưởng 1.0 · Khối 3D 1.0">gộp 22/12</span>__TABS__</div>
+<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 22/12/2026: Marking Pro 4.3 · Tính toán xưởng 4.9 · Thép 3D 1.0 · Nhà 3D 2.0 · Vẽ CAD 2D 1.1 · PDF xưởng 1.0 · Khối 3D 1.0">gộp 22/12</span>__TABS__</div>
 <div id="stage"><div id="home">
   <h1>Bộ công cụ QC xưởng</h1><p class="sub">Chọn công cụ muốn dùng. Tất cả chạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu.</p>
   <div class="cards">
     <button class="cd" data-a="mp"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="8" width="36" height="30" rx="3"/><path d="M12 30h14M12 30v-4M26 30v-4"/><circle cx="33" cy="18" r="5"/><path d="M29 22l-7 6"/></svg>
-      <h2>Vẽ marking bản vẽ</h2><span>Marking Pro 4.2 — mở ảnh / PDF bản vẽ rồi đánh dấu, chèn thêm ảnh, lịch sử mở lại sửa tiếp: kích thước đúng tỉ lệ, sai lệch (+1) (−1), vết cắt A-A, ký hiệu hàn, weld map có trạng thái, dấu ĐẠT / NCR, bảng kích thước, xuất PNG / PDF.</span><b class="go">Mở Marking Pro →</b></button>
+      <h2>Vẽ marking bản vẽ</h2><span>Marking Pro 4.3 — mở ảnh / PDF bản vẽ rồi đánh dấu, chèn thêm ảnh, lịch sử mở lại sửa tiếp: kích thước đúng tỉ lệ, sai lệch (+1) (−1), vết cắt A-A, ký hiệu hàn, weld map có trạng thái, dấu ĐẠT / NCR, bảng kích thước, xuất PNG / PDF.</span><b class="go">Mở Marking Pro →</b></button>
     <button class="cd" data-a="t3"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40V18l16-8 16 8v22"/><path d="M8 18l16 8 16-8M24 26v16M8 30l16 8 16-8"/></svg>
       <h2>Vẽ 3D kết cấu thép</h2><span>Thép 3D 1.0 — dựng khung theo lưới trục và cao độ: cột, dầm, giằng, bản mã, số mối hàn, kích thước; xoay xem 3D, thống kê chiều dài và khối lượng, xuất ảnh và bảng.</span><b class="go">Mở Thép 3D →</b></button>
     <button class="cd" data-a="kt"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4"/><rect x="14" y="10" width="20" height="8" rx="1.5"/><path d="M15 25h3M23 25h3M31 25h3M15 31h3M23 31h3M31 31h3M15 37h3M23 37h3M31 37h3"/></svg>
