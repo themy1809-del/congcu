@@ -293,7 +293,7 @@
 </head>
 <body>
 <div class="app">
-<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 4.4 — 22/12/2026: ra lệnh bằng tiếng Việt cho mọi thao tác (sửa chữ, đánh dấu, chỉnh ảnh, xuất), nhiều việc một câu, hoặc nhờ AI Claude nhìn ảnh rồi tự làm; ảnh PNG / JPG / WebP và PDF xuất ra đều mở lại sửa được, cắt, dán, xoá, tẩy bù nền ngay trên ảnh, Thay chữ trên ảnh phẳng; màu nhận diện nhóm công cụ; lịch sử đã làm (mở lại sửa tiếp), chèn ảnh lên bản vẽ, mũi tên nhiều kiểu, khung, oval, bút vẽ tay, dạ quang, spotlight, kính lúp, che thông tin, xuất JPG/WebP, sao chép ảnh, kiểu của tôi, thanh công cụ chia nhóm">v4.4</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
+<div id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Marking Pro</span><span class="qx-ver" title="Phiên bản 4.5 — 23/12/2026: xoay từng trang PDF, trang nằm ngang tự xoay thẳng khi nạp; ra lệnh bằng tiếng Việt cho mọi thao tác (sửa chữ, đánh dấu, chỉnh ảnh, xuất), nhiều việc một câu, hoặc nhờ AI Claude nhìn ảnh rồi tự làm; ảnh PNG / JPG / WebP và PDF xuất ra đều mở lại sửa được, cắt, dán, xoá, tẩy bù nền ngay trên ảnh, Thay chữ trên ảnh phẳng; màu nhận diện nhóm công cụ; lịch sử đã làm (mở lại sửa tiếp), chèn ảnh lên bản vẽ, mũi tên nhiều kiểu, khung, oval, bút vẽ tay, dạ quang, spotlight, kính lúp, che thông tin, xuất JPG/WebP, sao chép ảnh, kiểu của tôi, thanh công cụ chia nhóm">v4.5</span><span class="qx-sp"></span><a class="qx-home" href="../index.html">Trang chủ</a></div>
   <!-- TOP BAR -->
   <div class="topbar">
     <button class="tb-btn primary" id="btnOpen"><svg class="uxi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg> Mở ảnh</button>
@@ -1635,7 +1635,7 @@
     const img=new Image();
     img.onload=()=>{
       // mở ảnh thường -> thoát chế độ PDF (nếu đang mở)
-      if(state.pdf.doc){ state.pdf.doc=null; state.pdf.pages=0; state.pdf.pageMarks={}; state.pdf.pageScale={}; $('pdfNav').style.display='none'; }
+      if(state.pdf.doc){ state.pdf.doc=null; state.pdf.pages=0; state.pdf.pageMarks={}; state.pdf.pageScale={}; state.pdf.pageRot={}; $('pdfNav').style.display='none'; }
       state._enhBase=null;
       if(HX.pending){ HX.cur=HX.pending.id; HX.imgRef=img; HX.page=0; HX.pending=null; } else { HX.cur=null; HX.imgRef=null; }
       state.img=img; state.imgName=(name||'marked').replace(/\.[^.]+$/,'');
@@ -1657,7 +1657,7 @@
   function fitView(){
     if(!state.img) return;
     const r=stageWrap.getBoundingClientRect();
-    const pad=40;
+    const pad=16;
     const s=Math.min((r.width-pad)/state.img.width,(r.height-pad)/state.img.height);
     state.view.scale=clamp(s,0.02,8);
     state.view.ox=(r.width-state.img.width*state.view.scale)/2;
@@ -1667,34 +1667,46 @@
   // ---------- Xoay cả ảnh + nhãn theo góc bất kỳ ----------
   function rotateImage(deltaDeg){
     if(!state.img){ showToast('Chưa có ảnh.'); return; }
-    if(state.pdf.doc){ showToast('Đang mở PDF — xoay chỉ dùng cho ảnh. Mẹo: Xuất PNG trang này rồi Mở ảnh đó để xoay.'); return; }
+    if(state.pdf.doc) return rotPdf(deltaDeg);
+    const old={img:state.img,marks:JSON.stringify(state.marks),enh:state._enhBase};
     const th=deltaDeg*Math.PI/180, cos=Math.cos(th), sin=Math.sin(th);
     if(state.marks.some(m=>m.fix)){ const f=document.createElement('canvas'); f.width=state.img.width; f.height=state.img.height; const g=f.getContext('2d'); g.drawImage(state.img,0,0); for(const m of state.marks) if(m.fix){ const im=mpxImgEl(m.iid), q=nb(m); if(im) g.drawImage(im,q.x,q.y,q.w,q.h); } state.img=f; state.marks=state.marks.filter(m=>!m.fix); }
     const W=state.img.width, H=state.img.height;
     const NW=Math.round(Math.abs(W*cos)+Math.abs(H*sin));
     const NH=Math.round(Math.abs(W*sin)+Math.abs(H*cos));
-    const off=document.createElement('canvas'); off.width=NW; off.height=NH;
-    const oc=off.getContext('2d');
-    oc.translate(NW/2, NH/2); oc.rotate(th); oc.drawImage(state.img, -W/2, -H/2);
+    const off=rotCv(state.img,deltaDeg);
+    rotMarks(state.marks,deltaDeg,W,H,NW,NH);
+    state.img=off; state._enhBase=null; rotDone(deltaDeg,()=>{ state.img=old.img; state.marks=JSON.parse(old.marks); state._enhBase=old.enh; });
+  }
+  // xoay một ảnh quanh tâm; góc lẻ thì nền trắng
+  function rotCv(src,deg){ const th=deg*Math.PI/180, cos=Math.cos(th), sin=Math.sin(th), W=src.width, H=src.height, c=document.createElement('canvas'); c.width=Math.round(Math.abs(W*cos)+Math.abs(H*sin)); c.height=Math.round(Math.abs(W*sin)+Math.abs(H*cos)); const g=c.getContext('2d'); if(Math.abs(deg%90)>0.01){ g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); } g.translate(c.width/2,c.height/2); g.rotate(th); g.drawImage(src,-W/2,-H/2); return c; }
+  function rotDone(deg,back){ const doc=state.pdf.doc, pg=state.pdf.page, img=state.img, fresh=()=>{ state.sel=null; state.multi=[]; fitView(); history.length=0; hIdx=-1; pushHistory(); updateUndoButtons(); render(); }; fresh(); mpxActToast('Đã xoay '+(doc?'trang ':'ảnh ')+deg+'° (cả nhãn).','Xoay lại như cũ',()=>{ if(state.pdf.doc!==doc||state.pdf.page!==pg||state._rotImg!==img){ showToast('Trang đã đổi, dùng nút xoay để chỉnh lại.'); return; } back(); fresh(); }); state._rotImg=img; }
+  // nhãn quay theo trang: W,H = khung cũ, NW,NH = khung mới
+  function rotMarks(L,deltaDeg,W,H,NW,NH){ const th=deltaDeg*Math.PI/180, cos=Math.cos(th), sin=Math.sin(th);
     const cx0=W/2, cy0=H/2, ncx=NW/2, ncy=NH/2;
     const R=(dx,dy)=>({x:dx*cos - dy*sin, y:dx*sin + dy*cos});
     const tp=(x,y)=>{ const r=R(x-cx0,y-cy0); return {x:ncx+r.x, y:ncy+r.y}; };
-    for(const m of state.marks){
+    for(const m of L){
       if(m.type==='text'){ const q=tp(m.x,m.y); m.x=q.x; m.y=q.y; m.rot=(m.rot||0)+th; }
       else if(m.type==='ring'){ const q=tp(m.cx,m.cy); m.cx=q.x; m.cy=q.y; m.rot=(m.rot||0)+th;
         if(m.over){ for(const k in m.over){ const v=m.over[k], rr=R(v.ox,v.oy); v.ox=rr.x; v.oy=rr.y; } } }
       else if(m.type==='arrow'||m.type==='line'||m.type==='dim'||m.type==='cut'||m.type==='weld'||m.type==='wtag'){
         const a=tp(m.x1,m.y1), b=tp(m.x2,m.y2); m.x1=a.x; m.y1=a.y; m.x2=b.x; m.y2=b.y; }
-      else { const box=/^(rect|oval|cloud|hl|spot|red|mag|img|stk|bub)$/.test(m.type)&&m.x1!=null; if(box){ const c=tp((m.x1+m.x2)/2,(m.y1+m.y2)/2); let w=Math.abs(m.x2-m.x1), h=Math.abs(m.y2-m.y1); if(!/^(img|stk|mag|bub)$/.test(m.type)){ const w0=w; w=Math.abs(w0*cos)+Math.abs(h*sin); h=Math.abs(w0*sin)+Math.abs(h*cos); } m.x1=c.x-w/2; m.x2=c.x+w/2; m.y1=c.y-h/2; m.y2=c.y+h/2; }
+      else { const box=/^(rect|oval|cloud|hl|spot|red|mag|img|stk|bub)$/.test(m.type)&&m.x1!=null; if(box){ const c=tp((m.x1+m.x2)/2,(m.y1+m.y2)/2); let w=Math.abs(m.x2-m.x1), h=Math.abs(m.y2-m.y1); if(!m._keep&&!/^(img|stk|mag|bub)$/.test(m.type)){ const w0=w; w=Math.abs(w0*cos)+Math.abs(h*sin); h=Math.abs(w0*sin)+Math.abs(h*cos); } m.x1=c.x-w/2; m.x2=c.x+w/2; m.y1=c.y-h/2; m.y2=c.y+h/2; }
         if(m.pts) m.pts=m.pts.map(p=>{ const q=tp(p[0],p[1]); return [q.x,q.y]; });
         for(const [i,j] of [['x','y'],['x1','y1'],['x2','y2'],['x3','y3'],['tx','ty'],['bx','by'],['ax','ay'],['vx','vy'],['cx','cy'],['ex','ey'],['sx','sy']]) if(typeof m[i]==='number'&&typeof m[j]==='number'&&!(box&&/^[xy][12]$/.test(i))){ const q=tp(m[i],m[j]); m[i]=q.x; m[j]=q.y; } }
     }
-    state.img = off; // canvas là nguồn vẽ hợp lệ (có width/height)
-    fitView();
-    history.length=0; hIdx=-1; pushHistory(); updateUndoButtons(); // xoay là mốc, không hoàn tác qua
-    render();
-    showToast('Đã xoay ảnh '+deltaDeg+'° (cả nhãn)');
   }
+  // ---- xoay trang PDF: mỗi trang nhớ góc riêng (pageRot), luôn vẽ lại từ PDF gốc nên không mờ dần ----
+  let rotQ=Promise.resolve();
+  const rotNorm=d=>{ d=((d%360)+360)%360; return d>180?d-360:d; };
+  function rotPdf(d){ return rotQ=rotQ.then(()=>rotPdfDo(d)).catch(e=>{ console.error(e); showToast('Không xoay được trang này.'); }); }
+  async function rotPdfDo(d){ const P=state.pdf, doc=P.doc, n=P.page, from=await pdfRot(n), to=rotNorm(from+d), A=state.img, old={img:A,marks:JSON.stringify(state.marks),enh:state._enhBase}; const {cv}=await renderPdfToCanvas(n,to); if(P.doc!==doc||P.page!==n||state.img!==A) return;
+    const L=state.marks, th=d*Math.PI/180; for(const m of L) if(m.fix){ const im=mpxImgEl(m.iid), q=nb(m); if(!im) continue; try{ await im.decode(); }catch(e){} const w=Math.max(1,Math.round(q.w)), h=Math.max(1,Math.round(q.h)), c=document.createElement('canvas'); c.width=Math.max(1,Math.round(Math.abs(w*Math.cos(th))+Math.abs(h*Math.sin(th)))); c.height=Math.max(1,Math.round(Math.abs(w*Math.sin(th))+Math.abs(h*Math.cos(th)))); const g=c.getContext('2d'); g.translate(c.width/2,c.height/2); g.rotate(th); g.drawImage(im,-w/2,-h/2,w,h); const cx=q.x+q.w/2, cy=q.y+q.h/2, z=patchId(c,{x1:cx-c.width/2,y1:cy-c.height/2,x2:cx+c.width/2,y2:cy+c.height/2}); m.iid=z.iid; m.ar=z.ar; m.x1=z.x1; m.y1=z.y1; m.x2=z.x2; m.y2=z.y2; m._keep=1; }
+    rotMarks(L,d,A.width,A.height,cv.width,cv.height); L.forEach(m=>{ delete m._keep; }); P.pageRot[n]=to; P.pageMarks[n]=L; state.img=cv; state._enhBase=null; if(old.enh) applyEnhance();
+    rotDone(d,()=>{ P.pageRot[n]=from; state.img=old.img; state.marks=JSON.parse(old.marks); P.pageMarks[n]=state.marks; state._enhBase=old.enh; }); }
+  // góc của trang; lần đầu thì đọc hướng chữ trong PDF, đa số chữ nằm ngang / ngược thì tự xoay cho đứng
+  async function pdfRot(n){ const P=state.pdf, R=P.pageRot||(P.pageRot={}); if(R[n]!=null) return R[n]; let r=0; try{ const pg=await P.doc.getPage(n), v=pg.getViewport({scale:1}).transform, T=await pg.getTextContent(), A={0:0,90:0,180:0,'-90':0}; let all=0; for(const it of T.items){ const k=(it.str||'').trim().length, t=it.transform; if(!k||!t) continue; all+=k; const a=Math.atan2(v[1]*t[0]+v[3]*t[1],v[0]*t[0]+v[2]*t[1])*180/Math.PI, q=Math.round(a/90)*90; if(Math.abs(a-q)<8) A[q===-180?180:q]+=k; } for(const a of [90,-90,180]) if(all>=20&&A[a]>all*0.65) r=-a; }catch(e){} if(R[n]==null) R[n]=r===-180?180:r; return R[n]; }
 
   // ---------- Chỉnh ảnh: tự cân sáng (auto levels + gamma) & làm nét (unsharp) ----------
   function enhanceCanvas(src, opt){
@@ -1799,7 +1811,7 @@
   }
   window.addEventListener('afterprint',()=>{ const r=$('wordPrintRoot'); if(r) r.innerHTML=''; });
   function drawMarksList(c, marks){ for(const m of marks) if(layerOn(m)) drawMark(c,m,true); drawWeldLegend(c,marks,c.canvas.width,c.canvas.height); }
-  function renderPdfToCanvas(n){ const pdf=state.pdf; return pdf.doc.getPage(n).then(page=>{ let sc=pdf.scale; const base=page.getViewport({scale:1}); const md=Math.max(base.width,base.height)*sc; if(md>4200)sc=sc*4200/md; const vp=page.getViewport({scale:sc}); const cv=document.createElement('canvas'); cv.width=Math.ceil(vp.width); cv.height=Math.ceil(vp.height); const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); return page.render({canvasContext:cx,viewport:vp}).promise.then(()=>({cv,sc})); }); }
+  async function renderPdfToCanvas(n,rot){ const pdf=state.pdf; if(rot==null) rot=await pdfRot(n); return pdf.doc.getPage(n).then(page=>{ let sc=pdf.scale; const base=page.getViewport({scale:1}); const md=Math.max(base.width,base.height)*sc; if(md>4200)sc=sc*4200/md; const vp=page.getViewport({scale:sc}); const cv=document.createElement('canvas'); cv.width=Math.ceil(vp.width); cv.height=Math.ceil(vp.height); const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); return page.render({canvasContext:cx,viewport:vp}).promise.then(()=>({cv:rot?rotCv(cv,rot):cv,sc})); }); }
   async function exportPDF(){
     if(!state.img){ showToast('Chưa có ảnh/PDF.'); return; }
     if(!jspdfReady||!window.jspdf){ showToast('Bộ xuất PDF chưa sẵn sàng, chờ 1–2 giây rồi thử lại.'); return; }
@@ -1848,7 +1860,7 @@
     if(!pdfReady||!pdfLib){ showToast('Bộ đọc PDF chưa sẵn sàng, chờ 1–2 giây rồi thử lại.'); return Promise.resolve(); }
     return pdfLib.getDocument({data:buf}).promise.then(doc=>{
       state.pdf.doc=doc; state.pdf.pages=doc.numPages; state.pdf.name=(name||'pdf').replace(/\.[^.]+$/,'');
-      state.pdf.pageMarks={}; state.pdf.pageScale={}; state.pdf.page=1;
+      state.pdf.pageMarks={}; state.pdf.pageScale={}; state.pdf.pageRot={}; state.pdf.page=1;
       state.marks=[]; state.sel=null; state.multi=[];   // tránh rò nhãn từ ảnh/PDF trước
       $('pdfNav').style.display='inline-flex';
       return renderPdfPage(1);
@@ -1866,13 +1878,8 @@
     if(!pdf.pageScale) pdf.pageScale={};
     pdf.pageMarks[pdf.page]=state.marks;   // lưu nhãn trang hiện tại
     n=clamp(n,1,pdf.pages);
-    return pdf.doc.getPage(n).then(page=>{
-      let sc=pdf.scale; const base=page.getViewport({scale:1}); const md=Math.max(base.width,base.height)*sc;
-      if(md>4200) sc=sc*4200/md;                      // chặn ảnh quá lớn
-      const vp=page.getViewport({scale:sc});
-      const cv=document.createElement('canvas'); cv.width=Math.ceil(vp.width); cv.height=Math.ceil(vp.height);
-      const cx=cv.getContext('2d'); cx.fillStyle='#ffffff'; cx.fillRect(0,0,cv.width,cv.height);
-      return page.render({canvasContext:cx, viewport:vp}).promise.then(()=>{
+    const first=!pdf.pageRot||pdf.pageRot[n]==null, doc0=pdf.doc;
+    return renderPdfToCanvas(n).then(({cv,sc})=>{ if(pdf.doc!==doc0) return;
         pdf.page=n; state.img=cv; state.imgName=pdf.name+'_trang'+n; state._enhBase=null;
         let mk=pdf.pageMarks[n]||[];
         const old=pdf.pageScale[n];
@@ -1883,8 +1890,7 @@
         state.marks=mk; state.sel=null; state.multi=[];   // khôi phục nhãn của trang
         fitView(); history.length=0; hIdx=-1; pushHistory(); updateUndoButtons();
         $('pdfInfo').textContent=n+'/'+pdf.pages; render();
-        showToast('PDF trang '+n+'/'+pdf.pages+'  ('+cv.width+'×'+cv.height+'px)');
-      });
+        const ar=first&&pdf.pageRot[n]; if(ar) mpxActToast('Trang này nằm ngang, app đã tự xoay cho chữ đứng.','Trả lại',()=>{ if(pdf.doc===doc0&&pdf.page===n) rotPdf(-ar); }); else showToast('PDF trang '+n+'/'+pdf.pages+'  ('+cv.width+'×'+cv.height+'px)');
     });
   }
   function pdfGoto(n){ if(state.pdf.doc) renderPdfPage(n); }   // nhãn được giữ theo từng trang
@@ -4090,7 +4096,7 @@
   async function projRead(file){ try{ return file?await projFind(new Uint8Array(await file.arrayBuffer())):null; }catch(e){ return null; } }
   const u8b64=u8=>{ let s=''; for(let i=0;i<u8.length;i+=32768) s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768)); return btoa(s); };
   const b64u8=b=>{ const s=atob(b), a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; };
-  async function embedPdfObj(){ const o=JSON.parse(JSON.stringify(hxProj())), P=state.pdf; o.withImage=true; o.pdf=u8b64(await P.doc.getData()); o.pdfName=P.name; o.page=P.page; o.pageScale=Object.assign({},P.pageScale);
+  async function embedPdfObj(){ const o=JSON.parse(JSON.stringify(hxProj())), P=state.pdf; o.withImage=true; o.pdf=u8b64(await P.doc.getData()); o.pdfName=P.name; o.page=P.page; o.pageScale=Object.assign({},P.pageScale); o.pageRot=Object.assign({},P.pageRot);
     P.pageMarks[P.page]=state.marks; o.pageMarks=JSON.parse(JSON.stringify(P.pageMarks)); return o; }
   // Lưu PDF: gắn dữ liệu sửa lại nếu được phép
   async function pdfSave(doc,name){ let u8=new Uint8Array(doc.output('arraybuffer')), P=state.pdf, why=embedWhy(), ok=false;
@@ -4100,7 +4106,7 @@
     return ok?' — mở lại file này là sửa tiếp được':why==='red'?' — có vùng Che / đã xoá nên không kèm bản gốc, muốn sửa lại hãy dùng Lịch sử':''; }
   async function openPdfProject(o){ await openPdf(b64u8(o.pdf).buffer,o.pdfName||'ban-ve',true); if(!state.pdf.doc) return;
     applyProject(Object.assign({},o,{marks:[],image:null}),false); const P=state.pdf, pm={}; for(const k in o.pageMarks){ const L=o.pageMarks[k]; if(Array.isArray(L)){ L.forEach(m=>{ m.id=genId(); }); pm[k]=L; } }
-    P.pageMarks=pm; P.pageScale=Object.assign({},o.pageScale); P.page=0; state.marks=[]; HX.cur=null; HX.imgRef=null; await renderPdfPage(o.page||1); delete P.pageMarks[0]; }
+    P.pageMarks=pm; P.pageScale=Object.assign({},o.pageScale); P.pageRot={}; for(let i=1;i<=P.pages;i++) P.pageRot[i]=o.pageRot?o.pageRot[i]:0; P.page=0; state.marks=[]; HX.cur=null; HX.imgRef=null; await renderPdfPage(o.page||1); delete P.pageMarks[0]; }
 
   // ----- sửa trực tiếp trên ảnh -----
   const EDT={fix:1,reg:1,era:1};
@@ -4351,7 +4357,7 @@
     dem_chu:{d:'Đếm và cho biết vị trí của chữ trong ảnh. Không sửa gì.',ro:1,p:{chu:LS,vung:VG},q:['chu'],
       run:async a=>{ const o=[]; let first=null; for(const t of skList(a.chu)){ const L=await skFind(t,a); if(L[0]&&!first) first=L[0]; o.push('“'+t+'”: '+L.length+' chỗ'); (a._pos=a._pos||[]).push(...L.map(l=>({chu:t,x:Math.round(l.x),y:Math.round(l.y),rong:Math.round(l.w),cao:Math.round(l.h)}))); } if(first&&!a._ai) skZoom(first.x,first.y,first.s); return {n:1,miss:[],info:1,msg:o.join('; '),pos:a._pos}; }},
     liet_ke:{d:'Liệt kê nhãn rời đang có. Không sửa gì.',ro:1,p:{},q:[],run:async()=>{ const L=state.marks.filter(m=>!m.fix), t=L.filter(m=>m.text).map(m=>m.text); return {n:1,miss:[],info:1,msg:L.length+' nhãn'+(t.length?': '+t.slice(0,40).join(', ')+(t.length>40?'…':''):'')}; }},
-    xoay_anh:{d:'Xoay cả ảnh, độ dương = theo chiều kim đồng hồ. Không hoàn tác được.',geo:1,p:{do:NU('độ')},q:['do'],run:async a=>{ if(state.pdf.doc) return {n:0,msg:'đang mở PDF nên không xoay được, hãy xuất PNG trang này rồi mở lại'}; rotateImage(a.do); skDirty(); return {n:1,miss:[],hard:1,msg:'xoay ảnh '+a.do+'°'}; }},
+    xoay_anh:{d:'Xoay cả ảnh, độ dương = theo chiều kim đồng hồ. Không hoàn tác được.',geo:1,p:{do:NU('độ')},q:['do'],run:async a=>{ await rotateImage(a.do); skDirty(); return {n:1,miss:[],hard:1,msg:'xoay ảnh '+a.do+'°'}; }},
     cat_anh:{d:'Cắt lấy khung, bỏ phần ngoài.',geo:1,p:{o:P4},q:['o'],run:async a=>{ const b=skRect(a.o); if(!b||state.pdf.doc) return {n:0,msg:state.pdf.doc?'đang mở PDF nên không cắt được':'khung không hợp lệ'}; await regCrop(b); skDirty(); return {n:1,miss:[],hard:1,msg:'cắt ảnh còn '+b.w+' × '+b.h}; }},
     chinh_anh:{d:'Làm nét, cân sáng, chỉnh sáng và tương phản; khoi_phuc = trả ảnh gốc.',p:{lam_net:NU('0..100'),sang:NU('-100..100'),tuong_phan:NU('-100..100'),tu_can_sang:{type:'boolean'},khoi_phuc:{type:'boolean'}},q:[],
       run:async a=>{ if(a.khoi_phuc){ $('enRestore').click(); skDirty(); return {n:1,miss:[],hard:1,msg:'trả lại ảnh trước khi chỉnh'}; } const set=(id,v)=>{ const e=$(id); if(v==null) return; e.value=v; e.dispatchEvent(new Event('input',{bubbles:true})); }; set('enSharp',a.lam_net); set('enBright',a.sang); set('enContrast',a.tuong_phan); if(a.tu_can_sang!=null) $('enAuto').checked=!!a.tu_can_sang; applyEnhance(); skDirty(); return {n:1,miss:[],hard:1,msg:'chỉnh ảnh (gõ “khôi phục ảnh” để trả lại)'}; }},
@@ -4477,7 +4483,8 @@
     if(r.edit) mpxActToast(cap(D)+'. Phóng to kiểm tra lại giúp.','Hoàn tác',undo); if(!r.n&&r.miss.length&&!r.bad.length) t='Không thấy “'+r.miss.join(', ')+'” trong ảnh. Gõ đúng cả chữ hoa / thường và dấu cách, hoặc bấm “Nhờ AI”.'; else if(!r.n&&r.bad.length&&!r.steps.length) t='Chưa hiểu lệnh. Bấm “Mọi lệnh” để xem mẫu, hoặc “Nhờ AI” để Claude tự làm.'; msg.textContent=t; if(r.n&&!r.miss.length&&!r.bad.length&&!r.info) askClose(); }
   async function askAiGo(){ if(AI.busy){ AI.ab.abort(); return; } const q=$('askIn').value.trim(), msg=$('askMsg'); if(!aiKey()){ if($('askKey').hidden) askShow('askKey'); msg.textContent='Cần khoá API để AI chạy ngay trong app.'; $('askKeyIn').focus(); return; } if(!q){ msg.textContent='Gõ việc cần làm vào ô trên.'; return; }
     askSave(q); $('askSk').hidden=$('askKey').hidden=true; askLog(''); askWork(true,true); let t0=0; try{ const r=await aiRun(q,t=>{ msg.textContent='Claude đang làm…'; if(t) askLog(t); }); msg.textContent=r.text+' (khoảng '+r.cost.toFixed(2)+' USD)'; AI.last=AI.last.concat(q+' → '+r.text.slice(0,200)).slice(-4); if(r.edits) mpxActToast('AI đã làm xong. Phóng to kiểm tra lại giúp.','Hoàn tác',undo); }catch(e){ msg.textContent=e.name==='AbortError'?'Đã dừng. Bấm Hoàn tác nếu muốn bỏ phần đã làm.':e.message; } askWork(false); }
-  function mpx7Init(){ const p=$('askPop'), ft=p.querySelector('.ft'), eg=p.querySelector('.eg'); p.querySelector('label[for=askIn]').textContent='Muốn làm gì với ảnh?'; $('askIn').placeholder='đổi 33A thành 33C, khoanh đỏ TED1101 rồi xuất PNG'; $('askRun').textContent='Làm'; eg.remove();
+  function mpx7Init(){ { const nav=$('pdfNav'); if(nav) for(const [d,t,p1] of [[-90,'Xoay trang sang trái','<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/>'],[90,'Xoay trang sang phải','<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/>']]){ const b=document.createElement('button'); b.type='button'; b.className='tb-btn'; b.id=d<0?'pdfRotL':'pdfRotR'; b.title=t; b.setAttribute('aria-label',t); b.innerHTML='<svg class="uxi" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p1+'</svg>'; b.onclick=()=>rotateImage(d); nav.appendChild(b); } }
+    const p=$('askPop'), ft=p.querySelector('.ft'), eg=p.querySelector('.eg'); p.querySelector('label[for=askIn]').textContent='Muốn làm gì với ảnh?'; $('askIn').placeholder='đổi 33A thành 33C, khoanh đỏ TED1101 rồi xuất PNG'; $('askRun').textContent='Làm'; eg.remove();
     const mk=(id,t,ti)=>{ const b=document.createElement('button'); b.type='button'; b.id=id; b.textContent=t; b.title=ti; return b; }, ai=mk('askGoAi','Nhờ AI','Claude nhìn ảnh rồi tự làm, cần khoá API của anh'), more=mk('askMore','Mọi lệnh','Danh sách câu lệnh mẫu, bấm để điền'), key=mk('askKeyB','Cài AI','Nhập hoặc xoá khoá API'); more.setAttribute('aria-expanded','false'); more.setAttribute('aria-controls','askSk'); $('askRun').after(ai,more,key);
     const lg=document.createElement('ol'); lg.id='askLog'; lg.setAttribute('aria-label','Các bước AI đã làm'); $('askMsg').after(lg);
     const sk=document.createElement('div'); sk.id='askSk'; sk.hidden=true; SK_EX.forEach(([h,L])=>{ const t=document.createElement('b'); t.textContent=h; const d=document.createElement('div'); d.className='eg'; L.forEach(q=>{ const b=mk('',q,'Bấm để điền vào ô lệnh'); b.removeAttribute('id'); b.onclick=()=>{ $('askIn').value=q; $('askIn').focus(); }; d.appendChild(b); }); sk.append(t,d); });
@@ -4964,7 +4971,7 @@
   function edEraseApply(){ if(!E.mask||!E.mask.some(v=>v)){ showToast('Chưa tô vùng nào để tẩy.'); return; }
     edPushUndo(); if(inpaintCanvas(E.base,E.mask)){ showToast('Đã tẩy & lấp nền ✓'); }
     edClearMask(); edRender(true); }
-  function edGeomBlocked(){ if(E.single&&state.pdf&&state.pdf.doc){ showToast('Đang mở PDF — cắt/xoay chỉ dùng cho ảnh. Xuất PNG trang này rồi mở ảnh đó.'); return true; } return false; }
+  function edGeomBlocked(){ if(E.single&&state.pdf&&state.pdf.doc){ showToast('Đang mở PDF: xoay trang bằng nút xoay cạnh số trang. Cắt thì xuất PNG trang này rồi mở ảnh đó.',3200); return true; } return false; }
   function edCropApply(){ if(edGeomBlocked())return; const r=E.cropRect; edPushUndo();
     const c=document.createElement('canvas');
     const x=Math.max(0,Math.round(r.x)), y=Math.max(0,Math.round(r.y));
