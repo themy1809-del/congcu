@@ -35,7 +35,7 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 
 ## Việc đang dở
 1. Tự dim nozzle/gối (A19+) cho section phức tạp: đo từ tim và trục ống, kèm cao từ đáy; có bao nhiêu nozzle kiểm hết.
-2. Section 31: OD đo ra 7332 trong khi GA 7300 – chưa rõ nguyên nhân (nghi bắt nhầm vành khác thay vì vỏ).
+2. (ĐÃ SỬA 28/12) Section 31: trước bắt nhầm tấm ốp 3650→3666 làm vỏ và lấy nhầm landing bar giữa làm đỉnh; nay vỏ = tấm trong cùng đúng bề dày PKL, đỉnh neo theo tổng cao tấm PKL ±80 mm. Kết quả H 4000, OD 7300.15, chéo 8302 – CHƯA đối chiếu với sketch dựng tay.
 3. Nhiều tờ SECTIONS (section 28, 32 nằm ở tờ 3110/3112–3114): code đã nhận nhiều tờ nhưng chưa thử.
 4. Chưa thử: giao diện `SketchQC.exe` trên máy thật, nút Xuất Excel của web, PDF sau khi có `.adjust.json`.
 5. Chờ người dùng xác nhận: vành 64 cao 1930 (H tổng 3950) dù PKL ghi PL16X1980.

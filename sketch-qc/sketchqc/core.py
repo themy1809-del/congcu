@@ -171,7 +171,11 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None) -> dict:
     if thk_hint:
         cand = [p for p in shell if abs(p[0] - thk_hint) <= 1.0]
         if cand: shell = cand
-    shell.sort(key=lambda p: (-(p[1]["n"] + p[2]["n"]), -p[0]))
+    # vỏ là tấm nằm TRONG CÙNG; tấm ốp/gia cường cùng bề dày nằm ngoài (vd Section 31: 3650→3666 là tấm ốp, không phải vỏ)
+    if thk_hint and all(abs(p[0] - thk_hint) <= 1.0 for p in shell):
+        shell.sort(key=lambda p: p[1]["r"])
+    else:
+        shell.sort(key=lambda p: (-(p[1]["n"] + p[2]["n"]), -p[0]))
     sh = shell[0]
     res = {"center": ((sh[1]["cx"] + sh[2]["cx"]) / 2, (sh[1]["cy"] + sh[2]["cy"]) / 2),
            "shell_in": sh[1]["r"], "shell_out": sh[2]["r"], "thk": sh[0]}
@@ -360,12 +364,25 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     for y in reversed(lb_below[:-1]):
         if (yb - y) * scale_ga <= 40: yb = y
         else: break
-    lb_above = [y for y, w in lv if y > yN_lbl and is_lb(w)]
-    y_next = lb_above[0] if lb_above else float("inf")
-    od_lv = [y for y, w in lv if yN_lbl < y < y_next and is_od(w)]
-    if od_lv: yt = max(od_lv)
-    elif lb_above: yt = y_next          # đỉnh tấm trùng đáy landing bar section trên
-    else: raise ValueError("Không tìm thấy đỉnh tấm vành cuối trong GA")
+    # chiều cao kỳ vọng theo PKL: mỗi vành lấy chiều cao tấm lớn nhất (nhãn GA có thể đặt lệch nên không dựa vào vị trí nhãn vành cuối)
+    prof = {norm_code(i["code"]): plate_height(i["profile"]) for i in shells}
+    ring_h = [max([prof.get(c) or 0 for c in r.codes] or [0]) for r in rings]
+    H_exp = sum(ring_h) if all(ring_h) else None
+    yt = None
+    if H_exp:
+        near = lambda y: abs((y - yb) * scale_ga - H_exp) <= 80
+        od_c = [y for y, w in lv if y > yb and is_od(w) and near(y)]
+        lb_c = [y for y, w in lv if y > yb and is_lb(w) and near(y)]
+        if od_c: yt = min(od_c, key=lambda y: abs((y - yb) * scale_ga - H_exp))
+        elif lb_c: yt = min(lb_c)            # đỉnh tấm trùng đáy landing bar section trên
+    if yt is None:
+        lb_above = [y for y, w in lv if y > yN_lbl + 2 and is_lb(w)]
+        y_next = lb_above[0] if lb_above else float("inf")
+        od_lv = [y for y, w in lv if yN_lbl < y < y_next and is_od(w)]
+        if od_lv: yt = max(od_lv)
+        elif lb_above: yt = y_next
+        else: raise ValueError("Không tìm thấy đỉnh tấm vành cuối trong GA")
+        log("! Chiều cao: không khớp được với PKL, lấy theo vị trí nhãn GA — QC kiểm tra")
     H = (yt - yb) * scale_ga
     # band x (mm, toạ độ GA×scale)
     xl, xr = band[0] * scale_ga, band[1] * scale_ga
@@ -381,11 +398,8 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     model.ga = ga
     model.diag = math.hypot(model.ID_bot_lb / 2 + model.OD_top / 2, H)
     # kiểm tra PKL
-    ph = {plate_height(i["profile"]) for i in shells}
-    if ph and None not in ph:
-        H_pkl = sum(sorted(ph)[0] for _ in rings) if len(ph) == 1 else None
-        if H_pkl and abs(H_pkl + 0 - H) > 1:  # không trừ landing bar
-            model.warnings.append(f"PKL: {len(rings)} vành × PL cao {sorted(ph)} = {H_pkl} mm, GA đo H tổng = {H:.0f} mm (gồm landing bar) — QC xác nhận")
+    if H_exp and abs(H_exp - H) > 1:
+        model.warnings.append(f"PKL: tổng cao tấm {' + '.join(str(h) for h in ring_h)} = {H_exp} mm, GA đo H tổng = {H:.0f} mm (tính từ đáy landing bar) — QC xác nhận")
     if abs((xr - xl) - OD) > 10:
         model.warnings.append(f"Bề rộng vỏ trong GA {xr-xl:.1f} ≠ OD mặt cắt {OD:.1f}")
     if others:
