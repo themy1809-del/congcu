@@ -25,4 +25,4 @@ def test_cheo_section30():
 
 if __name__ == "__main__":
     for k, f in list(globals().items()):
-        if k.startswith("test_"): f(); print("ĐẠT", k)
+        if k.startswith("test_"): f(); print("DAT", k)
