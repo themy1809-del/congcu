@@ -1,0 +1,66 @@
+# Sketch QC – dựng sketch đo nghiệm thu từ bản vẽ Tekla
+
+Nạp **PKL** (xlsx) + **GA** (hình chiếu đứng) + **SECTIONS** (các mặt cắt) → xuất cho từng section:
+
+| File | Nội dung |
+|---|---|
+| `SKETCH_SECTION_xx.dxf` | Sketch 1:1 (1 đơn vị = 1 mm): mặt cắt đáy/đỉnh với A1–A8, hình chiếu đứng với A11–A18, PLUMB P1–P4, LEVEL L1–L8, mặt cắt Tekla gốc (layer `TEKLA-GOC`), tiêu đề + cảnh báo |
+| `SKETCH_SECTION_xx.json` | Số liệu thiết kế + bảng điểm đo (để nạp vào web `cong-cu/sketch-qc.html`) |
+| `SKETCH_SECTION_xx.png/.svg` | Ảnh xem nhanh |
+
+Mọi số đo lấy từ hình học bản vẽ (cung tròn mặt cắt, đường ngang GA), **không nhập tay**. Tool tự kiểm:
+bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với GA — lệch thì ghi cảnh báo lên sketch.
+
+## Quy tắc nhãn (cố định mọi section)
+
+- **A1–A4** ID trong landing bar vành đáy, 4 hướng 0°/45°/90°/135° · **A5–A8** OD vỏ vành đỉnh, 4 hướng
+- **A9 / A10** chu vi đáy / đỉnh (tính từ OD)
+- **A11–A14** chiều cao tổng section tại 0°/90°/180°/270° · **A15–A18** đường chéo chữ X, từ góc mép trong landing bar lên góc ngoài đỉnh đối diện
+- Góc: **0° = đỉnh hình, ngược chiều kim đồng hồ** (90° trái, 180° đáy, 270° phải)
+- Cấu kiện đơn giản (không nozzle/gối) → 1 hình chiếu đứng, nhãn gộp 2 góc (A11 0°/A12 90° …); có nozzle/gối → 2 hình chiếu + cảnh báo "đo bổ sung A19+"
+- Kẹp **TJS** không lắp thử → bỏ khỏi sketch; mark của section khác (vd slip ring) cũng bỏ
+- PLUMB và LEVEL là 2 vòng tròn riêng (theo mẫu 7 sketch cũ VIOLA)
+
+## Đồng bộ khi QC vẽ thêm điểm đo trong AutoCAD
+
+File DXF đã đặt sẵn **dim style `SKETCH-QC` hiện hành** (chữ 125, mũi tên 100, DIMLFAC 1), text style `ARIAL-BOLD`, layer `SKETCH-QC`, chiều cao chữ 100.
+Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **`NHAN_QC_GOC`** (tên | góc) bằng `INSERT`, tỷ lệ 1, đặt sát số dim, đánh số tiếp A19, A20… **Không SCALE hình, không đổi DIMSCALE/DIMLFAC.**
+
+## Cài đặt (Windows, 1 lần)
+
+1. Cài Python 3.11+ từ python.org (tick *Add python.exe to PATH*).
+2. Tải thư mục `sketch-qc` này về máy.
+
+## Chạy
+
+```bat
+run.bat PKL.xlsx SH3103_GA.dxf SH3111_SECTIONS.dxf 30 29
+```
+hoặc
+```bash
+pip install -r requirements.txt
+python -m sketchqc --pkl PKL.xlsx --ga GA.dxf --sections SECTIONS.dxf --section 30 --section 29 --out out
+```
+
+**Bản vẽ DWG**: xuất DXF từ AutoCAD (`DXFOUT`, chọn 2013, 6 chữ số) hoặc `pip install ezdwg` để tool đọc DWG trực tiếp.
+
+Kết quả trong `out/`. Mở `out/SKETCH_SECTION_30.dxf` bằng AutoCAD để in/ghi thêm; mở `cong-cu/sketch-qc.html` (trình duyệt) rồi kéo file `.json` + `.png` vào để ghi số đo thực tế và xuất phiếu Excel/PDF. Web không gửi dữ liệu đi đâu.
+
+## Đã đối chiếu
+
+| Section | H | OD đỉnh | ID LB đáy | Chéo | So với sketch dựng tay 27/12/2026 |
+|---|---|---|---|---|---|
+| 30 (MC 63+64) | 3950 | 7300.15 | 7248.62 | 8278 | khớp |
+| 29 (MC 61+62, 2 nozzle RPD) | 4000 | 7300.15 | 7248.62 | 8302 | khớp |
+
+## Giới hạn hiện tại (Phase 1)
+
+- Section có nozzle/gối: tool vẽ 2 hình chiếu + A1–A18, **chưa tự dim nozzle** (A19+ QC thêm trong CAD theo quy tắc trên).
+- Section nằm trên nhiều tờ SECTIONS: nạp đúng tờ chứa mặt cắt của section đó.
+- Chiều cao vành khi PKL và GA lệch (vd PL16X1980 nhưng GA 1930 do slip ring): tool lấy GA và cảnh báo — QC xác nhận.
+
+## Kiểm tra
+
+```bash
+python tests/test_rules.py
+```
