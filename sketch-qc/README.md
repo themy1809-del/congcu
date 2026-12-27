@@ -29,7 +29,8 @@ Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **
 ## Cách dùng nhanh nhất – app Windows (không cần cài gì)
 
 1. Tải **`SketchQC.exe`** ở mục *Releases* của repo (tag `sketchqc-latest`, build tự động bằng GitHub Actions).
-2. Mở app → chọn PKL, GA, SECTIONS (DXF; có thể chọn nhiều tờ SECTIONS) → tick section → **Chạy**.
+2. Mở app → đặt tên **Dự án**, chọn PKL, GA, SECTIONS (DXF; có thể nhiều tờ) → **Lưu dự án** (nạp 1 lần, app ghi nhớ; GA được phân tích 1 lần rồi lưu cache). Từ đó chỉ **gõ số section** (`30`, `29,30`, `31-35`) rồi Enter.
+   Mỗi section ra: `.dxf` (sketch CAD 1:1), **`.pdf` – mỗi mặt cắt 1 trang A3, toàn bộ nét/chữ màu đen**, `.json`, `.scene.json`, `.png`.
 3. Bấm **Mở trình xem / chỉnh (web)** → kéo `SKETCH_SECTION_xx.scene.json` + `SKETCH_SECTION_xx.json` vào:
    - kéo ô nhãn để dời; **＋ Thêm điểm đo** rồi click 2 điểm (tự bắt dính tâm, 8 hướng, góc, trung điểm nét); đặt tên tự động A19, A20…
    - **Lưu điều chỉnh** → file `.adjust.json` để vào thư mục kết quả → **Chạy** lại → DXF có đúng nhãn/điểm đo đã chỉnh.

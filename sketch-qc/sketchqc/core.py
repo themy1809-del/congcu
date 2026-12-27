@@ -207,6 +207,23 @@ def analyze_ga(doc, view_id=None):
     geo = walk_view(doc, ins, kinds=("Part", "EdgeChamfer", "Connection", "Line"))
     return {"view_id": view_id, "labels": labels, "geo": geo}
 
+def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
+    """Phân tích GA 1 lần cho dự án, lưu cache (pickle) theo đường dẫn + ngày sửa file → lần sau mở trong vài giây."""
+    import pickle, hashlib
+    cache_dir = cache_dir or os.path.join(os.path.expanduser("~"), ".sketchqc", "cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v2".encode()).hexdigest()
+    f = os.path.join(cache_dir, key + ".ga.pkl")
+    if os.path.exists(f):
+        try:
+            d = pickle.load(open(f, "rb")); g = Geo(); g.segs, g.arcs, g.texts = d["segs"], d["arcs"], d["texts"]
+            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g}
+        except Exception: pass
+    t = time.time(); log(f"GA: đọc lần đầu {os.path.basename(path)} (lần sau sẽ nhanh)…")
+    ga = analyze_ga(read_any(path))
+    pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
+    log(f"GA: xong ({time.time()-t:.0f}s), đã ghi nhớ"); return ga
+
 def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5):
     """Cặp đường đứng (Part) đi qua cao độ y có khoảng cách ≈ OD/tỷ lệ → (xl, xr, scale). Không có OD: lấy min/max."""
     xs = sorted({round(x1, 4) for kind, x1, y1, x2, y2, col, *_ in ga["geo"].segs
@@ -272,7 +289,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     codes_all = {norm_code(i["code"]) for i in items}
     if not codes: raise ValueError(f"{sec_key}: PKL không có mã TED")
     # ---- GA: nhãn vành
-    ga = analyze_ga(ga_doc)
+    ga = ga_doc if isinstance(ga_doc, dict) else analyze_ga(ga_doc)
     nums = {int(re.sub(r"\D", "", c)) for c in codes}
     ring_lbl = []
     for pre, a, b, y, x in ga["labels"]:
@@ -624,6 +641,12 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             sk.label(tuple(lp), d_["name"], d_.get("ang"))
             extra_rows.append([d_["name"], d_.get("desc", "Điểm đo QC thêm"), round(math.dist(p1, p2), 1)])
         except Exception as ex: log(f"! điểm đo thêm {d_}: {ex}")
+    # ---------- vùng từng hình (để xuất PDF từng mặt cắt)
+    ex_r = xr + (OD + 5000 if n_el == 2 else 0)
+    figs = [(f"{model.name} - MAT CAT {rb.view_num} (DAY) - A1~A4", Cb[0] - R - 1600, -R - 2100, Cb[0] + R + 1600, R + 900),
+            (f"{model.name} - MAT CAT {rt.view_num} (DINH) - A5~A8", Ct[0] - R - 1600, -R - 2100, Ct[0] + R + 1600, R + 900),
+            (f"{model.name} - HINH CHIEU DUNG - A11~A18", xl - 2600, y0 - 1300, ex_r + 2600, y2 + 1300),
+            (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}")
@@ -639,7 +662,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     json.dump({"section": model.name, "signature": signature(model), "units": "mm", "scene": sk.scene,
                "snap": snap_points(model, Cb, Ct, xl, xr, y0, y2)}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     svg_export(sk.doc, base + ".svg")
-    log(f"✓ {model.name}: H={H:.0f} OD={OD:.2f} IDlb={model.ID_bot_lb:.2f} chéo={model.diag:.0f} → {base}.dxf/.json/.svg")
+    pdf_export(sk.doc, base + ".pdf", figs, log)
+    log(f"✓ {model.name}: H={H:.0f} OD={OD:.2f} IDlb={model.ID_bot_lb:.2f} chéo={model.diag:.0f} → {base}.dxf / .pdf / .json")
     return data
 
 def snap_points(m: SectionModel, Cb, Ct, xl, xr, y0, y2):
@@ -678,6 +702,37 @@ def svg_export(doc, path):
     except Exception as ex:
         print("! SVG:", ex)
 
+def pdf_export(doc, path, figs, log=print):
+    """PDF A3 ngang, mỗi hình 1 trang, toàn bộ nét/chữ MÀU ĐEN trên nền trắng (không lấy màu CAD)."""
+    try:
+        import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+        from matplotlib.backends.backend_pdf import PdfPages
+        from ezdxf.addons.drawing import Frontend, RenderContext, config
+        from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+        fig = plt.figure(figsize=(16.54, 11.69)); ax = fig.add_axes([0.03, 0.03, 0.94, 0.90])
+        cfg = config.Configuration(background_policy=config.BackgroundPolicy.WHITE, color_policy=config.ColorPolicy.BLACK, min_lineweight=0.35)
+        ctx = RenderContext(doc)
+        ctx.set_layer_properties_override(lambda layers: [setattr(l, "is_visible", l.layer != "TEKLA-GOC") for l in layers])
+        Frontend(ctx, MatplotlibBackend(ax), config=cfg).draw_layout(doc.modelspace(), finalize=False)
+        ttl = fig.text(0.5, 0.965, "", ha="center", va="center", fontsize=13, color="black", weight="bold")
+        with PdfPages(path) as pdf:
+            for name, x0, y0, x1, y1 in figs:
+                ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect("equal", adjustable="box", anchor="C"); ax.axis("off")
+                ttl.set_text(name + "  |  TI LE 1:1 (don vi mm)"); pdf.savefig(fig)
+        plt.close(fig)
+    except Exception as ex:
+        log(f"! PDF: {ex}")
+
+def parse_sections(text: str):
+    """'30, 29 31-33' -> ['SECTION 30','SECTION 29','SECTION 31','SECTION 32','SECTION 33']"""
+    out = []
+    for tok in re.split(r"[,\s;]+", text.strip().upper().replace("SECTION", " ")):
+        if not tok: continue
+        m = re.fullmatch(r"(\d+)-(\d+)", tok)
+        if m: out += [f"SECTION {i}" for i in range(int(m.group(1)), int(m.group(2)) + 1)]
+        else: out.append(f"SECTION {tok}")
+    return list(dict.fromkeys(out))
+
 # ----------------------------------------------------------------------------- CLI
 def main(argv=None):
     import argparse
@@ -691,9 +746,8 @@ def main(argv=None):
     t = time.time()
     pkl = load_pkl(a.pkl); print(f"PKL: {len(pkl)} section ({time.time()-t:.1f}s)")
     sec_doc = [read_any(p_) for p_ in a.sections]; print(f"SECTIONS đã đọc: {len(sec_doc)} tờ ({time.time()-t:.1f}s)")
-    ga_doc = read_any(a.ga); print(f"GA đã đọc ({time.time()-t:.1f}s)")
-    for s in a.section:
-        key = s.upper() if s.upper().startswith("SECTION") else f"SECTION {s}"
+    ga_doc = ga_cached(a.ga); print(f"GA sẵn sàng ({time.time()-t:.1f}s)")
+    for key in parse_sections(" ".join(a.section)):
         try:
             m = build_model(key, pkl, sec_doc, ga_doc)
             draw_section(m, a.out, tpl_dir=a.templates)

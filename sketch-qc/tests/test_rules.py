@@ -1,7 +1,7 @@
 """Kiểm tra quy tắc hình học không cần bản vẽ (chạy: python -m pytest hoặc python tests/test_rules.py)."""
 import math, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from sketchqc.core import ang_pt, norm_code, plate_height
+from sketchqc.core import ang_pt, norm_code, plate_height, parse_sections
 
 def test_goc_0_dinh_nguoc_kim_dong_ho():
     c = (0, 0); r = 100
@@ -22,6 +22,10 @@ def test_cheo_section30():
     # Section 30 VIOLA: ID landing bar 7248.62, OD 7300.15, H 3950 → chéo 8277.6 (đã đối chiếu sketch tay 27/12/2026)
     d = math.hypot(7248.62 / 2 + 7300.15 / 2, 3950)
     assert abs(d - 8277.6) < 0.6
+
+def test_parse_sections():
+    assert parse_sections("30, 29 31-33") == ["SECTION 30", "SECTION 29", "SECTION 31", "SECTION 32", "SECTION 33"]
+    assert parse_sections("section 5") == ["SECTION 5"]
 
 if __name__ == "__main__":
     for k, f in list(globals().items()):
