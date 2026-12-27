@@ -1,0 +1,44 @@
+# Sketch QC – hướng dẫn cho Claude Code
+
+Trả lời người dùng bằng **tiếng Việt**. Đọc `README.md` cùng thư mục trước khi sửa code.
+
+## Dự án là gì
+App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xlsx) + GA (DXF) + SECTIONS (DXF Tekla).
+- `sketchqc/core.py` – lõi: đọc PKL, phân tích GA/mặt cắt, vẽ DXF 1:1, xuất PDF/JSON/scene.json
+- `sketchqc/app.py` – giao diện Windows (tkinter), dự án ghi nhớ ở `~/.sketchqc/`
+- `../cong-cu/sketch-qc.html` – web xem/chỉnh nhãn/thêm điểm đo/ghi số đo
+- `.github/workflows/build-sketchqc.yml` – đóng gói `SketchQC.exe` (release tag `sketchqc-latest`) mỗi lần đẩy `main`
+
+## Quy tắc đo (người dùng đã chốt – không tự đổi)
+- A1–A4: ID trong landing bar vành đáy, 0/45/90/135°. A5–A8: OD vỏ vành đỉnh. A9/A10: chu vi đáy/đỉnh.
+- A11–A14: cao TỔNG section tại 0/90/180/270° (không đo rời từng vành).
+- A15–A18: chéo chữ X, từ góc mép trong landing bar lên góc ngoài đỉnh đối diện.
+- Góc: 0° = đỉnh hình, ngược chiều kim đồng hồ.
+- Cấu kiện đơn giản: 1 hình chiếu đứng, nhãn gộp 2 góc. Có nozzle/gối: tối thiểu 2 hình chiếu, đo thêm từ A19.
+- Ô nhãn 2 cột (tên | góc) CHỈ ở hình chiếu đứng; A1–A8 ô 1 cột, đặt sát số dim.
+- PLUMB P1–P4 và LEVEL L1–L8: 2 vòng tròn riêng (nhãn trong vòng, góc ngoài vòng, tiêu đề dưới hình).
+- TJS (kẹp không lắp thử) và mark của section khác: bỏ khỏi sketch. Giữ mặt cắt Tekla gốc trên layer `TEKLA-GOC`.
+- Sketch 1:1 (1 đơn vị = 1 mm). PDF: mỗi mặt cắt 1 trang, toàn màu đen.
+- QC vẽ thêm phải đồng bộ cỡ chữ/dim: dim style `SKETCH-QC`, block `NHAN_QC`, `NHAN_QC_GOC`.
+
+## Quy tắc bắt buộc
+- **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
+- **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
+- File GA/SECTIONS gốc chỉ đọc. Không lưu/đóng/ghi đè file CAD khi người dùng chưa yêu cầu; xoá phải cho xem trước.
+- Xong phần nào: chạy `python tests/test_rules.py`, rồi commit + đẩy `main` (người dùng muốn tự đẩy GitHub).
+
+## Dữ liệu test (trên máy người dùng, KHÔNG có trong repo)
+- `C:\Users\Admin\Downloads\viola_parts\SH3103_GA.dxf`, `SH3111_SECTIONS.dxf`
+- `C:\Users\Admin\Downloads\SKETCH_QC_APP\PKL_VIOLA.xlsx`
+- Chạy: `python -m sketchqc --pkl PKL --ga GA --sections SEC --section "30 29" --out out`
+- Giá trị đối chiếu (khớp sketch dựng tay): Section 30 → H 3950, OD 7300.15, ID LB 7248.62, chéo 8278. Section 29 → H 4000, chéo 8302.
+
+## Việc đang dở
+1. Tự dim nozzle/gối (A19+) cho section phức tạp: đo từ tim và trục ống, kèm cao từ đáy; có bao nhiêu nozzle kiểm hết.
+2. Section 31: OD đo ra 7332 trong khi GA 7300 – chưa rõ nguyên nhân (nghi bắt nhầm vành khác thay vì vỏ).
+3. Nhiều tờ SECTIONS (section 28, 32 nằm ở tờ 3110/3112–3114): code đã nhận nhiều tờ nhưng chưa thử.
+4. Chưa thử: giao diện `SketchQC.exe` trên máy thật, nút Xuất Excel của web, PDF sau khi có `.adjust.json`.
+5. Chờ người dùng xác nhận: vành 64 cao 1930 (H tổng 3950) dù PKL ghi PL16X1980.
+
+## AutoCAD
+Thao tác trực tiếp trong AutoCAD (dựng/sửa DWG, xuất DXF từ DWG) đang làm ở phiên chat Claude có AutoCAD MCP, không phải ở đây — cần thì nhờ người dùng chuyển lời.
