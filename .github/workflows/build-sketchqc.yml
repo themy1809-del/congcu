@@ -1,0 +1,36 @@
+name: Build Sketch QC (Windows exe)
+on:
+  push:
+    paths: ["sketch-qc/**", "cong-cu/sketch-qc.html", ".github/workflows/build-sketchqc.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cài thư viện
+        run: |
+          pip install -r sketch-qc/requirements.txt pyinstaller
+      - name: Kiểm tra
+        run: python sketch-qc/tests/test_rules.py
+      - name: Đóng gói exe
+        working-directory: sketch-qc
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --name SketchQC `
+            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." `
+            --collect-all ezdxf --collect-submodules matplotlib --hidden-import openpyxl `
+            run_app.py
+      - uses: actions/upload-artifact@v4
+        with: { name: SketchQC-windows, path: sketch-qc/dist/SketchQC.exe }
+      - name: Phát hành (tag sketchqc-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sketchqc-latest
+          name: Sketch QC – bản mới nhất
+          body: "SketchQC.exe – chạy trực tiếp, không cần cài Python. Nguồn: thư mục sketch-qc/."
+          files: sketch-qc/dist/SketchQC.exe
+          prerelease: false

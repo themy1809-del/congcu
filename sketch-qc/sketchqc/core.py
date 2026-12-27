@@ -262,6 +262,8 @@ class SectionModel:
     band_x: tuple = (0, 0)
 
 def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionModel:
+    """sec_doc: 1 document ezdxf hoặc list nhiều tờ SECTIONS"""
+    sec_docs = sec_doc if isinstance(sec_doc, (list, tuple)) else [sec_doc]
     items = pkl[sec_key]
     shells = [i for i in items if i["prefix"].upper() == "TED" or i["code"].upper().startswith("TED")]
     skip = [i for i in items if any(i["code"].upper().startswith(p) for p in SKIP_PREFIX)]
@@ -280,12 +282,15 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     ring_lbl.sort()
     if not ring_lbl: raise ValueError(f"{sec_key}: không thấy nhãn TED trong GA")
     # ---- SECTIONS: view theo mark
-    sviews = group_views(sec_doc)
+    sviews = {}; vdoc = {}
+    for d_ in sec_docs:
+        for vid, ins in group_views(d_).items():
+            sviews[vid] = ins; vdoc[vid] = d_
     code2view = {}
     vinfo = {}
     for vid, ins in sviews.items():
-        t, num, sc = view_title(sec_doc, ins)
-        marks = {norm_code(k): v for k, v in view_marks(sec_doc, ins).items()}
+        t, num, sc = view_title(vdoc[vid], ins)
+        marks = {norm_code(k): v for k, v in view_marks(vdoc[vid], ins).items()}
         vinfo[vid] = (t, num, sc, marks)
         for c in codes:
             if c in marks: code2view.setdefault(c, []).append(vid)
@@ -299,7 +304,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     scale_sec = next((vinfo[r.view_id][2] for r in rings if vinfo[r.view_id][2]), 50)
     # ---- hình học mặt cắt
     for r in rings:
-        ins = sviews[r.view_id]
+        ins = sviews[r.view_id]; sec_doc = vdoc[r.view_id]
         marks = view_marks(sec_doc, ins)
         excl = {e.dxf.name for k, es in marks.items() for e in es
                 if any(norm_code(k).startswith(p) for p in SKIP_PREFIX) or (re.fullmatch(r"[0X]*[A-Z]{2,4}\d{3,5}", k.upper()) and norm_code(k) not in codes_all)}
@@ -376,7 +381,9 @@ def ang_pt(c, r, deg):  # deg theo quy ước 0° đỉnh, CCW
     m = math.radians(deg + 90); return (c[0] + r * math.cos(m), c[1] + r * math.sin(m))
 
 class Sketch:
-    def __init__(self):
+    def __init__(self, adj: dict = None):
+        self.adj = adj or {}          # điều chỉnh của QC: {"labels":{A11:[dx,dy]}, "dims":[...], "hidden":[...]}
+        self.scene = []               # mọi đối tượng (để web vẽ vector + chỉnh)
         self.doc = ezdxf.new("R2013"); self.doc.units = 4  # mm
         d = self.doc
         d.layers.add("SKETCH-QC", color=7); d.layers.add("TEKLA-GOC", color=8); d.layers.add("SKETCH-DIM", color=7)
@@ -405,25 +412,34 @@ class Sketch:
         self.json = {"points": [], "dims": [], "figures": []}
         self.svg = []
     # --- primitives
+    R2 = staticmethod(lambda v: round(v, 2))
     def line(self, a, b, layer="SKETCH-QC", color=256):
         self.msp.add_line(a, b, dxfattribs={"layer": layer, "color": color})
+        self.scene.append({"t": "line", "p": [self.R2(a[0]), self.R2(a[1]), self.R2(b[0]), self.R2(b[1])], "l": layer, "c": color})
     def arc(self, c, r, a0, a1, layer="SKETCH-QC", color=256):
         self.msp.add_arc(c, r, a0, a1, dxfattribs={"layer": layer, "color": color})
+        self.scene.append({"t": "arc", "p": [self.R2(c[0]), self.R2(c[1]), self.R2(r), self.R2(a0), self.R2(a1)], "l": layer, "c": color})
     def circle(self, c, r, layer="SKETCH-QC", color=256):
         self.msp.add_circle(c, r, dxfattribs={"layer": layer, "color": color})
-    def text(self, p, s, h=125, color=4, style="ARIAL-BOLD", layer="SKETCH-QC", rot=0, align="MIDDLE_CENTER"):
+        self.scene.append({"t": "circle", "p": [self.R2(c[0]), self.R2(c[1]), self.R2(r)], "l": layer, "c": color})
+    def text(self, p, s, h=125, color=4, style="ARIAL-BOLD", layer="SKETCH-QC", rot=0, align="MIDDLE_CENTER", scene=True):
         from ezdxf.enums import TextEntityAlignment as TA
         t = self.msp.add_text(s, dxfattribs={"layer": layer, "color": color, "style": style, "height": h, "rotation": rot})
-        t.set_placement(p, align=getattr(TA, align)); return t
+        t.set_placement(p, align=getattr(TA, align))
+        if scene: self.scene.append({"t": "text", "p": [self.R2(p[0]), self.R2(p[1])], "h": h, "s": s, "c": color, "rot": rot, "al": align, "l": layer})
+        return t
     def box(self, c, w, h, layer="SKETCH-QC", color=7):
         x, y = c; self.msp.add_lwpolyline([(x - w/2, y - h/2), (x + w/2, y - h/2), (x + w/2, y + h/2), (x - w/2, y + h/2)], close=True, dxfattribs={"layer": layer, "color": color})
     def label(self, c, name, ang=None):
-        """ô nhãn: 1 cột (tên) hoặc 2 cột (tên | góc) khi ang != None"""
+        """ô nhãn: 1 cột (tên) hoặc 2 cột (tên | góc) khi ang != None. Áp điều chỉnh của QC (dịch nhãn) nếu có."""
+        off = self.adj.get("labels", {}).get(name)
+        if off: c = (c[0] + off[0], c[1] + off[1])
         if ang is None:
-            self.box(c, LAB_W, LAB_H); self.text(c, name, 100)
+            self.box(c, LAB_W, LAB_H); self.text(c, name, 100, scene=False)
         else:
-            self.box((c[0] - 150, c[1]), LAB_W, LAB_H); self.text((c[0] - 150, c[1]), name, 100)
-            self.box((c[0] + 137.5, c[1]), ANG_W, LAB_H); self.text((c[0] + 137.5, c[1]), f"{ang}°", 100)
+            self.box((c[0] - 150, c[1]), LAB_W, LAB_H); self.text((c[0] - 150, c[1]), name, 100, scene=False)
+            self.box((c[0] + 137.5, c[1]), ANG_W, LAB_H); self.text((c[0] + 137.5, c[1]), f"{ang}°", 100, scene=False)
+        self.scene.append({"t": "label", "id": name, "name": name, "ang": ang, "p": [self.R2(c[0]), self.R2(c[1])]})
         self.json["points"].append({"name": name, "angle": ang, "label_at": [round(c[0], 1), round(c[1], 1)]})
     def stack(self, c, rows):
         n = len(rows); y0 = c[1] + (n - 1) * LAB_H / 2
@@ -434,12 +450,16 @@ class Sketch:
         if text_at: d.set_location(text_at, leader=False, relative=False)
         d.render()
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(math.dist(p1, p2), 1)})
+        self.scene.append({"t": "dim", "k": "al", "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
+                           "tp": [self.R2(text_at[0]), self.R2(text_at[1])] if text_at else None, "v": round(math.dist(p1, p2))})
         return d
     def dim_lin(self, p1, p2, dl, angle, name):
         d = self.msp.add_linear_dim(base=dl, p1=p1, p2=p2, angle=angle, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"})
         d.render()
         val = abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1]))
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(val, 1)})
+        self.scene.append({"t": "dim", "k": "lin", "ang": angle, "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
+                           "dl": [self.R2(dl[0]), self.R2(dl[1])], "v": round(val)})
         return d
     def copy_geo(self, geo: Geo, scale, src_center, dst_center, layer, color=None, kinds=None, skip_small_mm=None, allowed_codes=None):
         """Chép hình học view Tekla (tọa độ bản vẽ) sang mm 1:1 quanh tâm mới.
@@ -474,8 +494,22 @@ class Sketch:
             if allowed_codes is not None and re.fullmatch(r"[0X]*[A-Z]{2,4}\d{3,5}", s.strip().upper()) and norm_code(s) not in allowed_codes: continue
             self.text(T(x, y), s, h * scale, 256, "ARIAL-QC", layer, rot, "LEFT")
 
-def draw_section(model: SectionModel, out_dir: str, log=print) -> dict:
-    sk = Sketch(); s = model.scale_sec; S = model.scale_ga
+def signature(model: SectionModel) -> str:
+    return f"{len(model.rings)}v-{'nozzle' if model.complex else 'simple'}-OD{round(model.OD_top)}"
+
+def load_adjust(model: SectionModel, out_dir: str, tpl_dir: str = None) -> dict:
+    """Điều chỉnh của QC: ưu tiên file riêng của section, rồi đến mẫu theo chữ ký (section cùng kiểu)."""
+    cands = [os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}.adjust.json")]
+    if tpl_dir: cands.append(os.path.join(tpl_dir, signature(model) + ".json"))
+    for c in cands:
+        if os.path.exists(c):
+            try: return json.load(open(c, encoding="utf-8"))
+            except Exception as ex: print("! adjust:", c, ex)
+    return {}
+
+def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None, tpl_dir: str = None) -> dict:
+    if adj is None: adj = load_adjust(model, out_dir, tpl_dir)
+    sk = Sketch(adj); s = model.scale_sec; S = model.scale_ga
     secn = re.sub(r"\D", "", model.name) or model.name
     OD = model.OD_top; R = OD / 2; H = model.H
     rb, rt = model.rings[0], model.rings[-1]
@@ -580,6 +614,16 @@ def draw_section(model: SectionModel, out_dir: str, log=print) -> dict:
     sk.msp.add_mtext(guide, dxfattribs={"layer": "SKETCH-QC", "color": 3, "char_height": 140, "width": 3 * OD}).set_location((Cb[0] - R, -R - 2200))
     for w in model.warnings:
         sk.msp.add_mtext("! " + w, dxfattribs={"layer": "SKETCH-QC", "color": 2, "char_height": 140, "width": 3 * OD}).set_location((Cb[0] - R, -R - 3200 - 400 * model.warnings.index(w)))
+    # ---------- điểm đo QC thêm (từ web/mẫu): {"name","p1","p2","tp","ang","desc"}
+    extra_rows = []
+    for d_ in adj.get("dims", []):
+        try:
+            p1 = tuple(d_["p1"]); p2 = tuple(d_["p2"]); tp = tuple(d_["tp"]) if d_.get("tp") else None
+            sk.dim_al(p1, p2, p2, d_["name"], tp)
+            lp = d_.get("lp") or [(p1[0] + p2[0]) / 2 + 500, (p1[1] + p2[1]) / 2 + 400]
+            sk.label(tuple(lp), d_["name"], d_.get("ang"))
+            extra_rows.append([d_["name"], d_.get("desc", "Điểm đo QC thêm"), round(math.dist(p1, p2), 1)])
+        except Exception as ex: log(f"! điểm đo thêm {d_}: {ex}")
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}")
@@ -589,11 +633,26 @@ def draw_section(model: SectionModel, out_dir: str, log=print) -> dict:
             "diag": round(model.diag, 1), "circ_bot": round(C9, 0), "circ_top": round(C10, 0),
             "elevations": n_el, "complex": model.complex, "others": sorted({o["code"] for o in model.others}),
             "scale_sec": s, "scale_ga": S, "warnings": model.warnings,
-            "rows": standard_rows(model), "dims": sk.json["dims"]}
+            "rows": standard_rows(model) + extra_rows, "dims": sk.json["dims"], "signature": signature(model),
+            "adjust_applied": bool(adj)}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({"section": model.name, "signature": signature(model), "units": "mm", "scene": sk.scene,
+               "snap": snap_points(model, Cb, Ct, xl, xr, y0, y2)}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     svg_export(sk.doc, base + ".svg")
     log(f"✓ {model.name}: H={H:.0f} OD={OD:.2f} IDlb={model.ID_bot_lb:.2f} chéo={model.diag:.0f} → {base}.dxf/.json/.svg")
     return data
+
+def snap_points(m: SectionModel, Cb, Ct, xl, xr, y0, y2):
+    """Điểm bắt dính gợi ý cho web: tâm, 8 hướng trên ID lb / OD, 4 góc hình chiếu, tim"""
+    pts = [{"n": "tâm đáy", "p": list(Cb)}, {"n": "tâm đỉnh", "p": list(Ct)}]
+    for a in range(0, 360, 45):
+        p = ang_pt(Cb, m.ID_bot_lb / 2, a); pts.append({"n": f"ID LB {a}°", "p": [round(p[0], 2), round(p[1], 2)]})
+        p = ang_pt(Ct, m.OD_top / 2, a); pts.append({"n": f"OD {a}°", "p": [round(p[0], 2), round(p[1], 2)]})
+    cx = (xl + xr) / 2
+    for nm, p in (("góc đáy trái", (xl, y0)), ("góc đáy phải", (xr, y0)), ("góc đỉnh trái", (xl, y2)), ("góc đỉnh phải", (xr, y2)),
+                  ("mép trong LB trái", (cx - m.ID_bot_lb / 2, y0)), ("mép trong LB phải", (cx + m.ID_bot_lb / 2, y0)), ("tim đáy", (cx, y0)), ("tim đỉnh", (cx, y2))):
+        pts.append({"n": nm, "p": [round(p[0], 2), round(p[1], 2)]})
+    return pts
 
 def standard_rows(m: SectionModel):
     rows = []
@@ -623,19 +682,21 @@ def svg_export(doc, path):
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="Sketch QC – dựng sketch đo nghiệm thu từ PKL + GA + SECTIONS")
-    ap.add_argument("--pkl", required=True); ap.add_argument("--ga", required=True); ap.add_argument("--sections", required=True)
+    ap.add_argument("--pkl", required=True); ap.add_argument("--ga", required=True)
+    ap.add_argument("--sections", required=True, action="append", help="tờ SECTIONS (lặp lại được cho nhiều tờ)")
     ap.add_argument("--section", action="append", required=True, help="vd: 30 hoặc 'SECTION 30' (lặp lại được)")
     ap.add_argument("--out", default="out")
+    ap.add_argument("--templates", default=None, help="thư mục mẫu điều chỉnh theo chữ ký (vd templates/)")
     a = ap.parse_args(argv)
     t = time.time()
     pkl = load_pkl(a.pkl); print(f"PKL: {len(pkl)} section ({time.time()-t:.1f}s)")
-    sec_doc = read_any(a.sections); print(f"SECTIONS đã đọc ({time.time()-t:.1f}s)")
+    sec_doc = [read_any(p_) for p_ in a.sections]; print(f"SECTIONS đã đọc: {len(sec_doc)} tờ ({time.time()-t:.1f}s)")
     ga_doc = read_any(a.ga); print(f"GA đã đọc ({time.time()-t:.1f}s)")
     for s in a.section:
         key = s.upper() if s.upper().startswith("SECTION") else f"SECTION {s}"
         try:
             m = build_model(key, pkl, sec_doc, ga_doc)
-            draw_section(m, a.out)
+            draw_section(m, a.out, tpl_dir=a.templates)
             for w in m.warnings: print("  !", w)
         except Exception as ex:
             print(f"✗ {key}: {ex}")

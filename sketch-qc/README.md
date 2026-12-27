@@ -26,7 +26,17 @@ bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với
 File DXF đã đặt sẵn **dim style `SKETCH-QC` hiện hành** (chữ 125, mũi tên 100, DIMLFAC 1), text style `ARIAL-BOLD`, layer `SKETCH-QC`, chiều cao chữ 100.
 Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **`NHAN_QC_GOC`** (tên | góc) bằng `INSERT`, tỷ lệ 1, đặt sát số dim, đánh số tiếp A19, A20… **Không SCALE hình, không đổi DIMSCALE/DIMLFAC.**
 
-## Cài đặt (Windows, 1 lần)
+## Cách dùng nhanh nhất – app Windows (không cần cài gì)
+
+1. Tải **`SketchQC.exe`** ở mục *Releases* của repo (tag `sketchqc-latest`, build tự động bằng GitHub Actions).
+2. Mở app → chọn PKL, GA, SECTIONS (DXF; có thể chọn nhiều tờ SECTIONS) → tick section → **Chạy**.
+3. Bấm **Mở trình xem / chỉnh (web)** → kéo `SKETCH_SECTION_xx.scene.json` + `SKETCH_SECTION_xx.json` vào:
+   - kéo ô nhãn để dời; **＋ Thêm điểm đo** rồi click 2 điểm (tự bắt dính tâm, 8 hướng, góc, trung điểm nét); đặt tên tự động A19, A20…
+   - **Lưu điều chỉnh** → file `.adjust.json` để vào thư mục kết quả → **Chạy** lại → DXF có đúng nhãn/điểm đo đã chỉnh.
+   - **Lưu làm mẫu kiểu này** → các section cùng chữ ký (vd `2v-simple-OD7300`) tự áp dụng (để file vào `templates/`).
+   - ghi số đo thực tế, dung sai → **Xuất Excel** / **In PDF**.
+
+## Cài đặt từ mã nguồn (Windows, 1 lần)
 
 1. Cài Python 3.11+ từ python.org (tick *Add python.exe to PATH*).
 2. Tải thư mục `sketch-qc` này về máy.
