@@ -38,8 +38,7 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 ## GREGORY (28/12) – việc đang dở
 - DWG tự đổi bằng accoreconsole ĐÃ CHẠY ĐƯỢC trên máy người dùng (3–5 s/tờ).
 - Vành riser: 7A, 9A, 11A, 13A, 15A chạy được. 3A/5A có 2 mã RSD (mẫu hiện chỉ nhận 1); 17A lỗi `min() empty` (chưa tìm ra vành trong mặt cắt đứng).
-- Thân ống GREGORY CHƯA dựng được: GA (SH-1103, 1:160) vẽ ống nằm ngang (đã thêm `ga_rot`), nhưng OD mỗi section khác nhau (S2 2126 → S15 8110) nên biên vỏ trên GA không phải cặp đường thẳng đứng → `ga_band` không bắt được. Cần xác định đây là ống côn hay nhiều cỡ ống rồi viết cách dò biên/chiều cao riêng. Mặt cắt GREGORY tỷ lệ 1:80.
-- Người dùng gõ tên mặt cắt trên bản vẽ ("5B") thay cho tên section trong checklist ("9A") → nên cho app tra ngược từ tên mặt cắt.
+- Thân ống GREGORY (bản 0.10): GA SH-1103 tỷ lệ 1:160 vẽ ống NẰM NGANG, nhãn vành nằm trên dải riêng và không chắc nằm trong vành. `build_model` tự nhận (nhãn trải theo x), xoay GA (`ga_rot`), thử các trạm đo giữa 2 đường vòng quanh nhãn và nhận trạm cho chiều dài khớp tổng cao tấm PKL (−5…+60 mm). OD/bề dày đọc từ ghi chú mặt cắt "O.D. Ø4965X14 THK"; tỷ lệ GA lấy theo tiêu đề hình. ĐÃ CHẠY: Section 5B (H 341 = tấm 327 + LB 14, OD 4965, ID LB 4924.9), Section 14 (H 2111, OD 7585.2). CHƯA CHẠY: 2, 4, 6, 8, 10, 12, 16 (không bắt được biên vỏ hoặc chiều dài — nghi đoạn côn/chuyển cỡ). Checklist trên máy người dùng mới hơn bản đã gửi (có Section 5B = TED7526–7529).
 
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
