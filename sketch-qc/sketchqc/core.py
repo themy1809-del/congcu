@@ -343,6 +343,20 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     # tìm scale sao cho có cụm đường ngang dài ≈ OD/scale gần nhãn vành đầu
     band = ga_band(ga, rings[0].label_y, OD)
     scale_ga = band[2] if band else None
+    if scale_ga:   # chính xác hoá biên vỏ theo các tấm vỏ (block cao ≥ 1000) đi qua cao độ nhãn — cặp đường đứng có thể bắt nhầm gối/tấm ốp
+        if "boxes" not in ga: ga["boxes"] = part_boxes(ga["geo"], 1.0, (0.0, 0.0))
+        best = None
+        for rg in rings:
+            pl = sorted((b[0], b[2]) for b in ga["boxes"].values() if b[1] < rg.label_y < b[3] and (b[3] - b[1]) * scale_ga >= 1000 and (b[2] - b[0]) * scale_ga >= 1000
+                        and abs((b[0] + b[2]) / 2 - (band[0] + band[1]) / 2) * scale_ga < OD)
+            grp = []
+            for a_, b_ in pl:
+                if grp and a_ <= grp[-1][1] + 0.01: grp[-1][1] = max(grp[-1][1], b_)
+                else: grp.append([a_, b_])
+            for a_, b_ in grp:
+                err = abs((b_ - a_) * scale_ga - OD)
+                if err <= 3 and (best is None or err < best[0]): best = (err, a_, b_)
+        if best: band = (best[1], best[2], scale_ga)
     if scale_ga is None:
         scale_ga = 250; log(f"! Không tự xác định được tỷ lệ GA (bề rộng {band}), dùng 1:250")
     levels = ga_levels(ga, scale_ga)
@@ -411,7 +425,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     analyze_appendages(model, log)
     model.complex = bool(others) or any(r.apps for r in rings) or bool(model.app_elev)
     if others:
-        model.warnings.append("Có chi tiết ngoài vỏ (nozzle/gối/khác): " + ", ".join(sorted({o['code'] for o in others})) + " → 2 hình chiếu, đo bổ sung từ A19 (tự dim phần nhô ra khỏi vỏ; chi tiết khác QC kiểm tra thêm)")
+        model.warnings.append("Có chi tiết ngoài vỏ (nozzle/gối/khác): " + ", ".join(sorted({o['code'] for o in others})) + " → đo bổ sung từ A19 trên mặt cắt tách riêng (tự dim phần nhô ra khỏi vỏ; chi tiết khác QC kiểm tra thêm)")
     return model
 
 # ----------------------------------------------------------------------------- nozzle / gối / chi tiết nhô ra khỏi vỏ
@@ -460,7 +474,7 @@ def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), 
         for g in groups:
             m = g["m"]; reach = max(x[3] for x in m)
             body = [x for x in m if x[2] < r_shell + 15 and x[3] - x[2] > 100]
-            bd = max(body, key=lambda x: x[1] - x[0]) if body else None
+            bd = max(body, key=lambda x: (round(x[3]), x[1] - x[0])) if body else None   # thân = chi tiết vươn ra xa nhất (ống), không phải tấm ốp rộng ôm vỏ
             body_w = (bd[1] - bd[0]) if bd else (g["c1"] - g["c0"])
             offset = ((bd[0] + bd[1]) / 2) if bd else ((g["c0"] + g["c1"]) / 2)
             thin = [x for x in m if x[3] - x[2] <= 40 and x[2] > r_shell + 100 and (x[1] - x[0]) >= body_w - 1]
