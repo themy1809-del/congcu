@@ -70,6 +70,9 @@ Kết quả: GREGORY 3, 5, 7, 9, 13, 15, 17, 18 DỰNG ĐƯỢC thân ống (đ�
 - Chạy cả dự án trước phát hành: GREGORY giữ nguyên 1 đạt / 12 cần soát / 22 dừng; VIOLA 27–31 5 đạt.
 - Người dùng muốn app "xuất hết, không vướng": đường đi là thêm MẪU ĐO cho từng loại (côn, nhánh riser cắt lượn, cụm riser Ø2126 có đoạn chuyển tiếp) — mỗi loại cần 1 sketch tay mẫu hoặc cách đo do người dùng chốt.
 
+## Bộ mẫu 7 sketch cũ của VIOLA (file `VIOLA_-MỚI_NHẤT_4-10-2026.dwg`, chỉ mở được qua AutoCAD trên máy người dùng) – VIỆC PHẢI LÀM KHI MÁY KẾT NỐI
+Người dùng nói 29/12: trong 7 section mẫu có loại CÔN LỆCH TÂM, và loại CỔ ÁO (Section 7 và 11 của bộ mẫu) BẮT BUỘC 2 HÌNH CHIẾU ĐỨNG (khác quy tắc "gom 1 hình" của ống thẳng). Trước đây mới chỉ học cách trình bày (ô nhãn, PLUMB/LEVEL) từ file này, CHƯA rút quy tắc đo theo loại. Khi có AutoCAD: mở chỉ đọc, liệt kê 7 section thuộc loại gì, đọc từng dim (tên điểm, 2 điểm gốc, góc), viết quy tắc bằng lời gửi người dùng xác nhận rồi mới viết mẫu đo. Côn GREGORY là côn ĐỒNG TÂM (đã kiểm Section 2) – hỏi người dùng đo có khác côn lệch tâm không.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
