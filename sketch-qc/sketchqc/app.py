@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Sketch QC – giao diện Windows (tkinter). Chạy: python -m sketchqc.app  |  đóng gói: xem build.yml"""
+"""Sketch QC – giao diện Windows (tkinter). Chạy: python -m sketchqc.app  |  đóng gói: xem build.yml
+Giao diện 0.13: thanh bên theo trình tự làm việc, bảng kết quả từng section (ĐẠT / CẦN SOÁT / DỪNG), khung chi tiết kiểm chứng."""
 import os, sys, threading, time, json, webbrowser, subprocess, traceback
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-from . import core
+from . import core, __version__
 
 APP = "Sketch QC"
 HOME = os.path.join(os.path.expanduser("~"), ".sketchqc"); os.makedirs(HOME, exist_ok=True)
 CFG = os.path.join(HOME, "projects.json")   # {"last": tên, "projects": {tên: {pkl, ga, sections, out, templates}}}
+SIDE, SIDE2, BG, CARD, LINE = "#17212B", "#223140", "#F3F5F8", "#FFFFFF", "#E3E7ED"
+INK, MUTE, BLUE, GREEN, AMBER, RED = "#17212B", "#4A5868", "#0B5CAD", "#1B5E2B", "#8A4B00", "#A12020"
+F = "Segoe UI"
+ST_OK, ST_WARN, ST_STOP, ST_NONE, ST_OLD = "ĐẠT", "CẦN SOÁT", "DỪNG", "chưa dựng", "đã dựng (bản cũ)"
 
 def res_path(name):
     base = getattr(sys, "_MEIPASS", os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -16,56 +21,212 @@ def res_path(name):
         if os.path.exists(p): return p
     return None
 
+def fmt(v, nd=1):
+    if v is None: return ""
+    s = f"{v:.{nd}f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v)
+    return s.replace(".", ",")
+
+def summarize(data):
+    """dòng bảng kết quả từ file .json của 1 section"""
+    ev = data.get("evidence")
+    if ev is None: st = ST_OLD
+    else: st = ST_WARN if any(e.get("ok") is False for e in ev) else ST_OK
+    kind = "Vành riser" if data.get("template") else ("Thân ống có nozzle/gối" if data.get("appendage_dims") else "Thân ống thẳng")
+    od = data.get("OD_top", data.get("OD"))
+    return {"kind": kind, "H": fmt(data.get("H")), "OD": fmt(od), "n": len(data.get("dims", [])), "status": st, "evidence": ev or [], "msg": ""}
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title(f"{APP} – dựng sketch đo nghiệm thu từ PKL + GA + SECTIONS"); self.geometry("900x640"); self.minsize(820, 560)
-        self.cache = {}; self.pkl = None
+        self.title(f"{APP} {__version__} – dựng sketch đo nghiệm thu"); self.geometry("1240x760"); self.minsize(1040, 640); self.configure(bg=BG)
+        self.cache = {}; self.pkl = None; self.rows = {}; self._ai_key = ""; self._last_evidence = []
         self.store = json.load(open(CFG, encoding="utf-8")) if os.path.exists(CFG) else {"last": "", "projects": {}}
         cfg = self.store["projects"].get(self.store.get("last", ""), {})
         self.v_prj = tk.StringVar(value=self.store.get("last", "")); self.v_secs = tk.StringVar()
         self.v_pkl = tk.StringVar(value=cfg.get("pkl", "")); self.v_ga = tk.StringVar(value=cfg.get("ga", ""))
         self.v_sec = tk.StringVar(value=cfg.get("sections", "")); self.v_out = tk.StringVar(value=cfg.get("out", os.path.join(os.getcwd(), "out")))
         self.v_tpl = tk.StringVar(value=cfg.get("templates", os.path.join(os.getcwd(), "templates")))
-        self._ui()
+        self._style(); self._ui()
+        for v in (self.v_pkl, self.v_ga, self.v_sec): v.trace_add("write", lambda *a: self._chips())
+        self._chips(); self.show("run" if self.v_pkl.get() and self.v_sec.get() else "load")
         if self.v_pkl.get(): self.after(300, self.load_pkl)
 
-    def _row(self, parent, r, label, var, cmd, multi=False):
-        ttk.Label(parent, text=label).grid(row=r, column=0, sticky="w", padx=6, pady=4)
-        ttk.Entry(parent, textvariable=var).grid(row=r, column=1, sticky="ew", padx=4)
-        ttk.Button(parent, text="Chọn…", command=cmd).grid(row=r, column=2, padx=4)
+    # ------------------------------------------------------------------ giao diện
+    def _style(self):
+        s = ttk.Style(self)
+        try: s.theme_use("clam")
+        except tk.TclError: pass
+        s.configure("Treeview", font=(F, 10), rowheight=30, background=CARD, fieldbackground=CARD, foreground=INK, borderwidth=0)
+        s.configure("Treeview.Heading", font=(F, 9, "bold"), background=CARD, foreground=MUTE, relief="flat")
+        s.map("Treeview", background=[("selected", "#EAF2FB")], foreground=[("selected", "#08457F")])
+        s.configure("TCombobox", padding=4); s.configure("TProgressbar", troughcolor=LINE, background=BLUE)
+
+    def _btn(self, parent, text, cmd, kind="plain", **kw):
+        col = {"primary": (BLUE, "#FFFFFF", "#08457F"), "plain": (CARD, INK, "#EEF1F5"), "side": (SIDE, "#DCE3EA", SIDE2), "ok": (GREEN, "#FFFFFF", "#134A20")}[kind]
+        b = tk.Button(parent, text=text, command=cmd, bg=col[0], fg=col[1], activebackground=col[2], activeforeground=col[1], relief="flat", bd=0,
+                      font=(F, 10, "bold" if kind != "side" else "normal"), cursor="hand2", padx=14, pady=8,
+                      highlightthickness=1 if kind == "plain" else 0, highlightbackground="#B9C3CF", **kw)
+        return b
+
+    def _card(self, parent, **kw):
+        return tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground=LINE, highlightcolor=LINE, **kw)
 
     def _ui(self):
-        t = ttk.Frame(self, padding=(8, 8, 8, 0)); t.pack(fill="x")
-        ttk.Label(t, text="DỰ ÁN").pack(side="left")
-        self.cb = ttk.Combobox(t, textvariable=self.v_prj, values=sorted(self.store["projects"]), width=34); self.cb.pack(side="left", padx=6)
+        self.columnconfigure(1, weight=1); self.rowconfigure(0, weight=1)
+        sb = tk.Frame(self, bg=SIDE, width=250); sb.grid(row=0, column=0, sticky="ns"); sb.grid_propagate(False); sb.pack_propagate(False)
+        tk.Label(sb, text="Sketch QC", bg=SIDE, fg="#FFFFFF", font=(F, 15, "bold")).pack(anchor="w", padx=18, pady=(20, 0))
+        tk.Label(sb, text=f"bản {__version__}", bg=SIDE, fg="#A9B6C3", font=(F, 9)).pack(anchor="w", padx=18)
+        tk.Label(sb, text="DỰ ÁN", bg=SIDE, fg="#A9B6C3", font=(F, 8, "bold")).pack(anchor="w", padx=18, pady=(22, 4))
+        self.cb = ttk.Combobox(sb, textvariable=self.v_prj, values=sorted(self.store["projects"])); self.cb.pack(fill="x", padx=16)
         self.cb.bind("<<ComboboxSelected>>", lambda e: self.load_project())
-        ttk.Button(t, text="Lưu dự án", command=self.save_cfg).pack(side="left")
-        ttk.Label(t, text="   GÕ SECTION (vd: 30  hoặc  29,30  hoặc  31-35) rồi Enter:").pack(side="left")
-        e = ttk.Entry(t, textvariable=self.v_secs, width=22); e.pack(side="left", padx=6); e.bind("<Return>", lambda ev: self.run()); e.focus_set()
-        f = ttk.Frame(self, padding=8); f.pack(fill="x"); f.columnconfigure(1, weight=1)
-        self._row(f, 0, "PKL (xlsx)", self.v_pkl, lambda: self.pick(self.v_pkl, [("Excel", "*.xlsx")], after=self.load_pkl))
-        self._row(f, 1, "GA – hình chiếu đứng (DXF/DWG)", self.v_ga, lambda: self.pick(self.v_ga, [("DXF/DWG", "*.dxf *.dwg")]))
-        self._row(f, 2, "SECTIONS – mặt cắt (1 hay nhiều tờ)", self.v_sec, lambda: self.pick(self.v_sec, [("DXF/DWG", "*.dxf *.dwg")], multi=True))
-        self._row(f, 3, "Thư mục kết quả", self.v_out, lambda: self.pickdir(self.v_out))
-        self._row(f, 4, "Thư mục mẫu (templates)", self.v_tpl, lambda: self.pickdir(self.v_tpl))
-        m = ttk.Frame(self, padding=(8, 0)); m.pack(fill="both", expand=True); m.columnconfigure(1, weight=1); m.rowconfigure(1, weight=1)
-        ttk.Label(m, text="Section (Ctrl/Shift để chọn nhiều)").grid(row=0, column=0, sticky="w")
-        ttk.Label(m, text="Nhật ký").grid(row=0, column=1, sticky="w")
-        self.lst = tk.Listbox(m, selectmode="extended", width=22, exportselection=False); self.lst.grid(row=1, column=0, sticky="ns", pady=4)
-        self.log = tk.Text(m, wrap="word", state="disabled", font=("Consolas", 9)); self.log.grid(row=1, column=1, sticky="nsew", padx=(8, 0), pady=4)
-        b = ttk.Frame(self, padding=8); b.pack(fill="x")
-        self.btn = ttk.Button(b, text="▶ Chạy – dựng sketch", command=self.run); self.btn.pack(side="left")
-        ttk.Button(b, text="Mở thư mục kết quả", command=lambda: self.open_path(self.v_out.get())).pack(side="left", padx=6)
-        ttk.Button(b, text="Mở trình xem / chỉnh (web)", command=self.open_web).pack(side="left", padx=6)
-        ttk.Button(b, text="Hướng dẫn", command=self.help).pack(side="left", padx=6)
-        ttk.Button(b, text="Hỏi AI về kết quả…", command=self.ask_ai).pack(side="left", padx=6)
-        self.prog = ttk.Progressbar(b, mode="indeterminate", length=160); self.prog.pack(side="right")
-        self.say(f"{APP} {core.__doc__.splitlines()[1].strip() if core.__doc__ else ''}\n"
-                 "1) Chọn PKL → danh sách section hiện bên trái. 2) Chọn GA và SECTIONS – file .DXF hoặc .DWG (DWG: app tự đổi bằng AutoCAD cài trên máy, lần đầu hơi lâu).\n"
-                 "3) Bấm Lưu dự án (ghi nhớ PKL/GA/SECTIONS). Từ đó chỉ cần GÕ SỐ SECTION rồi Enter.\n   Kết quả mỗi section: .dxf (sketch CAD 1:1) + .pdf (mỗi mặt cắt 1 trang, đen trắng) + .json trong thư mục kết quả.\n"
-                 "4) Mở web, kéo .scene.json + .json vào để chỉnh nhãn / thêm điểm đo / ghi số đo; lưu .adjust.json vào thư mục kết quả rồi Chạy lại.")
+        self.nav = {}
+        for key, text in (("load", "1 · Nạp bản vẽ"), ("run", "2 · Dựng sketch")):
+            b = self._btn(sb, text, lambda k=key: self.show(k), "side", anchor="w"); b.pack(fill="x", padx=12, pady=(14 if key == "load" else 2, 0)); self.nav[key] = b
+        for text in ("3 · Bộ đề kiểm tra – bản sau", "Lựa chọn đã nhớ – bản sau"):
+            tk.Label(sb, text=text, bg=SIDE, fg="#8494A4", font=(F, 10), anchor="w").pack(fill="x", padx=26, pady=8)
+        tk.Label(sb, text="Bản vẽ chỉ đọc, không rời máy.\nTrợ lý AI: tắt cho tới khi anh/chị bấm Hỏi AI.", bg=SIDE, fg="#A9B6C3", font=(F, 8), justify="left", wraplength=214).pack(side="bottom", anchor="w", padx=18, pady=16)
+        for text, cmd in (("Hướng dẫn", self.help), ("Trình xem / chỉnh (web)", self.open_web), ("Mở thư mục kết quả", lambda: self.open_path(self.v_out.get()))):
+            self._btn(sb, text, cmd, "side", anchor="w").pack(side="bottom", fill="x", padx=12, pady=1)
 
+        main = tk.Frame(self, bg=BG); main.grid(row=0, column=1, sticky="nsew"); main.columnconfigure(0, weight=1); main.rowconfigure(1, weight=1)
+        hd = tk.Frame(main, bg=BG); hd.grid(row=0, column=0, sticky="ew", padx=24, pady=(18, 8)); hd.columnconfigure(0, weight=1)
+        self.h1 = tk.Label(hd, text="", bg=BG, fg=INK, font=(F, 18, "bold")); self.h1.grid(row=0, column=0, sticky="w")
+        self.sub = tk.Label(hd, text="", bg=BG, fg=MUTE, font=(F, 10)); self.sub.grid(row=1, column=0, sticky="w")
+        self.chipbar = tk.Frame(hd, bg=BG); self.chipbar.grid(row=0, column=1, rowspan=2, sticky="e")
+        self.pages = {"load": self._page_load(main), "run": self._page_run(main)}
+
+    def _chips(self):
+        for w in self.chipbar.winfo_children(): w.destroy()
+        n_sec = len([p for p in self.v_sec.get().split(";") if p.strip()])
+        for text, ok in (("PKL · " + ("đã nạp" if self.v_pkl.get() else "chưa có"), bool(self.v_pkl.get())), ("GA · " + ("đã nạp" if self.v_ga.get() else "chưa có"), bool(self.v_ga.get())),
+                         (f"Mặt cắt · {n_sec} tờ" if n_sec else "Mặt cắt · chưa có", n_sec > 0)):
+            tk.Label(self.chipbar, text=text, bg="#E3F1E6" if ok else "#FBEBD3", fg=GREEN if ok else AMBER, font=(F, 9, "bold"), padx=10, pady=4).pack(side="left", padx=3)
+
+    def show(self, key):
+        for k, p in self.pages.items():
+            if k == key: p.grid(row=1, column=0, sticky="nsew", padx=24, pady=(0, 18))
+            else: p.grid_forget()
+            self.nav[k].configure(bg=BLUE if k == key else SIDE, fg="#FFFFFF" if k == key else "#DCE3EA", font=(F, 10, "bold" if k == key else "normal"))
+        self.h1.configure(text="Nạp bản vẽ của dự án" if key == "load" else "Dựng sketch đo nghiệm thu")
+        self.sub.configure(text="Nạp một lần rồi bấm Lưu dự án. Lần sau chỉ cần chọn dự án và gõ số section." if key == "load"
+                           else "Gõ số section, app tự tìm mặt cắt, dựng sketch và kiểm chứng từng số.")
+        if key == "run": self.ent.focus_set()
+
+    def _page_load(self, main):
+        pg = tk.Frame(main, bg=BG); pg.columnconfigure(0, weight=1)
+        c = self._card(pg); c.grid(row=0, column=0, sticky="ew"); c.columnconfigure(1, weight=1)
+        rows = (("PKL / checklist (xlsx)", self.v_pkl, lambda: self.pick(self.v_pkl, [("Excel", "*.xlsx")], after=self.load_pkl), "Danh sách cấu kiện theo section"),
+                ("GA – hình chiếu đứng (DXF/DWG)", self.v_ga, lambda: self.pick(self.v_ga, [("DXF/DWG", "*.dxf *.dwg")]), "Cần cho section thân ống; vành riser không cần"),
+                ("SECTIONS – mặt cắt (1 hay nhiều tờ)", self.v_sec, lambda: self.pick(self.v_sec, [("DXF/DWG", "*.dxf *.dwg")], multi=True), "Chọn tất cả các tờ mặt cắt một lần"),
+                ("Thư mục kết quả", self.v_out, lambda: self.pickdir(self.v_out), "Nơi lưu DXF, PDF, JSON của từng section"),
+                ("Thư mục mẫu (templates)", self.v_tpl, lambda: self.pickdir(self.v_tpl), "Không bắt buộc"))
+        for r, (label, var, cmd, hint) in enumerate(rows):
+            tk.Label(c, text=label, bg=CARD, fg=INK, font=(F, 10, "bold")).grid(row=2 * r, column=0, sticky="w", padx=16, pady=(14, 0))
+            tk.Label(c, text=hint, bg=CARD, fg=MUTE, font=(F, 9)).grid(row=2 * r + 1, column=0, sticky="w", padx=16)
+            tk.Entry(c, textvariable=var, font=(F, 10), relief="flat", highlightthickness=1, highlightbackground="#B9C3CF", highlightcolor=BLUE).grid(row=2 * r, column=1, rowspan=2, sticky="ew", padx=8, pady=(14, 0), ipady=5)
+            self._btn(c, "Chọn…", cmd).grid(row=2 * r, column=2, rowspan=2, padx=(0, 16), pady=(14, 0))
+        tk.Frame(c, bg=CARD, height=16).grid(row=10, column=0)
+        bar = tk.Frame(pg, bg=BG); bar.grid(row=1, column=0, sticky="w", pady=14)
+        self._btn(bar, "Lưu dự án", self.save_cfg, "primary").pack(side="left")
+        self._btn(bar, "Sang bước 2 · Dựng sketch", lambda: self.show("run")).pack(side="left", padx=8)
+        tk.Label(pg, text="File .DWG: app tự đổi sang DXF bằng AutoCAD cài trên máy (lần đầu mỗi tờ mất vài giây). File gốc chỉ đọc, app không sửa.", bg=BG, fg=MUTE, font=(F, 9), justify="left").grid(row=2, column=0, sticky="w")
+        return pg
+
+    def _page_run(self, main):
+        pg = tk.Frame(main, bg=BG); pg.columnconfigure(0, weight=3, uniform="c"); pg.columnconfigure(1, weight=2, uniform="c"); pg.rowconfigure(1, weight=1)
+        rc = self._card(pg); rc.grid(row=0, column=0, columnspan=2, sticky="ew"); rc.columnconfigure(0, weight=1)
+        tk.Label(rc, text="SECTION CẦN DỰNG", bg=CARD, fg=MUTE, font=(F, 8, "bold")).grid(row=0, column=0, sticky="w", padx=16, pady=(12, 2))
+        self.ent = tk.Entry(rc, textvariable=self.v_secs, font=(F, 16, "bold"), relief="flat", highlightthickness=2, highlightcolor=BLUE, highlightbackground="#B9C3CF")
+        self.ent.grid(row=1, column=0, sticky="ew", padx=(16, 8), ipady=6); self.ent.bind("<Return>", lambda ev: self.run())
+        self.btn = self._btn(rc, "Dựng sketch", self.run, "primary"); self.btn.grid(row=1, column=1, padx=4)
+        self._btn(rc, "Dựng các section chưa làm", self.run_missing).grid(row=1, column=2, padx=(4, 16))
+        tk.Label(rc, text="Gõ 30, hoặc 29,30, hoặc 27-31 rồi Enter. Để trống ô này thì app dựng các dòng đang chọn trong bảng.", bg=CARD, fg=MUTE, font=(F, 9)).grid(row=2, column=0, columnspan=3, sticky="w", padx=16, pady=(4, 2))
+        self.prog = ttk.Progressbar(rc, mode="indeterminate"); self.prog.grid(row=3, column=0, columnspan=3, sticky="ew", padx=16, pady=(2, 12))
+
+        tc = self._card(pg); tc.grid(row=1, column=0, sticky="nsew", pady=(14, 0), padx=(0, 7)); tc.columnconfigure(0, weight=1); tc.rowconfigure(1, weight=1)
+        top = tk.Frame(tc, bg=CARD); top.grid(row=0, column=0, columnspan=2, sticky="ew", padx=14, pady=(10, 4)); top.columnconfigure(0, weight=1)
+        tk.Label(top, text="Section của dự án", bg=CARD, fg=INK, font=(F, 12, "bold")).grid(row=0, column=0, sticky="w")
+        self.count = tk.Label(top, text="", bg=CARD, fg=MUTE, font=(F, 9)); self.count.grid(row=1, column=0, sticky="w")
+        cols = (("sec", "Section", 62), ("kind", "Loại cấu kiện", 170), ("H", "Cao", 58), ("OD", "OD", 70), ("n", "Số đo", 54), ("st", "Kiểm chứng", 120))
+        self.tree = ttk.Treeview(tc, columns=[c[0] for c in cols], show="headings", selectmode="extended")
+        for cid, text, w in cols:
+            self.tree.heading(cid, text=text, anchor="w"); self.tree.column(cid, width=w, minwidth=40, anchor="w", stretch=cid in ("kind", "st"))
+        for tag, col in ((ST_OK, GREEN), (ST_WARN, AMBER), (ST_STOP, RED), (ST_NONE, MUTE), (ST_OLD, MUTE)): self.tree.tag_configure(tag, foreground=col)
+        self.tree.grid(row=1, column=0, sticky="nsew", padx=(8, 0), pady=(0, 4))
+        vs = ttk.Scrollbar(tc, orient="vertical", command=self.tree.yview); vs.grid(row=1, column=1, sticky="ns", padx=(0, 6)); self.tree.configure(yscrollcommand=vs.set)
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self._detail())
+        tk.Label(tc, text="ĐẠT: mọi số khớp nguồn thứ hai\nCẦN SOÁT: có số lệch, vẫn xuất kèm nhãn  ·  DỪNG: không xuất, app nói rõ thiếu gì", bg=CARD, fg=MUTE, font=(F, 8), justify="left").grid(row=2, column=0, columnspan=2, sticky="w", padx=14, pady=(0, 10))
+
+        dc = self._card(pg); dc.grid(row=1, column=1, sticky="nsew", pady=(14, 0), padx=(7, 0)); dc.columnconfigure(0, weight=1); dc.rowconfigure(1, weight=1)
+        dh = tk.Frame(dc, bg=CARD); dh.grid(row=0, column=0, sticky="ew", padx=16, pady=(12, 6)); dh.columnconfigure(0, weight=1)
+        self.d_title = tk.Label(dh, text="Chọn một section trong bảng", bg=CARD, fg=INK, font=(F, 12, "bold")); self.d_title.grid(row=0, column=0, sticky="w")
+        self.d_st = tk.Label(dh, text="", bg=CARD, font=(F, 9, "bold"), padx=8, pady=3); self.d_st.grid(row=0, column=1, sticky="e")
+        self.d_txt = tk.Text(dc, wrap="word", font=(F, 10), bg=CARD, fg=INK, relief="flat", height=8, width=10, padx=16, pady=2, state="disabled", spacing3=6)
+        self.d_txt.grid(row=1, column=0, sticky="nsew")
+        for tag, col in (("ok", MUTE), ("warn", AMBER), ("bad", RED), ("name", INK)): self.d_txt.tag_configure(tag, foreground=col)
+        self.d_txt.tag_configure("name", font=(F, 10, "bold"))
+        db = tk.Frame(dc, bg=CARD); db.grid(row=2, column=0, sticky="ew", padx=12, pady=8); db.columnconfigure(0, weight=1); db.columnconfigure(1, weight=1)
+        self._btn(db, "Mở PDF", lambda: self.open_result(".pdf")).grid(row=0, column=0, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Mở trong AutoCAD", lambda: self.open_result(".dxf")).grid(row=0, column=1, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+
+        self.logbox = tk.Frame(pg, bg=BG); self.logbox.columnconfigure(0, weight=1)
+        self.log = tk.Text(self.logbox, wrap="word", state="disabled", font=("Consolas", 9), height=9, bg="#FFFFFF", fg=MUTE, relief="flat", highlightthickness=1, highlightbackground=LINE, padx=10, pady=6)
+        self.log.grid(row=0, column=0, sticky="ew")
+        self._log_open = False
+        return pg
+
+    def toggle_log(self):
+        self._log_open = not self._log_open
+        if self._log_open: self.logbox.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(12, 0))
+        else: self.logbox.grid_forget()
+        self.b_log.configure(text=("▾ " if self._log_open else "▸ ") + "Nhật ký chi tiết")
+
+    # ------------------------------------------------------------------ bảng kết quả
+    def _set_row(self, k, info):
+        self.rows[k] = info
+        vals = (k.replace("SECTION ", ""), info.get("kind", ""), info.get("H", ""), info.get("OD", ""), info.get("n", "") or "", info["status"])
+        if self.tree.exists(k): self.tree.item(k, values=vals, tags=(info["status"],))
+        else: self.tree.insert("", "end", iid=k, values=vals, tags=(info["status"],))
+        c = {s: sum(1 for r in self.rows.values() if r["status"] == s) for s in (ST_OK, ST_WARN, ST_STOP, ST_NONE)}
+        self.count.configure(text=f"{len(self.rows)} section · {c[ST_OK]} đạt · {c[ST_WARN]} cần soát · {c[ST_STOP]} dừng · {c[ST_NONE]} chưa dựng")
+
+    def _result_file(self, k, ext):
+        return os.path.join(self.v_out.get(), f"SKETCH_{k.replace(' ', '_')}{ext}")
+
+    def _detail(self):
+        sel = self.tree.selection()
+        if not sel: return
+        k = sel[0]; info = self.rows.get(k, {}); st = info.get("status", ST_NONE)
+        allc = sorted({str(i["code"]) for i in (self.pkl or {}).get(k, [])})
+        codes = [c for c in allc if c.upper().startswith(("TED", "RSD"))] or allc
+        self.d_title.configure(text=k.title() + (f" · {codes[0]}…{codes[-1]}" if len(codes) > 1 else (f" · {codes[0]}" if codes else "")))
+        col = {ST_OK: ("#E3F1E6", GREEN), ST_WARN: ("#FBEBD3", AMBER), ST_STOP: ("#F9E1E1", RED)}.get(st, (LINE, MUTE))
+        self.d_st.configure(text=st, bg=col[0], fg=col[1])
+        self._last_evidence = info.get("evidence", [])
+        t = self.d_txt; t.configure(state="normal"); t.delete("1.0", "end")
+        if st == ST_STOP: t.insert("end", "App không dựng section này:\n", "name"); t.insert("end", info.get("msg", "") + "\n", "bad")
+        elif st == ST_NONE: t.insert("end", "Chưa dựng. Bấm Dựng sketch để dựng section đang chọn.\n", "ok")
+        elif st == ST_OLD: t.insert("end", "Sketch này dựng bằng bản app cũ, chưa có bảng kiểm chứng. Dựng lại để kiểm chứng.\n", "warn")
+        for e in info.get("evidence", []):
+            t.insert("end", f"{e['name']}: {fmt(e['value'])}\n", "name")
+            if e.get("check_value") is None: t.insert("end", "    chưa có nguồn thứ hai\n", "warn")
+            else:
+                word, tag = (("khớp", "ok") if e["ok"] else ("LỆCH", "bad")) if e.get("ok") is not None else ("thông tin", "ok")
+                t.insert("end", f"    {e['check']}: {fmt(e['check_value'])} · {word}\n", tag)
+            if e.get("note"): t.insert("end", f"    {e['note']}\n", "ok")
+        t.configure(state="disabled")
+
+    def open_result(self, ext):
+        sel = self.tree.selection()
+        if not sel: return messagebox.showinfo(APP, "Chọn một section trong bảng trước.")
+        p = self._result_file(sel[0], ext)
+        if not os.path.exists(p): return messagebox.showinfo(APP, f"{sel[0].title()} chưa có file {ext}. Dựng sketch trước.")
+        if sys.platform.startswith("win"): os.startfile(p)
+        else: subprocess.Popen(["xdg-open", p])
+
+    # ------------------------------------------------------------------ dữ liệu dự án
     def pick(self, var, types, multi=False, after=None):
         if multi:
             ps = filedialog.askopenfilenames(filetypes=types)
@@ -78,7 +239,10 @@ class App(tk.Tk):
         p = filedialog.askdirectory()
         if p: var.set(p)
     def say(self, s):
-        self.log.configure(state="normal"); self.log.insert("end", s + "\n"); self.log.see("end"); self.log.configure(state="disabled"); self.update_idletasks()
+        def put():
+            self.log.configure(state="normal"); self.log.insert("end", s + "\n"); self.log.see("end"); self.log.configure(state="disabled")
+        if threading.current_thread() is threading.main_thread(): put()
+        else: self.after(0, put)
     def save_cfg(self):
         name = self.v_prj.get().strip() or os.path.splitext(os.path.basename(self.v_pkl.get()))[0] or "Du an"
         self.v_prj.set(name)
@@ -95,15 +259,18 @@ class App(tk.Tk):
 
     def load_pkl(self):
         try:
-            self.pkl = core.load_pkl(self.v_pkl.get()); self.lst.delete(0, "end")
-            keys = sorted(self.pkl, key=lambda k: (len(k), k))
-            for k in keys:
-                n_ted = sum(1 for i in self.pkl[k] if i["code"].upper().startswith("TED"))
-                others = sorted({i["code"] for i in self.pkl[k] if not i["code"].upper().startswith(("TED", "TJS"))})
-                self.lst.insert("end", f"{k}  ({n_ted} tấm{', +' + str(len(others)) + ' chi tiết' if others else ''})")
-            self.say(f"PKL: {len(keys)} section.")
+            self.pkl = core.load_pkl(self.v_pkl.get())
         except Exception as ex:
-            messagebox.showerror(APP, f"Không đọc được PKL:\n{ex}")
+            return messagebox.showerror(APP, f"Không đọc được PKL:\n{ex}")
+        self.tree.delete(*self.tree.get_children()); self.rows = {}
+        for k in sorted(self.pkl, key=lambda k: (len(k), k)):
+            info = {"kind": "", "H": "", "OD": "", "n": "", "status": ST_NONE, "evidence": [], "msg": ""}
+            p = self._result_file(k, ".json")
+            if os.path.exists(p):
+                try: info = summarize(json.load(open(p, encoding="utf-8")))
+                except Exception: pass
+            self._set_row(k, info)
+        self.say(f"PKL: {len(self.rows)} section.")
 
     def docs(self, path):
         """đọc DXF/DWG 1 lần, dùng lại cho các lần chạy sau"""
@@ -112,13 +279,23 @@ class App(tk.Tk):
             t = time.time(); self.say(f"Đang đọc {os.path.basename(path)} …"); self.cache[key] = core.read_any(path, self.say); self.say(f"  xong ({time.time()-t:.0f}s)")
         return self.cache[key]
 
+    # ------------------------------------------------------------------ chạy
+    def run_missing(self):
+        if not self.pkl: return messagebox.showwarning(APP, "Nạp PKL trước (bước 1).")
+        sel = [k for k, r in self.rows.items() if r["status"] in (ST_NONE, ST_OLD)]
+        if not sel: return messagebox.showinfo(APP, "Mọi section đã được dựng.")
+        if messagebox.askyesno(APP, f"Dựng {len(sel)} section chưa làm? Có thể mất nhiều phút."): self.v_secs.set(""); self._start(sel)
+
     def run(self):
-        if not self.pkl: return messagebox.showwarning(APP, "Chọn file PKL trước.")
-        sel = core.parse_sections(self.v_secs.get()) if self.v_secs.get().strip() else [self.lst.get(i).split("  (")[0] for i in self.lst.curselection()]
-        if not sel: return messagebox.showwarning(APP, "Gõ số section (vd 30) hoặc chọn trong danh sách.")
+        if not self.pkl: return messagebox.showwarning(APP, "Nạp PKL trước (bước 1).")
+        sel = core.parse_sections(self.v_secs.get()) if self.v_secs.get().strip() else list(self.tree.selection())
+        if not sel: return messagebox.showwarning(APP, "Gõ số section (vd 30) hoặc chọn dòng trong bảng.")
         miss = [k for k in sel if k not in self.pkl]
-        if miss: return messagebox.showwarning(APP, "PKL không có: " + ", ".join(miss))
-        if not self.v_sec.get(): return messagebox.showwarning(APP, "Chọn các tờ SECTIONS (.dxf hoặc .dwg). File GA chỉ cần cho section thân ống (TED).")
+        if miss: return messagebox.showwarning(APP, "PKL không có section: " + ", ".join(miss))
+        self._start(sel)
+
+    def _start(self, sel):
+        if not self.v_sec.get(): self.show("load"); return messagebox.showwarning(APP, "Chọn các tờ SECTIONS (.dxf hoặc .dwg). File GA chỉ cần cho section thân ống (TED).")
         dwg = [os.path.basename(p) for p in [self.v_ga.get()] + self.v_sec.get().split(";") if p.strip().lower().endswith(".dwg")]
         if dwg and not core.find_accoreconsole():
             return messagebox.showwarning(APP, "Máy này không có AutoCAD nên app không tự đổi được DWG:\n- " + "\n- ".join(dwg) + "\n\nXuất DXF (lệnh DXFOUT) trên máy có AutoCAD rồi chọn lại file .dxf.")
@@ -131,21 +308,25 @@ class App(tk.Tk):
             os.makedirs(self.v_out.get(), exist_ok=True); tpl = self.v_tpl.get() or None
             _ga = {}
             def ga_get():
-                if not self.v_ga.get(): raise ValueError("section thân ống (TED) cần file GA — chọn file GA")
+                if not self.v_ga.get(): raise ValueError("section thân ống (TED) cần file GA — chọn file GA ở bước 1")
                 if "g" not in _ga: _ga["g"] = core.ga_cached(self.v_ga.get(), os.path.join(HOME, "cache"), log=self.say)
                 return _ga["g"]
             for k in sel:
                 try:
                     d_ = core.run_section(k, self.pkl, secs, ga_get, self.v_out.get(), log=self.say, tpl_dir=tpl)
-                    self._last_evidence = (d_ or {}).get("evidence", [])
+                    info = summarize(d_ or {})
                 except Exception as ex:
                     self.say(f"✗ {k}: {ex}")
-            self.say("Hoàn tất. Mở DXF bằng AutoCAD; mở web để chỉnh/ghi số đo.")
+                    info = {"kind": "", "H": "", "OD": "", "n": "", "status": ST_STOP, "evidence": [], "msg": str(ex)}
+                self.after(0, lambda k=k, info=info: (self._set_row(k, info), self.tree.selection_set(k), self.tree.see(k)))
+            self.say("Hoàn tất.")
         except Exception:
-            self.say(traceback.format_exc())
+            err = traceback.format_exc(); self.say(err)
+            self.after(0, lambda: (self._log_open or self.toggle_log()))
         finally:
             self.after(0, lambda: (self.prog.stop(), self.btn.configure(state="normal")))
 
+    # ------------------------------------------------------------------ khác
     def open_path(self, p):
         if not os.path.isdir(p): return messagebox.showinfo(APP, "Chưa có thư mục kết quả.")
         if sys.platform.startswith("win"): os.startfile(p)
@@ -158,16 +339,17 @@ class App(tk.Tk):
         """Tuỳ chọn: gửi NHẬT KÝ + bảng kiểm chứng chéo (dạng chữ) cho AI để giải thích lỗi. Không gửi bản vẽ/PKL."""
         from tkinter import simpledialog
         from . import ai
-        if not getattr(self, "_ai_key", ""):
-            if not messagebox.askyesno(APP, "Trợ lý AI sẽ gửi ra ngoài (Anthropic): nội dung ô Nhật ký và bảng kiểm chứng chéo dạng chữ "
+        if not self._ai_key:
+            if not messagebox.askyesno(APP, "Trợ lý AI sẽ gửi ra ngoài (Anthropic): nội dung Nhật ký và bảng kiểm chứng chéo dạng chữ "
                                             "(có tên file, mã cấu kiện, số đo). KHÔNG gửi file bản vẽ, PKL hay hình.\n\nBản vẽ khách hàng là thông tin mật — anh/chị có đồng ý gửi phần chữ này không?"):
                 return
             k = simpledialog.askstring(APP, "Nhập khoá API Anthropic (chỉ giữ trong phiên làm việc này, không lưu ra đĩa):", show="*")
             if not k: return
             self._ai_key = k.strip()
         q = simpledialog.askstring(APP, "Câu hỏi cho AI (để trống = hỏi vì sao lỗi / cần soát và nên làm gì):") or ""
-        log_text = self.log.get("1.0", "end"); ev = getattr(self, "_last_evidence", [])
+        log_text = self.log.get("1.0", "end"); ev = self._last_evidence
         self.say("AI: đang hỏi…"); self.prog.start(12)
+        if not self._log_open: self.toggle_log()
         def work():
             try: ans = ai.ask(self._ai_key, q, log_text, ev)
             except Exception as ex:

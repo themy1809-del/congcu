@@ -48,6 +48,9 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 
 - 0.12 (28/12): thêm kiểm đường chéo bằng Pythagoras (ID landing bar, OD, H; ±1) và `tekla_dim_values` – đọc số trong [ ] của block StraightDimension theo view, ghi `tekla` vào từng dim trong JSON + 1 dòng evidence (chỉ thông tin, ok=None). Thực tế VIOLA: Tekla chỉ dim OD và vài kích thước nozzle (4–8 trên 12–33 số) → dim Tekla KHÔNG đủ làm nguồn thứ 2 cho A1–A4, cao, chéo, cao độ gối. Chưa làm: so theo điểm gốc dim, trang "Bảng kiểm chứng" trong PDF, R4.
 
+## Giao diện 0.13 (28/12)
+`app.py` viết lại theo bản thiết kế người dùng đã duyệt (Design canvas "Sketch QC – giao diện mới"): thanh bên (dự án, 1 Nạp bản vẽ, 2 Dựng sketch), bảng mọi section của PKL với trạng thái ĐẠT / CẦN SOÁT / DỪNG / chưa dựng (đọc lại từ .json trong thư mục kết quả khi mở), khung chi tiết kiểm chứng, nút Mở PDF / Mở trong AutoCAD / Hỏi AI, nhật ký thu gọn. Lõi `core.py` và mọi quy tắc đo KHÔNG đổi. Đã thử trong Linux bằng xvfb + python3.12 (chạy Section 29 qua giao diện, chụp màn hình). CHƯA thử trên Windows. "Bộ đề kiểm tra" và "Lựa chọn đã nhớ" mới là nhãn mờ (R4, R3 chưa làm).
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
