@@ -766,9 +766,10 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     T = lambda x, y: (ex0 + (x * S - xl_ga), ey0 + (y * S - yb))
     el = getattr(model, "app_elev", [])
     extL = max([e["reach"] - R for e in el if e["axis"] == "-x"] + [0]); extR = max([e["reach"] - R for e in el if e["axis"] == "+x"] + [0])
+    lbm = max(max([r_.r.get("lb_out", 0) for r_ in model.rings] + [0]) - R, 0) + 60   # giữ landing bar (nhô ra ngoài vỏ) trên hình chiếu đứng
     for kind, gx1, gy1, gx2, gy2, col, *_ in model.ga['geo'].segs:
         X1, Y1 = gx1 * S, gy1 * S; X2, Y2 = gx2 * S, gy2 * S
-        if min(X1, X2) < xl_ga - 50 - extL or max(X1, X2) > xr_ga + 50 + extR or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 60: continue
+        if min(X1, X2) < xl_ga - lbm - extL or max(X1, X2) > xr_ga + lbm + extR or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 5: continue
         sk.line(T(gx1, gy1), T(gx2, gy2), "SKETCH-QC", col if col not in (0, 256) else 256)
     xl, xr = ex0, ex0 + (xr_ga - xl_ga); y0, y2 = ey0, ey0 + H
     cx = (xl + xr) / 2
