@@ -34,11 +34,12 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 - Giá trị đối chiếu (khớp sketch dựng tay): Section 30 → H 3950, OD 7300.15, ID LB 7248.62, chéo 8278. Section 29 → H 4000, chéo 8302.
 
 ## Việc đang dở
-1. Tự dim nozzle/gối (A19+) cho section phức tạp: đo từ tim và trục ống, kèm cao từ đáy; có bao nhiêu nozzle kiểm hết.
-2. (ĐÃ SỬA 28/12) Section 31: trước bắt nhầm tấm ốp 3650→3666 làm vỏ và lấy nhầm landing bar giữa làm đỉnh; nay vỏ = tấm trong cùng đúng bề dày PKL, đỉnh neo theo tổng cao tấm PKL ±80 mm. Kết quả H 4000, OD 7300.15, chéo 8302 – CHƯA đối chiếu với sketch dựng tay.
-3. Nhiều tờ SECTIONS (section 28, 32 nằm ở tờ 3110/3112–3114): code đã nhận nhiều tờ nhưng chưa thử.
+1. (ĐÃ VIẾT 28/12, bản 0.4) Tự dim nozzle/gối A19+: `find_appendages` tìm cụm Part nhô khỏi vỏ > 100 mm theo 4 hướng chính trên mặt cắt (tim → mặt bích, tim → mút ngoài, bề rộng thân, lệch tim) và trên hình chiếu GA (cao tim từ đáy landing bar). Chi tiết nhỏ trong phạm vi landing bar bị bỏ qua. Section 29 khớp sketch tay (3879.4 / 4415.9 / 3782.6 / 762 / cao 983, 2983). CÒN THIẾU: nozzle ở hướng 0°/180° chưa có cao độ (GA chỉ 1 hướng nhìn); vành giữa (section ≥ 3 vành) chưa có hình mặt cắt; Section 31 (gối 180°, tấm ốp 90°) CHƯA đối chiếu; nhãn A19+ có thể chồng nhau, QC kéo trên web.
+2. (ĐÃ SỬA 28/12) Section 31: vỏ = tấm trong cùng đúng bề dày PKL, đỉnh neo theo tổng cao tấm PKL ±80 mm. H 4000, OD 7300.15, chéo 8302 – CHƯA đối chiếu sketch tay.
+3. Nhiều tờ SECTIONS (section 28, 32 ở tờ 3110/3112–3114): code nhận nhiều tờ nhưng chưa thử.
 4. Chưa thử: giao diện `SketchQC.exe` trên máy thật, nút Xuất Excel của web, PDF sau khi có `.adjust.json`.
 5. Chờ người dùng xác nhận: vành 64 cao 1930 (H tổng 3950) dù PKL ghi PL16X1980.
+6. (ĐÃ SỬA 28/12) Lỗi biến `y2` bị vòng lặp chép hình chiếu B ghi đè → dim cao/chéo của section 2 hình chiếu vẽ sai vị trí. Tim hình chiếu GA nay lấy theo mép tấm vỏ (trước lệch ~14 mm).
 
 ## AutoCAD
 Thao tác trực tiếp trong AutoCAD (dựng/sửa DWG, xuất DXF từ DWG) đang làm ở phiên chat Claude có AutoCAD MCP, không phải ở đây — cần thì nhờ người dùng chuyển lời.

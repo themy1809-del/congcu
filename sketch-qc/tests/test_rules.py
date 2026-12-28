@@ -1,7 +1,7 @@
 """Kiểm tra quy tắc hình học không cần bản vẽ (chạy: python -m pytest hoặc python tests/test_rules.py)."""
 import math, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from sketchqc.core import ang_pt, norm_code, plate_height, parse_sections
+from sketchqc.core import ang_pt, norm_code, plate_height, parse_sections, find_appendages
 
 def test_goc_0_dinh_nguoc_kim_dong_ho():
     c = (0, 0); r = 100
@@ -26,6 +26,18 @@ def test_cheo_section30():
 def test_parse_sections():
     assert parse_sections("30, 29 31-33") == ["SECTION 30", "SECTION 29", "SECTION 31", "SECTION 32", "SECTION 33"]
     assert parse_sections("section 5") == ["SECTION 5"]
+
+def test_nozzle_tu_dim():
+    # số liệu hộp bao lấy từ mặt cắt 61 Section 29 VIOLA (mm, so với tim): thân ống, mặt bích, cụm ngoài, PCL, tai 45° (không phải nozzle)
+    R = 3650.07
+    boxes = {"than": [3603.27, -383.75, 3868.38, 378.25], "bich": [3869.39, -433.73, 3879.39, 428.15],
+             "ngoai": [4347.23, -377.98, 4415.87, 372.79], "pcl": [-3772.61, -381.15, -3603.66, 380.85],
+             "pcl_tam": [-3782.61, -386.29, -3772.61, 385.71], "tai45": [3387.85, 1291.15, 3564.75, 1517.79],
+             "vo": [-3650, -3650, 3650, 3650]}
+    ap = {a["axis"]: a for a in find_appendages(boxes, R)}
+    assert set(ap) == {"+x", "-x"}
+    assert abs(ap["+x"]["face"] - 3879.39) < 0.01 and abs(ap["+x"]["reach"] - 4415.87) < 0.01 and abs(ap["+x"]["body_w"] - 762) < 0.01
+    assert ap["-x"]["face"] is None and abs(ap["-x"]["reach"] - 3782.61) < 0.01      # đối chiếu sketch tay: 3879.3 / 4415.8 / 3782.7 / 762
 
 if __name__ == "__main__":
     for k, f in list(globals().items()):

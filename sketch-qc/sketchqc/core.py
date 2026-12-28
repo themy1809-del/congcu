@@ -262,6 +262,8 @@ class Ring:
     label_y: float = 0.0
     y_bot: float = 0.0   # mm, đáy landing bar
     y_top: float = 0.0   # mm, đỉnh tấm
+    parts: object = None
+    apps: list = field(default_factory=list)
     geo: object = None
     r: dict = field(default_factory=dict)
 
@@ -332,7 +334,8 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         # bỏ cả Part của TJS: part nào được mark TJS trỏ tới không biết → bỏ Part nhỏ (chiều dài < 300 mm) riêng biệt
         r.geo = walk_view(sec_doc, ins, kinds=("Part", "Line", "Mark", "Text", "Symbol"), exclude_names=excl)
         thk = next((int(m.group(1)) for i in shells for m in [re.search(r"PL\s*(\d+)\s*[xX]", i["profile"] or "")] if m), None)
-        r.r = analyze_ring_view(walk_view(sec_doc, ins, kinds=("Part",)), scale_sec, thk)
+        r.parts = walk_view(sec_doc, ins, kinds=("Part",))
+        r.r = analyze_ring_view(r.parts, scale_sec, thk)
     # ---- tỷ lệ GA: so bề rộng vỏ trong GA với OD
     OD = 2 * rings[-1].r["shell_out"]
     lv = ga_levels(ga, 1.0)
@@ -402,9 +405,111 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         model.warnings.append(f"PKL: tổng cao tấm {' + '.join(str(h) for h in ring_h)} = {H_exp} mm, GA đo H tổng = {H:.0f} mm (tính từ đáy landing bar) — QC xác nhận")
     if abs((xr - xl) - OD) > 10:
         model.warnings.append(f"Bề rộng vỏ trong GA {xr-xl:.1f} ≠ OD mặt cắt {OD:.1f}")
+    analyze_appendages(model, log)
+    model.complex = bool(others) or any(r.apps for r in rings) or bool(model.app_elev)
     if others:
-        model.warnings.append("Có chi tiết ngoài vỏ (nozzle/gối/khác): " + ", ".join(sorted({o['code'] for o in others})) + " → cần 2 hình chiếu và đo bổ sung (A19+)")
+        model.warnings.append("Có chi tiết ngoài vỏ (nozzle/gối/khác): " + ", ".join(sorted({o['code'] for o in others})) + " → 2 hình chiếu, đo bổ sung từ A19 (tự dim phần nhô ra khỏi vỏ; chi tiết khác QC kiểm tra thêm)")
     return model
+
+# ----------------------------------------------------------------------------- nozzle / gối / chi tiết nhô ra khỏi vỏ
+PLAN_AXES = {"+x": 270, "-x": 90, "+y": 0, "-y": 180}   # góc theo quy ước 0° = đỉnh, ngược chiều kim đồng hồ
+def part_boxes(geo: Geo, scale: float, origin):
+    """Hộp bao từng block Part (mm, so với origin mm). Chỉ lấy đoạn thẳng + cung nhỏ (cung lớn là vỏ/landing bar)."""
+    ox, oy = origin; bb = {}
+    def upd(top, x, y):
+        b = bb.setdefault(top, [1e18, 1e18, -1e18, -1e18])
+        b[0] = min(b[0], x); b[1] = min(b[1], y); b[2] = max(b[2], x); b[3] = max(b[3], y)
+    for kind, x1, y1, x2, y2, col, top in geo.segs:
+        if kind != "Part": continue
+        upd(top, x1 * scale - ox, y1 * scale - oy); upd(top, x2 * scale - ox, y2 * scale - oy)
+    return bb
+
+def _ac(b, axis):
+    """hộp bao → (a_min, a_max, c_min, c_max): a dọc trục nhô ra (dương hướng ra ngoài), c vuông góc"""
+    x0, y0, x1, y1 = b
+    if axis == "+x": return x0, x1, y0, y1
+    if axis == "-x": return -x1, -x0, y0, y1
+    if axis == "+y": return y0, y1, x0, x1
+    return -y1, -y0, x0, x1
+def ac_xy(axis, a, c):
+    return {"+x": (a, c), "-x": (-a, c), "+y": (c, a), "-y": (c, -a)}[axis]
+
+def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), c_range=None):
+    """Cụm chi tiết nhô ra khỏi vỏ > 100 mm theo 4 hướng chính. Trả list dict:
+    axis, reach (tim → mút ngoài cùng), face (tim → mặt bích đầu tiên, None nếu trùng reach),
+    body_w (bề rộng/đường kính thân), offset (lệch tim thân so với trục), c0/c1 (khoảng chiếm vuông góc)"""
+    out = []
+    for axis in axes:
+        seeds = []
+        for top, b in boxes.items():
+            a0, a1, c0, c1 = _ac(b, axis)
+            if max(a1 - a0, c1 - c0) >= 3000: continue                 # vỏ, landing bar
+            if a1 <= r_shell + 100 or a0 < 0.9 * r_shell: continue     # không nhô ra / tấm chạy sâu vào trong
+            if c_range is None and abs((c0 + c1) / 2) >= (a0 + a1) / 2: continue   # thuộc hướng khác
+            if c_range is not None and not (c_range[0] <= (c0 + c1) / 2 <= c_range[1]): continue
+            seeds.append((c0, c1, a0, a1, top))
+        seeds.sort()
+        groups = []
+        for sd in seeds:
+            if groups and sd[0] <= groups[-1]["c1"] + 20:
+                groups[-1]["c1"] = max(groups[-1]["c1"], sd[1]); groups[-1]["m"].append(sd)
+            else: groups.append({"c0": sd[0], "c1": sd[1], "m": [sd]})
+        for g in groups:
+            m = g["m"]; reach = max(x[3] for x in m)
+            body = [x for x in m if x[2] < r_shell + 15 and x[3] - x[2] > 100]
+            bd = max(body, key=lambda x: x[1] - x[0]) if body else None
+            body_w = (bd[1] - bd[0]) if bd else (g["c1"] - g["c0"])
+            offset = ((bd[0] + bd[1]) / 2) if bd else ((g["c0"] + g["c1"]) / 2)
+            thin = [x for x in m if x[3] - x[2] <= 40 and x[2] > r_shell + 100 and (x[1] - x[0]) >= body_w - 1]
+            face = min((x[3] for x in thin), default=None)
+            if face is not None and reach - face < 1: face = None
+            out.append({"axis": axis, "reach": reach, "face": face, "body_w": body_w, "offset": offset,
+                        "b0": bd[0] if bd else g["c0"], "b1": bd[1] if bd else g["c1"], "a_body": bd[3] if bd else reach,
+                        "c0": g["c0"], "c1": g["c1"], "pipe": body_w >= 300, "n": len(m)})
+    return out
+
+def analyze_appendages(model, log=print):
+    """Gắn model.app_plan (theo từng vành) và model.app_elev (trên hình chiếu đứng GA)."""
+    s, S = model.scale_sec, model.scale_ga
+    for r in model.rings:
+        r.apps = find_appendages(part_boxes(r.parts, s, r.r["center"]), r.r["shell_out"])
+        for a in r.apps: a["angle"] = PLAN_AXES[a["axis"]]
+    lb_max = max([r.r.get("lb_out", 0) for r in model.rings] + [0])
+    for r in model.rings:   # chi tiết nhỏ nằm trong phạm vi landing bar (nối landing bar, tai, kẹp) không phải nozzle/gối
+        skip = [a for a in r.apps if not a["pipe"] and a["reach"] <= lb_max + 1]
+        r.apps_skipped = len(skip); r.apps = [a for a in r.apps if a not in skip]
+    R = model.OD_top / 2
+    gb = part_boxes(model.ga["geo"], S, (0.0, model.yb_ga * S))
+    gb = {k: b for k, b in gb.items() if b[1] > -60 and b[3] < model.H + 60}
+    # tim vỏ trên GA: lấy theo mép ngoài các tấm vỏ (block cao ≥ 1000) — chính xác hơn cặp đường band
+    sh = [b for b in gb.values() if b[3] - b[1] >= 1000 and b[2] - b[0] >= 1000 and model.band_x[0] - 200 <= b[0] and b[2] <= model.band_x[1] + 200]
+    if sh:
+        x0 = min(b[0] for b in sh); x1 = max(b[2] for b in sh)
+        if abs((x1 - x0) - model.OD_top) <= 2:
+            model.cx_ga = (x0 + x1) / 2; model.band_x = (x0, x1)
+        else: model.warnings.append(f"GA: bề rộng tấm vỏ {x1-x0:.1f} ≠ OD {model.OD_top:.1f} — tim hình chiếu lấy theo cặp đường biên, QC kiểm tra cao độ nozzle")
+    gb = {k: [b[0] - model.cx_ga, b[1], b[2] - model.cx_ga, b[3]] for k, b in gb.items()}
+    el = find_appendages(gb, R, axes=("+x", "-x"), c_range=(-60, model.H + 60))
+    el = [e for e in el if (e["c1"] - e["c0"]) >= 100 and (e["pipe"] or e["reach"] > lb_max + 1)]   # bỏ tấm nằm ngang ở cao độ landing bar
+    # hình chiếu GA nhìn từ phía nào: so reach với các cụm trên mặt cắt (GA trái ↔ mặt cắt +x hay -x)
+    plan = [(a["axis"], a["reach"]) for r in model.rings for a in r.apps if a["axis"] in ("+x", "-x")]
+    same = sum(1 for e in el for ax, rc in plan if ax == e["axis"] and abs(rc - e["reach"]) < 1.5)
+    flip = sum(1 for e in el for ax, rc in plan if ax != e["axis"] and abs(rc - e["reach"]) < 1.5)
+    mirror = None if same == flip else (flip > same)
+    for e in el:
+        e["height"] = e["offset"]
+        if mirror is None: e["angle"] = None
+        else: e["angle"] = PLAN_AXES[("-x" if e["axis"] == "+x" else "+x") if mirror else e["axis"]]
+    model.app_elev = sorted(el, key=lambda e: (e["axis"], e["height"]))
+    model.ga_mirror = mirror
+    n_plan = sum(len(r.apps) for r in model.rings)
+    if n_plan or el:
+        log(f"  chi tiết nhô ra: {n_plan} cụm trên mặt cắt, {len(el)} cụm trên hình chiếu đứng")
+        yz = [a for r in model.rings for a in r.apps if a["axis"] in ("+y", "-y")]
+        if yz: model.warnings.append(f"{len(yz)} cụm nozzle/gối ở hướng 0°/180° không thấy cao độ trên hình chiếu GA — QC đo cao bổ sung")
+        if mirror is None and el: model.warnings.append("Không xác định được hướng nhìn hình chiếu GA so với mặt cắt — góc của nozzle trên hình chiếu đứng để trống")
+        mid = [r.view_num for r in model.rings[1:-1] if r.apps]
+        if mid: model.warnings.append("Vành giữa có nozzle/gối (mặt cắt " + ", ".join(mid) + ") chưa có hình mặt cắt trong sketch — QC bổ sung")
 
 # ----------------------------------------------------------------------------- vẽ DXF
 LAB_W, LAB_H, ANG_W = 275, 155, 300
@@ -570,6 +675,41 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.dim_al(p1, p2, Ct, f"A{i+5}", tp)
         m = math.radians(a + 90); px, py = -math.sin(m), math.cos(m)
         sk.label((tp[0] + px * 330, tp[1] + py * 330), f"A{i+5}")
+    # A19+ : nozzle / gối / chi tiết nhô ra — trên mặt cắt: tim → mặt bích, tim → mút ngoài, bề rộng thân, lệch tim
+    app_rows = []; nA = [19]
+    def nm_next():
+        n = f"A{nA[0]}"; nA[0] += 1; return n
+    plan_ext = {id(rb): 0.0, id(rt): 0.0}
+    done = set()
+    for ring, C in ((rb, Cb), (rt, Ct)):
+        if id(ring) in done: continue
+        done.add(id(ring))
+        for ap in ring.apps:
+            ax = ap["axis"]; horiz = ax in ("+x", "-x"); ang = 0 if horiz else 90
+            P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1])
+            kind = f"nozzle/gối rộng {ap['body_w']:.0f}" if ap["pipe"] else "chi tiết phụ"
+            where = f"mặt cắt {ring.view_num}, {ap['angle']}°"
+            plan_ext[id(ring)] = max(plan_ext[id(ring)], ap["reach"] - R)
+            side = 1 if abs(ap["c1"]) >= abs(ap["c0"]) else -1         # đặt đường dim về phía cụm chiếm nhiều hơn
+            cedge = ap["c1"] if side > 0 else ap["c0"]
+            lv = 0
+            for key, txt in (("face", "tim → mặt bích"), ("reach", "tim → mút ngoài cùng")):
+                v = ap[key]
+                if v is None: continue
+                lv += 1; cdl = cedge + side * (350 + 400 * lv); n = nm_next()
+                sk.dim_lin(C, P(v, ap["offset"]), P(v / 2, cdl), ang, n)
+                sk.label(P(R * 0.55 + 350 * lv, cdl + side * 230), n)
+                app_rows.append([n, f"{txt} ({kind}, {where})", round(v, 1)])
+            if ap["pipe"]:
+                n = nm_next(); adl = ap["reach"] + 450
+                sk.dim_lin(P(ap["a_body"], ap["b0"]), P(ap["a_body"], ap["b1"]), P(adl, 0), 90 - ang, n)
+                sk.label(P(adl + 330, (ap["b0"] + ap["b1"]) / 2 - 250), n)
+                app_rows.append([n, f"Bề rộng (đường kính) thân ({kind}, {where}); tim thân lệch trục {ap['offset']:+.1f}", round(ap["body_w"], 1)])
+            if abs(ap["offset"]) >= 50:
+                n = nm_next(); adl = ap["reach"] + 450
+                sk.dim_lin(C, P(ap["reach"], ap["offset"]), P(adl, 0), 90 - ang, n)
+                sk.label(P(adl + 330, ap["offset"] / 2), n)
+                app_rows.append([n, f"Lệch tim so với trục {ap['angle']}° ({kind}, {where})", round(abs(ap["offset"]), 1)])
     # chu vi
     C9 = math.pi * model.OD_bot; C10 = math.pi * OD
     sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI ĐÁY (OD {model.OD_bot:.1f}) = {C9:.0f} mm", 150)
@@ -579,19 +719,24 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     ex0 = (Cb[0] + Ct[0]) / 2 - OD / 2;  ey0 = R + 4000   # góc trái đáy hình chiếu
     xl_ga, xr_ga = model.band_x; yb, yt = model.yb_ga * S, model.yt_ga * S
     T = lambda x, y: (ex0 + (x * S - xl_ga), ey0 + (y * S - yb))
-    for kind, x1, y1, x2, y2, col, *_ in model.ga['geo'].segs:
-        X1, Y1 = x1 * S, y1 * S; X2, Y2 = x2 * S, y2 * S
-        if min(X1, X2) < xl_ga - 50 or max(X1, X2) > xr_ga + 50 or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 60: continue
-        sk.line(T(x1, y1), T(x2, y2), "SKETCH-QC", col if col not in (0, 256) else 256)
+    el = getattr(model, "app_elev", [])
+    extL = max([e["reach"] - R for e in el if e["axis"] == "-x"] + [0]); extR = max([e["reach"] - R for e in el if e["axis"] == "+x"] + [0])
+    for kind, gx1, gy1, gx2, gy2, col, *_ in model.ga['geo'].segs:
+        X1, Y1 = gx1 * S, gy1 * S; X2, Y2 = gx2 * S, gy2 * S
+        if min(X1, X2) < xl_ga - 50 - extL or max(X1, X2) > xr_ga + 50 + extR or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 60: continue
+        sk.line(T(gx1, gy1), T(gx2, gy2), "SKETCH-QC", col if col not in (0, 256) else 256)
     xl, xr = ex0, ex0 + (xr_ga - xl_ga); y0, y2 = ey0, ey0 + H
     cx = (xl + xr) / 2
     n_el = 2 if model.complex else 1
-    views = [(0, xl, xr)] if n_el == 1 else [(0, xl, xr), (OD + 5000, xl + OD + 5000, xr + OD + 5000)]
+    cnt_r = sum(1 for e in el if e['axis'] == '+x'); cnt_l = sum(1 for e in el if e['axis'] == '-x')
+    shiftB = OD + 5000 + (1900 + extR + 600 * cnt_r if cnt_r else 0)
+    elev_ext = (0, 0)
+    views = [(0, xl, xr)] if n_el == 1 else [(0, xl, xr), (shiftB, xl + shiftB, xr + shiftB)]
     if n_el == 2:  # chép thêm 1 bản
-        for kind, x1, y1, x2, y2, col, *_ in model.ga['geo'].segs:
-            X1, Y1 = x1 * S, y1 * S; X2, Y2 = x2 * S, y2 * S
+        for kind, gx1, gy1, gx2, gy2, col, *_ in model.ga['geo'].segs:
+            X1, Y1 = gx1 * S, gy1 * S; X2, Y2 = gx2 * S, gy2 * S
             if min(X1, X2) < xl_ga - 50 or max(X1, X2) > xr_ga + 50 or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 60: continue
-            a, b = T(x1, y1), T(x2, y2); sk.line((a[0] + OD + 5000, a[1]), (b[0] + OD + 5000, b[1]), "SKETCH-QC", col if col not in (0, 256) else 256)
+            a, b = T(gx1, gy1), T(gx2, gy2); sk.line((a[0] + shiftB, a[1]), (b[0] + shiftB, b[1]), "SKETCH-QC", col if col not in (0, 256) else 256)
     for k, (dxv, vl, vr) in enumerate(views):
         vcx = (vl + vr) / 2
         # cao tổng
@@ -615,6 +760,18 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         else:
             sk.label((tL[0] + 650, tL[1] + 600), "A15" if k == 0 else "A16", 0 if k == 0 else 90)
             sk.label((tR[0] - 650, tR[1] + 600), "A17" if k == 0 else "A18", 180 if k == 0 else 270)
+        if k == 0 and el:   # cao tim nozzle/gối tính từ đáy landing bar
+            cnt = {"-x": 0, "+x": 0}
+            for e in el:
+                sgn = -1 if e["axis"] == "-x" else 1; cnt[e["axis"]] += 1
+                edge = vl if sgn < 0 else vr
+                xdl = edge + sgn * (1900 + (extL if sgn < 0 else extR) + 600 * cnt[e["axis"]])
+                n = nm_next(); h = e["height"]
+                sk.dim_lin((edge + sgn * (e["reach"] - R), y0), (edge + sgn * (e["reach"] - R), y0 + h), (xdl, y0), 90, n)
+                sk.label((xdl + 190, y0 + h / 2), n)
+                kind = f"nozzle/gối cao {e['body_w']:.0f}" if e["pipe"] else "chi tiết phụ"
+                app_rows.append([n, f"Cao tim từ đáy landing bar ({kind}, tim → mút {e['reach']:.1f}" + (f", {e['angle']}°" if e["angle"] is not None else "") + ")", round(h, 1)])
+            elev_ext = (1900 + extL + 600 * cnt["-x"] + 500 if cnt["-x"] else 0, 1900 + extR + 600 * cnt["+x"] + 500 if cnt["+x"] else 0)
         sk.text((vcx, y0 - 900), "HÌNH CHIẾU ĐỨNG" + ("" if n_el == 1 else (" A (0°/180°)" if k == 0 else " B (90°/270°)")), 200, 1)
     # ---------- 3. PLUMB / LEVEL riêng
     def circ_fig(c, title, pts, sub):
@@ -650,16 +807,18 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     for d_ in adj.get("dims", []):
         try:
             p1 = tuple(d_["p1"]); p2 = tuple(d_["p2"]); tp = tuple(d_["tp"]) if d_.get("tp") else None
+            if any(d_["name"] == r_[0] for r_ in app_rows + extra_rows): d_ = dict(d_, name=nm_next())   # tránh trùng tên với điểm tự dim
             sk.dim_al(p1, p2, p2, d_["name"], tp)
             lp = d_.get("lp") or [(p1[0] + p2[0]) / 2 + 500, (p1[1] + p2[1]) / 2 + 400]
             sk.label(tuple(lp), d_["name"], d_.get("ang"))
             extra_rows.append([d_["name"], d_.get("desc", "Điểm đo QC thêm"), round(math.dist(p1, p2), 1)])
         except Exception as ex: log(f"! điểm đo thêm {d_}: {ex}")
     # ---------- vùng từng hình (để xuất PDF từng mặt cắt)
-    ex_r = xr + (OD + 5000 if n_el == 2 else 0)
-    figs = [(f"{model.name} - MAT CAT {rb.view_num} (DAY) - A1~A4", Cb[0] - R - 1600, -R - 2100, Cb[0] + R + 1600, R + 900),
-            (f"{model.name} - MAT CAT {rt.view_num} (DINH) - A5~A8", Ct[0] - R - 1600, -R - 2100, Ct[0] + R + 1600, R + 900),
-            (f"{model.name} - HINH CHIEU DUNG - A11~A18", xl - 2600, y0 - 1300, ex_r + 2600, y2 + 1300),
+    ex_r = xr + (shiftB if n_el == 2 else 0)
+    px_b = plan_ext[id(rb)] + (900 if plan_ext[id(rb)] else 0); px_t = plan_ext[id(rt)] + (900 if plan_ext[id(rt)] else 0)
+    figs = [(f"{model.name} - MAT CAT {rb.view_num} (DAY) - A1~A4", Cb[0] - R - 1600 - px_b, -R - 2100 - px_b, Cb[0] + R + 1600 + px_b, R + 900 + px_b),
+            (f"{model.name} - MAT CAT {rt.view_num} (DINH) - A5~A8", Ct[0] - R - 1600 - px_t, -R - 2100 - px_t, Ct[0] + R + 1600 + px_t, R + 900 + px_t),
+            (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - 1300, ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
@@ -670,7 +829,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             "diag": round(model.diag, 1), "circ_bot": round(C9, 0), "circ_top": round(C10, 0),
             "elevations": n_el, "complex": model.complex, "others": sorted({o["code"] for o in model.others}),
             "scale_sec": s, "scale_ga": S, "warnings": model.warnings,
-            "rows": standard_rows(model) + extra_rows, "dims": sk.json["dims"], "signature": signature(model),
+            "rows": standard_rows(model) + app_rows + extra_rows, "appendage_dims": app_rows, "dims": sk.json["dims"], "signature": signature(model),
             "adjust_applied": bool(adj)}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"section": model.name, "signature": signature(model), "units": "mm", "scene": sk.scene,
