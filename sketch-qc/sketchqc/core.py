@@ -1228,11 +1228,30 @@ def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:
 def needs_ga(items) -> bool:
     return any(str(i["code"]).upper().startswith("TED") or i.get("prefix", "").upper() == "TED" and "TED" in str(i["code"]).upper() for i in items)
 
+def cone_notes(items, sec_docs) -> list:
+    """Ghi chú Tekla dạng 'O.D. Ø(3425x2126)x12 THK' trên mặt cắt có mark TED của section → [(tên mặt cắt, Ø nhỏ, Ø lớn, bề dày)]"""
+    codes = {norm_code(str(i["code"])) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
+    out = []
+    for d_ in (sec_docs if isinstance(sec_docs, (list, tuple)) else [sec_docs]):
+        for vid, ins in group_views(d_).items():
+            mk = list(view_marks(d_, ins))
+            if not any(norm_code(m) in codes for m in mk): continue
+            for m in mk:
+                g = re.search(r"\(\s*(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)\s*\)\s*[xX×]\s*(\d+(?:\.\d+)?)", m)
+                if g:
+                    a, b, k = float(g.group(1)), float(g.group(2)), float(g.group(3))
+                    out.append((str(view_title(d_, ins)[1]), min(a, b), max(a, b), k))
+    return sorted(set(out), key=lambda c: c[1])
+
 def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     """Chọn mẫu đo theo mã cấu kiện trong section: có TED → thân ống (cần GA); không TED, có RSD → vành riser; khác → báo chưa có mẫu."""
     from . import ring
     items = pkl[key]
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
+        cones = cone_notes(items, sec_docs)
+        if cones:   # đoạn côn: 2 đầu khác đường kính → mẫu thân ống thẳng sẽ đo sai, không dựng
+            raise ValueError("đoạn CÔN theo ghi chú Tekla: " + "; ".join(f"mặt cắt {t}: Ø{a:g}→Ø{b:g}, dày {k:g}" for t, a, b, k in cones)
+                             + " — chưa có mẫu đo côn (cần người dùng chốt cách đo), app không dựng theo mẫu ống thẳng")
         m = build_model(key, pkl, sec_docs, ga_get(), log=log)
         m.sec_docs = sec_docs if isinstance(sec_docs, (list, tuple)) else [sec_docs]
         data = draw_section(m, out_dir, log=log, tpl_dir=tpl_dir)

@@ -51,6 +51,9 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 ## Giao diện 0.13 (28/12)
 `app.py` viết lại theo bản thiết kế người dùng đã duyệt (Design canvas "Sketch QC – giao diện mới"): thanh bên (dự án, 1 Nạp bản vẽ, 2 Dựng sketch), bảng mọi section của PKL với trạng thái ĐẠT / CẦN SOÁT / DỪNG / chưa dựng (đọc lại từ .json trong thư mục kết quả khi mở), khung chi tiết kiểm chứng, nút Mở PDF / Mở trong AutoCAD / Hỏi AI, nhật ký thu gọn. Lõi `core.py` và mọi quy tắc đo KHÔNG đổi. Đã thử trong Linux bằng xvfb + python3.12 (chạy Section 29 qua giao diện, chụp màn hình). CHƯA thử trên Windows. "Bộ đề kiểm tra" và "Lựa chọn đã nhớ" mới là nhãn mờ (R4, R3 chưa làm).
 
+## GREGORY – đoạn côn (0.13.1, 28/12)
+Ghi chú Tekla trên mặt cắt cho biết: MỌI section chẵn 2–16 là ĐOẠN CÔN ("O.D. Ø(3425x2126)x12 THK"…), section lẻ là ống thẳng. Section 2 gồm 2 đoạn côn nối tiếp (Ø2126→3425, Ø3434→4055). `core.cone_notes` đọc ghi chú này; `run_section` DỪNG với thông báo rõ khi gặp côn (chưa có mẫu đo côn – chờ người dùng chốt cách đo). SAI ĐÃ PHÁT HIỆN: Section 14 trước đây app dựng theo mẫu ống thẳng (OD 7585) dù là côn Ø7585→8110 → sketch đó sai ở đầu lớn, đã báo người dùng bỏ.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
