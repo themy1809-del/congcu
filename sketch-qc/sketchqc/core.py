@@ -672,7 +672,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     Cb = (0.0, 0.0); Ct = (OD + gap, 0.0)
     for ring, C, is_bot in ((rb, Cb, True), (rt, Ct, False)):
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
-        kinds = ("Part", "Line", "Mark") if is_bot else ("Part", "Line", "Mark")
+        kinds = ("Part", "Mark")   # bỏ nét trục/lưới Tekla (kind Line) không liên quan phép đo
         sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, kinds, skip_small_mm=600, allowed_codes=model.codes_all, skip_tops=getattr(ring, "hide_main" if is_bot else "hide_top", ()))
         sk.text((C[0], C[1] - R - 1400), (f"MẶT CẮT BOTTOM (mặt cắt {ring.view_num}) – ĐO ID LANDING BAR A1~A4 – 1:1" if is_bot else f"MẶT CẮT TOP (mặt cắt {ring.view_num}) – ĐO OD A5~A8 – 1:1"), 200, 1)
         # số độ 8 hướng
@@ -707,7 +707,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         ext = max(a["reach"] for a in ring.apps) - R + 1500
         C = (Cl_x + (len(app_figs) + 1) * (OD + gap + 3000), 0.0)
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
-        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Line", "Mark"), skip_small_mm=600, allowed_codes=model.codes_all)
+        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Mark"), skip_small_mm=600, allowed_codes=model.codes_all)
         for a in range(0, 360, 90): sk.text(ang_pt(C, R * 0.9, a + 4), f"{a}°", 125)
         sk.line((C[0] - R - 300, C[1]), (C[0] + R + 300, C[1]), color=8); sk.line((C[0], C[1] - R - 300), (C[0], C[1] + R + 300), color=8)
         sk.text((C[0], C[1] - R - ext - 500), f"MẶT CẮT NOZZLE/GỐI – VÀNH {ring.view_num} (tách từ mặt cắt {ring.view_num}, đo từ tim) – 1:1", 200, 1)
