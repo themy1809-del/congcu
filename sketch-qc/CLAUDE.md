@@ -42,7 +42,7 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 
 ## Bộ suy luận – R1 đã làm (bản 0.11, 28/12)
 - `core.cross_check`: mỗi sketch thân ống ghi `evidence` (OD ↔ ghi chú O.D./bề rộng GA; bề dày ↔ PLxx; chiều dài ↔ tổng cao tấm PKL −5…+60; khối lượng tấm PKL ↔ thép tính từ hình học 0.90×vỏ … 1.08×vỏ + 1.15×landing bar). Lệch → tiêu đề và cảnh báo "CẦN SOÁT", `verified: false` (vẫn xuất để QC soát). Vành riser: khối lượng RSD checklist ↔ vành hình học 0.85–1.25.
-- Kết quả: VIOLA 28/29/31 đạt; 27 và 30 lệch chiều cao (1950↔1980, 3950↔3960). NGƯỜI DÙNG ĐÃ CHỐT 28/12: Section 27 cao 1950 (số GA đúng, tổng tấm PKL 1980 không phải chiều cao lắp). Section 30 chưa chốt. GREGORY 15A đạt; 9A và 11A LỆCH khối lượng ~4 lần → sketch 2 section này chưa đủ chi tiết của RSD.
+- Kết quả: VIOLA 28/29/31 đạt; 27 và 30 lệch chiều cao (1950↔1980, 3950↔3960). NGƯỜI DÙNG ĐÃ CHỐT 28/12: Section 27 cao 1950 (số GA đúng, tổng tấm PKL 1980 không phải chiều cao lắp). Section 30 cao 3950 (cũng đã chốt 28/12). Kết luận: chiều cao lắp lấy theo GA; tổng cao tấm PKL có thể lớn hơn 10–30 mm, không phải lỗi. GREGORY 15A đạt; 9A và 11A LỆCH khối lượng ~4 lần → sketch 2 section này chưa đủ chi tiết của RSD.
 - `sketchqc/ai.py` + nút "Hỏi AI về kết quả…": tuỳ chọn, hỏi đồng ý trước, chỉ gửi nhật ký + evidence dạng chữ tới API Anthropic (model claude-sonnet-5-6), khoá API chỉ giữ trong phiên. CHƯA thử gọi thật (không có khoá).
 - Thiết kế đầy đủ R1–R5 nằm trong Claude Doc "Thiết kế app Sketch QC" (mục Bộ suy luận). Còn lại: dim Tekla có sẵn làm nguồn kiểm, nhận loại cấu kiện bằng hình học, hỏi QC bằng hình, bộ đề kiểm tra lưu trên máy.
 
