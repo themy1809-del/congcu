@@ -387,6 +387,8 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         else: raise ValueError("Không tìm thấy đỉnh tấm vành cuối trong GA")
         log("! Chiều cao: không khớp được với PKL, lấy theo vị trí nhãn GA — QC kiểm tra")
     H = (yt - yb) * scale_ga
+    if H_exp and abs(H - H_exp) > 100:
+        raise ValueError(f"không xác định được chiều cao trên GA (đo ra {H:.0f} mm, PKL tổng cao tấm {H_exp} mm) — section này có thể nằm ở hình chiếu/tờ GA khác hoặc không thẳng đứng; chưa dựng tự động được, KHÔNG xuất sketch để tránh sai số")
     # band x (mm, toạ độ GA×scale)
     xl, xr = band[0] * scale_ga, band[1] * scale_ga
     # ---- cao độ từng vành (lấy cụm giữa các nhãn)
