@@ -334,6 +334,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         # bỏ cả Part của TJS: part nào được mark TJS trỏ tới không biết → bỏ Part nhỏ (chiều dài < 300 mm) riêng biệt
         r.geo = walk_view(sec_doc, ins, kinds=("Part", "Line", "Mark", "Text", "Symbol"), exclude_names=excl)
         thk = next((int(m.group(1)) for i in shells for m in [re.search(r"PL\s*(\d+)\s*[xX]", i["profile"] or "")] if m), None)
+        r.other_marks = {e.dxf.name for k, es in marks.items() for e in es if norm_code(k) not in codes}
         r.parts = walk_view(sec_doc, ins, kinds=("Part",))
         r.r = analyze_ring_view(r.parts, scale_sec, thk)
     # ---- tỷ lệ GA: so bề rộng vỏ trong GA với OD
@@ -467,7 +468,7 @@ def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), 
             if face is not None and reach - face < 1: face = None
             out.append({"axis": axis, "reach": reach, "face": face, "body_w": body_w, "offset": offset,
                         "b0": bd[0] if bd else g["c0"], "b1": bd[1] if bd else g["c1"], "a_body": bd[3] if bd else reach,
-                        "c0": g["c0"], "c1": g["c1"], "pipe": body_w >= 300, "n": len(m)})
+                        "c0": g["c0"], "c1": g["c1"], "pipe": body_w >= 300, "n": len(m), "tops": [x[4] for x in m]})
     return out
 
 def analyze_appendages(model, log=print):
@@ -480,6 +481,14 @@ def analyze_appendages(model, log=print):
     for r in model.rings:   # chi tiết nhỏ nằm trong phạm vi landing bar (nối landing bar, tai, kẹp) không phải nozzle/gối
         skip = [a for a in r.apps if not a["pipe"] and a["reach"] <= lb_max + 1]
         r.apps_skipped = len(skip); r.apps = [a for a in r.apps if a not in skip]
+    for r in model.rings:   # block ẩn trên mặt cắt chính A1~A8: nozzle/gối (thuộc cụm) + mọi Part vươn quá landing bar + mark của chúng
+        hide = {t for a in r.apps for t in a["tops"]} | set(getattr(r, "other_marks", ()))
+        cx, cy = r.r["center"]; far = {}
+        for kind, x1, y1, x2, y2, col, top in r.parts.segs:
+            d = max(math.hypot(x1 * s - cx, y1 * s - cy), math.hypot(x2 * s - cx, y2 * s - cy))
+            if d > far.get(top, 0): far[top] = d
+        hide |= {t for t, d in far.items() if d > max(lb_max, r.r["shell_out"]) + 30}
+        r.hide_main = hide
     R = model.OD_top / 2
     gb = part_boxes(model.ga["geo"], S, (0.0, model.yb_ga * S))
     gb = {k: b for k, b in gb.items() if b[1] > -60 and b[3] < model.H + 60}
@@ -600,12 +609,12 @@ class Sketch:
         self.scene.append({"t": "dim", "k": "lin", "ang": angle, "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
                            "dl": [self.R2(dl[0]), self.R2(dl[1])], "v": round(val)})
         return d
-    def copy_geo(self, geo: Geo, scale, src_center, dst_center, layer, color=None, kinds=None, skip_small_mm=None, allowed_codes=None):
+    def copy_geo(self, geo: Geo, scale, src_center, dst_center, layer, color=None, kinds=None, skip_small_mm=None, allowed_codes=None, skip_tops=()):
         """Chép hình học view Tekla (tọa độ bản vẽ) sang mm 1:1 quanh tâm mới.
         skip_small_mm: bỏ block Part có kích thước bao < ngưỡng (kẹp TJS, chi tiết không lắp thử)."""
         sx, sy = src_center; dx, dy = dst_center
         T = lambda x, y: (dx + (x - sx) * scale, dy + (y - sy) * scale)
-        small = set()
+        small = set(skip_tops)
         if skip_small_mm:
             bb = {}
             for kind, x1, y1, x2, y2, col, top in geo.segs:
@@ -616,7 +625,7 @@ class Sketch:
                 if kind != "Part": continue
                 b = bb.setdefault(top, [1e18, 1e18, -1e18, -1e18])
                 b[0] = min(b[0], cx - r); b[1] = min(b[1], cy - r); b[2] = max(b[2], cx + r); b[3] = max(b[3], cy + r)
-            small = {k for k, b in bb.items() if max(b[2] - b[0], b[3] - b[1]) * scale < skip_small_mm}
+            small |= {k for k, b in bb.items() if max(b[2] - b[0], b[3] - b[1]) * scale < skip_small_mm}
         for kind, x1, y1, x2, y2, col, top in geo.segs:
             if kinds and kind not in kinds: continue
             if top in small: continue
@@ -629,6 +638,7 @@ class Sketch:
             else: self.arc(c, r * scale, a0, a1, layer, color if color is not None else 256)
         for kind, x, y, h, s, rot, top in geo.texts:
             if kinds and kind not in kinds: continue
+            if top in small: continue
             if any(norm_code(s).startswith(p) for p in SKIP_PREFIX): continue
             if allowed_codes is not None and re.fullmatch(r"[0X]*[A-Z]{2,4}\d{3,5}", s.strip().upper()) and norm_code(s) not in allowed_codes: continue
             t = self.text(T(x, y), s, h * scale, 256, "ARIAL-QC", layer, rot, "LEFT")
@@ -659,7 +669,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     for ring, C, is_bot in ((rb, Cb, True), (rt, Ct, False)):
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
         kinds = ("Part", "Line", "Mark") if is_bot else ("Part", "Line", "Mark")
-        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, kinds, skip_small_mm=600, allowed_codes=model.codes_all)
+        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, kinds, skip_small_mm=600, allowed_codes=model.codes_all, skip_tops=getattr(ring, "hide_main", ()))
         sk.text((C[0], C[1] - R - 1400), f"MẶT CẮT {ring.view_num} ({'VÀNH ĐÁY' if is_bot else 'VÀNH ĐỈNH'}) – 1:1", 200, 1)
         # số độ 8 hướng
         for a in range(0, 360, 45): sk.text(ang_pt(C, R + 450, a), f"{a}°", 125)
