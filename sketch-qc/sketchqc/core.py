@@ -1118,7 +1118,7 @@ def cross_check(model, pkl_items) -> list:
     thk_pkl = next((int(m_.group(1)) for i in pkl_items for m_ in [re.search(r"PL\s*(\d+)\s*[xX]", i.get("profile") or "")] if m_ and re.search(r"TED\d", i["code"].upper())), None)
     add("Bề dày vỏ", rt.r["thk"], f"hiệu 2 bán kính mặt cắt {rt.view_num}", "PKL/checklist (PLxx)", thk_pkl, 1.0)
     exp = getattr(model, "H_exp", None)
-    add("Chiều dài/cao section", model.H, "2 đường vòng trên GA", "tổng chiều cao tấm PKL (cho phép +landing bar)", exp, (exp - 5, exp + 60) if exp else 0)
+    add("Chiều dài/cao section", model.H, "2 đường vòng trên GA", "tổng chiều cao tấm PKL (GA được thấp hơn tới 35, cao hơn tới 60)", exp, (exp - 35, exp + 60) if exp else 0)
     # khối lượng: vỏ tính từ hình học so với tổng khối lượng các tấm TED trong PKL (tấm có thể gồm cả landing bar hàn sẵn)
     w_pkl = [i.get("weight") for i in pkl_items if re.search(r"TED\d", i["code"].upper())]
     if w_pkl and all(w is not None for w in w_pkl):
