@@ -14,7 +14,7 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 - A11–A14: cao TỔNG section tại 0/90/180/270° (không đo rời từng vành).
 - A15–A18: chéo chữ X, từ góc mép trong landing bar lên góc ngoài đỉnh đối diện.
 - Góc: 0° = đỉnh hình, ngược chiều kim đồng hồ.
-- Cấu kiện đơn giản: 1 hình chiếu đứng, nhãn gộp 2 góc. Có nozzle/gối: tối thiểu 2 hình chiếu, đo thêm từ A19.
+- Cấu kiện đơn giản: 1 hình chiếu đứng, nhãn gộp 2 góc. Có nozzle/gối: đo thêm từ A19. (28/12: người dùng yêu cầu GOM 1 hình chiếu đứng vì GA chỉ có 1 hướng nhìn — hình B chỉ là bản chép; chỉ tách 2 hình khi có dữ liệu hướng nhìn thứ hai thật.)
 - Ô nhãn 2 cột (tên | góc) CHỈ ở hình chiếu đứng; A1–A8 ô 1 cột, đặt sát số dim.
 - PLUMB P1–P4 và LEVEL L1–L8: 2 vòng tròn riêng (nhãn trong vòng, góc ngoài vòng, tiêu đề dưới hình).
 - TJS (kẹp không lắp thử) và mark của section khác: bỏ khỏi sketch. Giữ mặt cắt Tekla gốc trên layer `TEKLA-GOC`.

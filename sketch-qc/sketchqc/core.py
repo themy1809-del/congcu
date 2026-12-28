@@ -683,11 +683,21 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     app_rows = []; nA = [19]
     def nm_next():
         n = f"A{nA[0]}"; nA[0] += 1; return n
+    # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
     plan_ext = {id(rb): 0.0, id(rt): 0.0}
-    done = set()
-    for ring, C in ((rb, Cb), (rt, Ct)):
-        if id(ring) in done: continue
+    done = set(); app_figs = []
+    Cl_x = Ct[0] + 3 * (OD + gap)
+    for ring, C0 in ((rb, Cb), (rt, Ct)):
+        if id(ring) in done or not ring.apps: continue
         done.add(id(ring))
+        ext = max(a["reach"] for a in ring.apps) - R + 1500
+        C = (Cl_x + (len(app_figs) + 1) * (OD + gap + 3000), 0.0)
+        src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
+        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Line", "Mark"), skip_small_mm=600, allowed_codes=model.codes_all)
+        for a in range(0, 360, 90): sk.text(ang_pt(C, R * 0.9, a + 4), f"{a}°", 125)
+        sk.line((C[0] - R - 300, C[1]), (C[0] + R + 300, C[1]), color=8); sk.line((C[0], C[1] - R - 300), (C[0], C[1] + R + 300), color=8)
+        sk.text((C[0], C[1] - R - ext - 500), f"MẶT CẮT NOZZLE/GỐI – VÀNH {ring.view_num} (tách từ mặt cắt {ring.view_num}, đo từ tim) – 1:1", 200, 1)
+        app_figs.append((ring, C, ext))
         for ap in ring.apps:
             ax = ap["axis"]; horiz = ax in ("+x", "-x"); ang = 0 if horiz else 90
             P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1])
@@ -731,7 +741,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.line(T(gx1, gy1), T(gx2, gy2), "SKETCH-QC", col if col not in (0, 256) else 256)
     xl, xr = ex0, ex0 + (xr_ga - xl_ga); y0, y2 = ey0, ey0 + H
     cx = (xl + xr) / 2
-    n_el = 2 if model.complex else 1
+    n_el = 1   # GA chỉ có 1 hướng nhìn → gom 1 hình chiếu đứng, nhãn gộp 2 góc (hình B trước đây chỉ là bản chép của hình A)
     cnt_r = sum(1 for e in el if e['axis'] == '+x'); cnt_l = sum(1 for e in el if e['axis'] == '-x')
     shiftB = OD + 5000 + (1900 + extR + 600 * cnt_r if cnt_r else 0)
     elev_ext = (0, 0)
@@ -819,11 +829,13 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         except Exception as ex: log(f"! điểm đo thêm {d_}: {ex}")
     # ---------- vùng từng hình (để xuất PDF từng mặt cắt)
     ex_r = xr + (shiftB if n_el == 2 else 0)
-    px_b = plan_ext[id(rb)] + (900 if plan_ext[id(rb)] else 0); px_t = plan_ext[id(rt)] + (900 if plan_ext[id(rt)] else 0)
+    px_b = px_t = 0
     figs = [(f"{model.name} - MAT CAT {rb.view_num} (DAY) - A1~A4", Cb[0] - R - 1600 - px_b, -R - 2100 - px_b, Cb[0] + R + 1600 + px_b, R + 900 + px_b),
             (f"{model.name} - MAT CAT {rt.view_num} (DINH) - A5~A8", Ct[0] - R - 1600 - px_t, -R - 2100 - px_t, Ct[0] + R + 1600 + px_t, R + 900 + px_t),
             (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - 1300, ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
+    for ring, C, ext in app_figs:
+        figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 600, -R - ext - 900, C[0] + R + ext + 600, R + ext + 600))
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}")
