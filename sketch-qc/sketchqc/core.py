@@ -583,6 +583,7 @@ class Sketch:
         n = len(rows); y0 = c[1] + (n - 1) * LAB_H / 2
         for i, (nm, a) in enumerate(rows): self.label((c[0], y0 - i * LAB_H), nm, a)
     def dim_al(self, p1, p2, dl, name, text_at=None):
+        if p2[0] < p1[0] - 1e-6 or (abs(p2[0] - p1[0]) <= 1e-6 and p2[1] < p1[1]): p1, p2 = p2, p1   # số dim luôn đọc xuôi (không quay ngược)
         d = self.msp.add_aligned_dim(p1=p1, p2=p2, distance=0, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"},
                                      override={"dimtmove": 2} if text_at else None)
         if text_at: d.set_location(text_at, leader=False, relative=False)
@@ -630,7 +631,8 @@ class Sketch:
             if kinds and kind not in kinds: continue
             if any(norm_code(s).startswith(p) for p in SKIP_PREFIX): continue
             if allowed_codes is not None and re.fullmatch(r"[0X]*[A-Z]{2,4}\d{3,5}", s.strip().upper()) and norm_code(s) not in allowed_codes: continue
-            self.text(T(x, y), s, h * scale, 256, "ARIAL-QC", layer, rot, "LEFT")
+            t = self.text(T(x, y), s, h * scale, 256, "ARIAL-QC", layer, rot, "LEFT")
+            if kind == "Mark": t.dxf.width = 0.8      # chữ mark Tekla hẹp hơn Arial → ép bề rộng để nằm gọn trong ô
 
 def signature(model: SectionModel) -> str:
     return f"{len(model.rings)}v-{'nozzle' if model.complex else 'simple'}-OD{round(model.OD_top)}"
