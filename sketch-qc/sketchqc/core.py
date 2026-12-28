@@ -489,6 +489,10 @@ def analyze_appendages(model, log=print):
             if d > far.get(top, 0): far[top] = d
         hide |= {t for t, d in far.items() if d > max(lb_max, r.r["shell_out"]) + 30}
         r.hide_main = hide
+        # mặt cắt TOP: luôn bỏ landing bar → chỉ giữ vỏ (ẩn mọi Part vươn ra ngoài mép ngoài vỏ)
+        for kind, ax, ay, ar, a0, a1, full, top in r.parts.arcs:
+            if math.hypot(ax * s - cx, ay * s - cy) < 50 and ar * s > far.get(top, 0): far[top] = ar * s
+        r.hide_top = hide | {t for t, d in far.items() if d > r.r["shell_out"] + 5}
     R = model.OD_top / 2
     gb = part_boxes(model.ga["geo"], S, (0.0, model.yb_ga * S))
     gb = {k: b for k, b in gb.items() if b[1] > -60 and b[3] < model.H + 60}
@@ -669,8 +673,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     for ring, C, is_bot in ((rb, Cb, True), (rt, Ct, False)):
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
         kinds = ("Part", "Line", "Mark") if is_bot else ("Part", "Line", "Mark")
-        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, kinds, skip_small_mm=600, allowed_codes=model.codes_all, skip_tops=getattr(ring, "hide_main", ()))
-        sk.text((C[0], C[1] - R - 1400), f"MẶT CẮT {ring.view_num} ({'VÀNH ĐÁY' if is_bot else 'VÀNH ĐỈNH'}) – 1:1", 200, 1)
+        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, kinds, skip_small_mm=600, allowed_codes=model.codes_all, skip_tops=getattr(ring, "hide_main" if is_bot else "hide_top", ()))
+        sk.text((C[0], C[1] - R - 1400), (f"MẶT CẮT BOTTOM (mặt cắt {ring.view_num}) – ĐO ID LANDING BAR A1~A4 – 1:1" if is_bot else f"MẶT CẮT TOP (mặt cắt {ring.view_num}) – ĐO OD A5~A8 – 1:1"), 200, 1)
         # số độ 8 hướng
         for a in range(0, 360, 45): sk.text(ang_pt(C, R + 450, a), f"{a}°", 125)
     # A1–A4 : ID landing bar đáy
@@ -736,8 +740,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 app_rows.append([n, f"Lệch tim so với trục {ap['angle']}° ({kind}, {where})", round(abs(ap["offset"]), 1)])
     # chu vi
     C9 = math.pi * model.OD_bot; C10 = math.pi * OD
-    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI ĐÁY (OD {model.OD_bot:.1f}) = {C9:.0f} mm", 150)
-    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI ĐỈNH (OD {OD:.1f}) = {C10:.0f} mm", 150)
+    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI BOTTOM (OD {model.OD_bot:.1f}) = {C9:.0f} mm", 150)
+    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI TOP (OD {OD:.1f}) = {C10:.0f} mm", 150)
     sk.json["dims"] += [{"name": "A9", "value": round(C9, 0)}, {"name": "A10", "value": round(C10, 0)}]
     # ---------- 2. hình chiếu đứng từ GA (1:1), đặt phía trên
     ex0 = (Cb[0] + Ct[0]) / 2 - OD / 2;  ey0 = R + 4000   # góc trái đáy hình chiếu
@@ -816,7 +820,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.text((X, yref - R - 1600), f"MẶT CẮT {ring.view_num} – TEKLA GỐC (THAM CHIẾU, KHÔNG ĐO)", 220, 8, layer="TEKLA-GOC")
     # ---------- 5. tiêu đề
     codes = ", ".join(c for r in model.rings for c in r.codes)
-    title = (f"{model.name} = MẶT CẮT {' + '.join(r.view_num for r in model.rings)} | {codes} | TỈ LỆ 1:1 | "
+    title = (f"{model.name} = MẶT CẮT BOTTOM {rb.view_num} + TOP {rt.view_num} | {codes} | TỈ LỆ 1:1 | "
              f"A1~A4 ID landing bar đáy ({model.ID_bot_lb:.1f}), A5~A8 OD đỉnh ({OD:.1f}), A9/A10 chu vi, "
              f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.0f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ")
     mt = sk.msp.add_mtext(title, dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 160, "width": 3 * OD + 2 * gap, "style": "ARIAL-BOLD"})
@@ -840,8 +844,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     # ---------- vùng từng hình (để xuất PDF từng mặt cắt)
     ex_r = xr + (shiftB if n_el == 2 else 0)
     px_b = px_t = 0
-    figs = [(f"{model.name} - MAT CAT {rb.view_num} (DAY) - A1~A4", Cb[0] - R - 1600 - px_b, -R - 2100 - px_b, Cb[0] + R + 1600 + px_b, R + 900 + px_b),
-            (f"{model.name} - MAT CAT {rt.view_num} (DINH) - A5~A8", Ct[0] - R - 1600 - px_t, -R - 2100 - px_t, Ct[0] + R + 1600 + px_t, R + 900 + px_t),
+    figs = [(f"{model.name} - MAT CAT BOTTOM ({rb.view_num}) - ID LANDING BAR A1~A4", Cb[0] - R - 1600 - px_b, -R - 2100 - px_b, Cb[0] + R + 1600 + px_b, R + 900 + px_b),
+            (f"{model.name} - MAT CAT TOP ({rt.view_num}) - OD A5~A8", Ct[0] - R - 1600 - px_t, -R - 2100 - px_t, Ct[0] + R + 1600 + px_t, R + 900 + px_t),
             (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - 1300, ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
     for ring, C, ext in app_figs:

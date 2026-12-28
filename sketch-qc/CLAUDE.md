@@ -21,6 +21,8 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 - Sketch 1:1 (1 đơn vị = 1 mm). PDF: mỗi mặt cắt 1 trang, toàn màu đen.
 - QC vẽ thêm phải đồng bộ cỡ chữ/dim: dim style `SKETCH-QC`, block `NHAN_QC`, `NHAN_QC_GOC`.
 
+- (28/12) Luôn tối thiểu 2 mặt cắt, ghi rõ tên: MẶT CẮT BOTTOM (đo ID landing bar A1–A4) và MẶT CẮT TOP (đo OD A5–A8). Mặt cắt TOP luôn BỎ landing bar, chỉ còn vỏ. Nozzle/gối không vẽ trên 2 hình này mà tách riêng 1 mặt cắt để đo A19+.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
