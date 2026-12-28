@@ -117,7 +117,7 @@ class App(tk.Tk):
         if not sel: return messagebox.showwarning(APP, "Gõ số section (vd 30) hoặc chọn trong danh sách.")
         miss = [k for k in sel if k not in self.pkl]
         if miss: return messagebox.showwarning(APP, "PKL không có: " + ", ".join(miss))
-        if not (self.v_ga.get() and self.v_sec.get()): return messagebox.showwarning(APP, "Chọn file GA và SECTIONS.")
+        if not self.v_sec.get(): return messagebox.showwarning(APP, "Chọn các tờ SECTIONS (.dxf). File GA chỉ cần cho section thân ống (TED).")
         dwg = [os.path.basename(p) for p in [self.v_ga.get()] + self.v_sec.get().split(";") if p.strip().lower().endswith(".dwg")]
         if dwg: return messagebox.showwarning(APP, "App chỉ đọc file DXF, chưa đọc DWG:\n- " + "\n- ".join(dwg) + "\n\nMở file trong AutoCAD → gõ DXFOUT (hoặc Save As → DXF) → chọn lại file .dxf cho GA và SECTIONS.")
         self.save_cfg(); self.btn.configure(state="disabled"); self.prog.start(12)
@@ -125,13 +125,16 @@ class App(tk.Tk):
 
     def _work(self, sel):
         try:
-            ga = core.ga_cached(self.v_ga.get(), os.path.join(HOME, "cache"), log=self.say); secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]
+            secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]
             os.makedirs(self.v_out.get(), exist_ok=True); tpl = self.v_tpl.get() or None
+            _ga = {}
+            def ga_get():
+                if not self.v_ga.get(): raise ValueError("section thân ống (TED) cần file GA — chọn file GA .dxf")
+                if "g" not in _ga: _ga["g"] = core.ga_cached(self.v_ga.get(), os.path.join(HOME, "cache"), log=self.say)
+                return _ga["g"]
             for k in sel:
                 try:
-                    m = core.build_model(k, self.pkl, secs, ga, log=self.say)
-                    core.draw_section(m, self.v_out.get(), log=self.say, tpl_dir=tpl)
-                    for w in m.warnings: self.say("   ! " + w)
+                    core.run_section(k, self.pkl, secs, ga_get, self.v_out.get(), log=self.say, tpl_dir=tpl)
                 except Exception as ex:
                     self.say(f"✗ {k}: {ex}")
             self.say("Hoàn tất. Mở DXF bằng AutoCAD; mở web để chỉnh/ghi số đo.")

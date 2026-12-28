@@ -31,23 +31,29 @@ def load_pkl(path: str) -> dict:
     """Trả về {section_key: [ {code, type, profile, desc} ]} ; section_key = 'SECTION 30'."""
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    ws = wb["PKL"] if "PKL" in wb.sheetnames else wb[wb.sheetnames[0]]
+    ws = next((wb[n] for n in ("PKL", "Checklist") if n in wb.sheetnames), wb[wb.sheetnames[0]])
     rows = list(ws.iter_rows(values_only=True))
-    # tự dò cột: hàng tiêu đề có 'Member No' và 'Note6'
-    hdr_i = next(i for i, r in enumerate(rows) if r and any(str(c).strip() == "Member No" for c in r if c))
-    hdr = [str(c).strip() if c else "" for c in rows[hdr_i]]
+    # tự dò cột: hàng tiêu đề có 'Member No'; cột section là 'Note6' (PKL) hoặc tiêu đề bắt đầu bằng 'SECTION' (checklist)
+    norm = lambda c: " ".join(str(c).split()) if c else ""
+    hdr_i = next(i for i, r in enumerate(rows) if r and any(norm(c) == "Member No" for c in r if c))
+    hdr = [norm(c) for c in rows[hdr_i]]
     def col(*names):
         for n in names:
             if n in hdr: return hdr.index(n)
         return None
-    c_sec = col("Note6"); c_code = col("Member No"); c_type = col("Type"); c_prof = col("Section"); c_mark = col("Ký hiệu")
+    c_sec = col("Note6")
+    if c_sec is None: c_sec = next((i for i, h in enumerate(hdr) if h.upper().startswith("SECTION")), None)
+    if c_sec is None: raise ValueError("Không thấy cột section (Note6 hoặc 'SECTION ...') trong file PKL/checklist")
+    c_code = col("Member No"); c_type = col("Type"); c_prof = col("Section"); c_mark = col("Ký hiệu", "Phase")
+    g = lambda r, c: (r[c] if c is not None and c < len(r) else None)
     out = defaultdict(list)
     for r in rows[hdr_i + 1:]:
-        if not r or not r[c_sec] or not r[c_code]: continue
-        sec = str(r[c_sec]).strip().upper()
+        if not r or not g(r, c_sec) or not g(r, c_code): continue
+        sec = " ".join(str(g(r, c_sec)).split()).upper()
         if not sec.startswith("SECTION"): continue
-        out[sec].append({"code": str(r[c_code]).strip(), "type": str(r[c_type] or ""), "prefix": str(r[c_mark] or "").strip(),
-                         "profile": str(r[c_prof] or "").strip()})
+        code = str(g(r, c_code)).strip()
+        out[sec].append({"code": code, "type": str(g(r, c_type) or ""), "prefix": re.sub(r"\d+$", "", code)[:3] if col("Ký hiệu") is None else str(g(r, c_mark) or "").strip(),
+                         "profile": str(g(r, c_prof) or "").strip()})
     return dict(out)
 
 def plate_height(profile: str):
@@ -991,11 +997,28 @@ def parse_sections(text: str):
         else: out.append(f"SECTION {tok}")
     return list(dict.fromkeys(out))
 
+# ----------------------------------------------------------------------------- chọn mẫu đo theo loại cấu kiện
+def needs_ga(items) -> bool:
+    return any(str(i["code"]).upper().startswith("TED") or i.get("prefix", "").upper() == "TED" and "TED" in str(i["code"]).upper() for i in items)
+
+def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
+    """Chọn mẫu đo theo mã cấu kiện trong section: có TED → thân ống (cần GA); không TED, có RSD → vành riser; khác → báo chưa có mẫu."""
+    from . import ring
+    items = pkl[key]
+    if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
+        m = build_model(key, pkl, sec_docs, ga_get(), log=log)
+        data = draw_section(m, out_dir, log=log, tpl_dir=tpl_dir)
+        for w in m.warnings: log("  ! " + w)
+        return data
+    if ring.is_ring_section(items):
+        return ring.build_ring(key, items, sec_docs, out_dir, log=log)
+    raise ValueError("chưa có mẫu đo cho loại cấu kiện này (" + ", ".join(sorted({str(i['code']) for i in items})[:8]) + ") — cần người dùng chốt cách đo trước")
+
 # ----------------------------------------------------------------------------- CLI
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="Sketch QC – dựng sketch đo nghiệm thu từ PKL + GA + SECTIONS")
-    ap.add_argument("--pkl", required=True); ap.add_argument("--ga", required=True)
+    ap.add_argument("--pkl", required=True); ap.add_argument("--ga", default=None, help="GA (chỉ cần cho section thân ống có TED)")
     ap.add_argument("--sections", required=True, action="append", help="tờ SECTIONS (lặp lại được cho nhiều tờ)")
     ap.add_argument("--section", action="append", required=True, help="vd: 30 hoặc 'SECTION 30' (lặp lại được)")
     ap.add_argument("--out", default="out")
@@ -1004,12 +1027,15 @@ def main(argv=None):
     t = time.time()
     pkl = load_pkl(a.pkl); print(f"PKL: {len(pkl)} section ({time.time()-t:.1f}s)")
     sec_doc = [read_any(p_) for p_ in a.sections]; print(f"SECTIONS đã đọc: {len(sec_doc)} tờ ({time.time()-t:.1f}s)")
-    ga_doc = ga_cached(a.ga); print(f"GA sẵn sàng ({time.time()-t:.1f}s)")
+    _ga = {}
+    def ga_get():
+        if not a.ga: raise ValueError("section thân ống (TED) cần file GA (--ga)")
+        if "g" not in _ga: _ga["g"] = ga_cached(a.ga); print(f"GA sẵn sàng ({time.time()-t:.1f}s)")
+        return _ga["g"]
     for key in parse_sections(" ".join(a.section)):
         try:
-            m = build_model(key, pkl, sec_doc, ga_doc)
-            draw_section(m, a.out, tpl_dir=a.templates)
-            for w in m.warnings: print("  !", w)
+            if key not in pkl: raise ValueError("không có trong PKL/checklist")
+            run_section(key, pkl, sec_doc, ga_get, a.out, tpl_dir=a.templates)
         except Exception as ex:
             print(f"✗ {key}: {ex}")
 

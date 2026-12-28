@@ -23,6 +23,12 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 
 - (28/12) Luôn tối thiểu 2 mặt cắt, ghi rõ tên: MẶT CẮT BOTTOM (đo ID landing bar A1–A4) và MẶT CẮT TOP (đo OD A5–A8). Mặt cắt TOP luôn BỎ landing bar, chỉ còn vỏ. Nozzle/gối không vẽ trên 2 hình này mà tách riêng 1 mặt cắt để đo A19+.
 
+## Mẫu đo theo loại cấu kiện (28/12, bản 0.8)
+- `core.run_section` chọn mẫu theo mã trong section: có TED → thân ống (`build_model` + `draw_section`, cần GA); không TED nhưng có RSD → vành riser (`ring.build_ring`, KHÔNG cần GA, tự tìm mặt cắt bằng + mặt cắt đứng có mark RSD trên mọi tờ đã nạp); loại khác → báo "chưa có mẫu đo", không tự bịa.
+- Mẫu vành riser (GREGORY 15A/9A/11A…, người dùng xác nhận "cơ bản như vậy"): A1–A4 ID vỏ, A5–A8 OD vỏ, A9/A10 chu vi, A11–A14 cao vỏ, A15–A18 chéo, A19/A20 cao mép dưới/trên đai SLR, A21 OD ngoài SLR.
+- `load_pkl` đọc được cả PKL (sheet PKL, cột Note6) và checklist (sheet Checklist, cột "SECTION Note2", không có cột profile).
+- Thêm loại mới (co, gối trượt, khớp giãn nở): viết 1 module mẫu + 1 nhánh trong `run_section`, sau khi người dùng chốt cách đo.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
