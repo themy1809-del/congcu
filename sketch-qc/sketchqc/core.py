@@ -213,6 +213,7 @@ def analyze_ga(doc, view_id=None):
                     m = re.fullmatch(r"\s*0*([A-Z]{2,4})(\d+)\s*(?:~\s*0*(?:[A-Z]{2,4})?(\d+))?\s*", x.dxf.text.upper())
                     if m and ("~" in x.dxf.text or m.group(1) == "TED"):
                         a = int(m.group(2)); b = int(m.group(3)) if m.group(3) else a
+                        if b < a or b - a > 60: continue      # nhãn gõ nhầm (vd TED7542~TED75444)
                         labels.append((m.group(1), a, b, x.dxf.insert.y, x.dxf.insert.x))
     geo = walk_view(doc, ins, kinds=("Part", "EdgeChamfer", "Connection", "Line"))
     return {"view_id": view_id, "labels": labels, "geo": geo}
@@ -241,7 +242,7 @@ def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5):
     if not xs: return None
     if OD_mm is None: return (xs[0], xs[-1], None)
     best = None
-    for sc in (250, 200, 100, 50, 20, 10):
+    for sc in (250, 200, 160, 150, 125, 100, 80, 75, 60, 50, 40, 25, 20, 10):
         w = OD_mm / sc
         for i in range(len(xs)):
             for j in range(i + 1, len(xs)):
@@ -290,7 +291,40 @@ class SectionModel:
     cx_ga: float = 0.0
     band_x: tuple = (0, 0)
 
+def ga_rot(ga: dict, k: int) -> dict:
+    """GA vẽ ống NẰM NGANG → xoay 90° để trục ống thành phương đứng. k=1: (x,y)→(-y,x); k=2: (x,y)→(y,-x). Ghi nhớ trong ga."""
+    key = f"_rot{k}"
+    if key in ga: return ga[key]
+    f = (lambda x, y: (-y, x)) if k == 1 else (lambda x, y: (y, -x)); da = 90 if k == 1 else -90
+    g0 = ga["geo"]; g = Geo()
+    g.segs = [(kd,) + f(x1, y1) + f(x2, y2) + (c, top) for kd, x1, y1, x2, y2, c, top in g0.segs]
+    g.arcs = [(kd,) + f(cx, cy) + (r, (a0 + da) % 360, (a1 + da) % 360, full, top) for kd, cx, cy, r, a0, a1, full, top in g0.arcs]
+    g.texts = [(kd,) + f(x, y) + (h, t, rot, top) for kd, x, y, h, t, rot, top in g0.texts]
+    labels = [(pre, a, b, f(x, y)[1], f(x, y)[0]) for pre, a, b, y, x in ga["labels"]]
+    ga[key] = {"view_id": ga["view_id"], "labels": labels, "geo": g, "rotated": k}
+    return ga[key]
+
 def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionModel:
+    """Tự nhận GA vẽ ống đứng hay nằm ngang (theo cách các nhãn vành trải ra) rồi dựng mô hình."""
+    ga = ga_doc if isinstance(ga_doc, dict) else analyze_ga(ga_doc)
+    nums = {int(re.sub(r"\D", "", norm_code(i["code"]))) for i in pkl[sec_key] if re.search(r"TED\d", str(i["code"]).upper())}
+    labs = [l for l in ga["labels"] if set(range(l[1], l[2] + 1)) & nums]
+    horiz = False
+    if len(labs) >= 2:
+        horiz = (max(l[4] for l in labs) - min(l[4] for l in labs)) > 3 * (max(l[3] for l in labs) - min(l[3] for l in labs))
+    elif len(labs) == 1 and len(ga["labels"]) >= 4:
+        al = ga["labels"]; horiz = (max(l[4] for l in al) - min(l[4] for l in al)) > 3 * (max(l[3] for l in al) - min(l[3] for l in al))
+    if not horiz: return _build_model(sec_key, pkl, sec_doc, ga, log)
+    last = None
+    for k in (1, 2):
+        try:
+            m = _build_model(sec_key, pkl, sec_doc, ga_rot(ga, k), log)
+            m.warnings.append("GA vẽ ống nằm ngang: hình chiếu đứng trong sketch đã xoay 90° (trục ống thành phương đứng)")
+            return m
+        except (ValueError, TypeError) as ex: last = ex
+    raise ValueError(f"ống nằm ngang trên GA, chưa dựng được: {last}")
+
+def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionModel:
     """sec_doc: 1 document ezdxf hoặc list nhiều tờ SECTIONS"""
     sec_docs = sec_doc if isinstance(sec_doc, (list, tuple)) else [sec_doc]
     items = pkl[sec_key]
@@ -363,6 +397,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
                 err = abs((b_ - a_) * scale_ga - OD)
                 if err <= 3 and (best is None or err < best[0]): best = (err, a_, b_)
         if best: band = (best[1], best[2], scale_ga)
+    if scale_ga is None: raise ValueError(f"không xác định được tỷ lệ/biên vỏ trên GA quanh nhãn vành (OD mặt cắt {OD:.0f})")
     if scale_ga is None:
         scale_ga = 250; log(f"! Không tự xác định được tỷ lệ GA (bề rộng {band}), dùng 1:250")
     levels = ga_levels(ga, scale_ga)

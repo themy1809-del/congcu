@@ -35,6 +35,12 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 ## DWG (bản 0.9)
 `core.read_any` nhận .dwg: `dwg_to_dxf` chép file sang thư mục tạm, chạy `accoreconsole.exe` của AutoCAD cài trên máy với script DXFOUT (V 2013, 16 số lẻ), ghi nhớ kết quả ở `~/.sketchqc/dxf`. CHƯA chạy thử trên Windows thật (môi trường viết code là Linux) — lỗi đầu tiên cần xem là cú pháp script DXFOUT và mã hoá stdout.
 
+## GREGORY (28/12) – việc đang dở
+- DWG tự đổi bằng accoreconsole ĐÃ CHẠY ĐƯỢC trên máy người dùng (3–5 s/tờ).
+- Vành riser: 7A, 9A, 11A, 13A, 15A chạy được. 3A/5A có 2 mã RSD (mẫu hiện chỉ nhận 1); 17A lỗi `min() empty` (chưa tìm ra vành trong mặt cắt đứng).
+- Thân ống GREGORY CHƯA dựng được: GA (SH-1103, 1:160) vẽ ống nằm ngang (đã thêm `ga_rot`), nhưng OD mỗi section khác nhau (S2 2126 → S15 8110) nên biên vỏ trên GA không phải cặp đường thẳng đứng → `ga_band` không bắt được. Cần xác định đây là ống côn hay nhiều cỡ ống rồi viết cách dò biên/chiều cao riêng. Mặt cắt GREGORY tỷ lệ 1:80.
+- Người dùng gõ tên mặt cắt trên bản vẽ ("5B") thay cho tên section trong checklist ("9A") → nên cho app tra ngược từ tên mặt cắt.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
