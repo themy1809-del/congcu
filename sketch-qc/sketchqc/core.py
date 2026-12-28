@@ -45,6 +45,10 @@ def load_pkl(path: str) -> dict:
     if c_sec is None: c_sec = next((i for i, h in enumerate(hdr) if h.upper().startswith("SECTION")), None)
     if c_sec is None: raise ValueError("Không thấy cột section (Note6 hoặc 'SECTION ...') trong file PKL/checklist")
     c_code = col("Member No"); c_type = col("Type"); c_prof = col("Section"); c_mark = col("Ký hiệu", "Phase")
+    c_w = col("Weight [kg]"); c_len = col("Length [mm]")
+    def num(v):
+        try: return float(v)
+        except (TypeError, ValueError): return None
     g = lambda r, c: (r[c] if c is not None and c < len(r) else None)
     out = defaultdict(list)
     for r in rows[hdr_i + 1:]:
@@ -53,7 +57,7 @@ def load_pkl(path: str) -> dict:
         if not sec.startswith("SECTION"): continue
         code = str(g(r, c_code)).strip()
         out[sec].append({"code": code, "type": str(g(r, c_type) or ""), "prefix": re.sub(r"\d+$", "", code)[:3] if col("Ký hiệu") is None else str(g(r, c_mark) or "").strip(),
-                         "profile": str(g(r, c_prof) or "").strip()})
+                         "profile": str(g(r, c_prof) or "").strip(), "weight": num(g(r, c_w)), "length": num(g(r, c_len))})
     return dict(out)
 
 def plate_height(profile: str):
@@ -413,6 +417,7 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
             mm = re.search(r"(\d{3,5})\s*[xX]\s*(\d{1,2})\s*THK", k)
             if mm: od_r = float(mm.group(1)); thk_r = thk_r or float(mm.group(2))
         r.r = analyze_ring_view(r.parts, scale_sec, thk_r, od_r)
+        if od_r: r.r["od_note"] = od_r
         _VIEW_MEMO[ck] = (r.other_marks, r.geo, r.parts, r.r)
     # ---- tỷ lệ GA: so bề rộng vỏ trong GA với OD
     OD = 2 * rings[-1].r["shell_out"]
@@ -507,6 +512,7 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
                          scale_sec=scale_sec, scale_ga=scale_ga, cx_ga=(xl + xr) / 2, band_x=(xl, xr))
     model.yb_ga, model.yt_ga = yb, yt
     model.H_exp = H_exp
+    model.items = items
     model.codes_all = {norm_code(i["code"]) for i in items}
     model.ga = ga
     model.diag = math.hypot(model.ID_bot_lb / 2 + model.OD_top / 2, H)
@@ -971,9 +977,14 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
         sk.copy_geo(ring.geo, s, src, (X, yref), "TEKLA-GOC", 8)
         sk.text((X, yref - R - 1600), f"MẶT CẮT {ring.view_num} – TEKLA GỐC (THAM CHIẾU, KHÔNG ĐO)", 220, 8, layer="TEKLA-GOC")
+    # ---------- kiểm chứng chéo (trước khi ghi tiêu đề/cảnh báo lên bản vẽ)
+    ev = cross_check(model, getattr(model, "items", []))
+    bad_ev = [e for e in ev if e["ok"] is False]
+    for ln in evidence_lines(ev): log(ln)
+    if bad_ev: model.warnings.insert(0, "CẦN SOÁT – kiểm chứng chéo lệch: " + "; ".join(f"{e['name']} {e['value']} ≠ {e['check_value']}" for e in bad_ev))
     # ---------- 5. tiêu đề
     codes = ", ".join(c for r in model.rings for c in r.codes)
-    title = (f"{model.name} = MẶT CẮT BOTTOM {rb.view_num} + TOP {rt.view_num} | {codes} | TỈ LỆ 1:1 | "
+    title = (("" if not bad_ev else "CẦN SOÁT (kiểm chứng chéo lệch) | ") + f"{model.name} = MẶT CẮT BOTTOM {rb.view_num} + TOP {rt.view_num} | {codes} | TỈ LỆ 1:1 | "
              f"A1~A4 ID landing bar đáy ({model.ID_bot_lb:.1f}), A5~A8 OD đỉnh ({OD:.1f}), A9/A10 chu vi, "
              f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.0f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ | Sketch QC v{_ver()}")
     mt = sk.msp.add_mtext(title, dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 160, "width": 3 * OD + 2 * gap, "style": "ARIAL-BOLD"})
@@ -1017,7 +1028,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             "elevations": n_el, "complex": model.complex, "others": sorted({o["code"] for o in model.others}),
             "scale_sec": s, "scale_ga": S, "warnings": model.warnings,
             "rows": standard_rows(model) + app_rows + extra_rows, "appendage_dims": app_rows, "dims": sk.json["dims"], "signature": signature(model),
-            "adjust_applied": bool(adj)}
+            "adjust_applied": bool(adj), "evidence": ev, "verified": not bad_ev}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"section": model.name, "signature": signature(model), "units": "mm", "scene": sk.scene,
                "snap": snap_points(model, Cb, Ct, xl, xr, y0, y2)}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -1092,6 +1103,44 @@ def parse_sections(text: str):
         if m: out += [f"SECTION {i}" for i in range(int(m.group(1)), int(m.group(2)) + 1)]
         else: out.append(f"SECTION {tok}")
     return list(dict.fromkeys(out))
+
+# ----------------------------------------------------------------------------- kiểm chứng chéo (mỗi số đo chính ≥ 2 nguồn độc lập)
+RHO = 7.85e-6   # kg/mm3
+def cross_check(model, pkl_items) -> list:
+    """[{name, value, source, check, check_value, ok, note}] – ok=None nếu không có nguồn thứ 2."""
+    ev = []
+    def add(name, value, source, check, cval, tol, note=""):
+        ok = None if cval is None else (abs(value - cval) <= tol if not isinstance(tol, tuple) else tol[0] <= value <= tol[1])
+        ev.append({"name": name, "value": round(value, 1), "source": source, "check": check, "check_value": None if cval is None else round(cval, 1), "ok": ok, "note": note})
+    rt, rb = model.rings[-1], model.rings[0]
+    add("OD vỏ (top)", model.OD_top, f"cung tròn mặt cắt {rt.view_num}", "ghi chú O.D. trên mặt cắt" if rt.r.get("od_note") else "bề rộng vỏ trên GA",
+        rt.r.get("od_note") or (model.band_x[1] - model.band_x[0]), 2.0)
+    thk_pkl = next((int(m_.group(1)) for i in pkl_items for m_ in [re.search(r"PL\s*(\d+)\s*[xX]", i.get("profile") or "")] if m_ and re.search(r"TED\d", i["code"].upper())), None)
+    add("Bề dày vỏ", rt.r["thk"], f"hiệu 2 bán kính mặt cắt {rt.view_num}", "PKL/checklist (PLxx)", thk_pkl, 1.0)
+    exp = getattr(model, "H_exp", None)
+    add("Chiều dài/cao section", model.H, "2 đường vòng trên GA", "tổng chiều cao tấm PKL (cho phép +landing bar)", exp, (exp - 5, exp + 60) if exp else 0)
+    # khối lượng: vỏ tính từ hình học so với tổng khối lượng các tấm TED trong PKL (tấm có thể gồm cả landing bar hàn sẵn)
+    w_pkl = [i.get("weight") for i in pkl_items if re.search(r"TED\d", i["code"].upper())]
+    if w_pkl and all(w is not None for w in w_pkl):
+        prof = {norm_code(i["code"]): plate_height(i.get("profile")) for i in pkl_items}
+        shell = 0.0; lbw = 0.0; okh = True
+        for r in model.rings:
+            h = max([prof.get(c) or 0 for c in r.codes] or [0])
+            if not h: okh = False; break
+            shell += math.pi * (2 * r.r["shell_out"] - r.r["thk"]) * r.r["thk"] * h * RHO
+            if r.r.get("lb_out"): lbw += math.pi * (r.r["lb_in"] + r.r["lb_out"]) * (r.r["lb_out"] - r.r["lb_in"]) * max(r.r["thk"], 14) * RHO
+        if okh:
+            tot = sum(w_pkl)
+            add("Khối lượng tấm vỏ (kg)", tot, "PKL/checklist (cột Weight)", "thép tính từ hình học (vỏ, cho phép + landing bar)", shell, (shell * 0.90, shell * 1.08 + lbw * 1.15),
+                f"vỏ tính được {shell:.0f} kg, landing bar ước {lbw:.0f} kg")
+    return ev
+
+def evidence_lines(ev) -> list:
+    out = []
+    for e in ev:
+        mark = "✓" if e["ok"] else ("?" if e["ok"] is None else "✗ LỆCH")
+        out.append(f"  kiểm chéo {mark} {e['name']}: {e['value']} ({e['source']})" + (f" ↔ {e['check_value']} ({e['check']})" if e["check_value"] is not None else " — chưa có nguồn thứ 2") + (f" [{e['note']}]" if e["note"] else ""))
+    return out
 
 # ----------------------------------------------------------------------------- tự kiểm trước khi xuất (các lỗi người dùng đã nhận xét – không được lặp lại)
 def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:

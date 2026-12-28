@@ -40,6 +40,12 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 - Vành riser: 7A, 9A, 11A, 13A, 15A chạy được. 3A/5A có 2 mã RSD (mẫu hiện chỉ nhận 1); 17A lỗi `min() empty` (chưa tìm ra vành trong mặt cắt đứng).
 - Thân ống GREGORY (bản 0.10): GA SH-1103 tỷ lệ 1:160 vẽ ống NẰM NGANG, nhãn vành nằm trên dải riêng và không chắc nằm trong vành. `build_model` tự nhận (nhãn trải theo x), xoay GA (`ga_rot`), thử các trạm đo giữa 2 đường vòng quanh nhãn và nhận trạm cho chiều dài khớp tổng cao tấm PKL (−5…+60 mm). OD/bề dày đọc từ ghi chú mặt cắt "O.D. Ø4965X14 THK"; tỷ lệ GA lấy theo tiêu đề hình. ĐÃ CHẠY: Section 5B (H 341 = tấm 327 + LB 14, OD 4965, ID LB 4924.9), Section 14 (H 2111, OD 7585.2). CHƯA CHẠY: 2, 4, 6, 8, 10, 12, 16 (không bắt được biên vỏ hoặc chiều dài — nghi đoạn côn/chuyển cỡ). Checklist trên máy người dùng mới hơn bản đã gửi (có Section 5B = TED7526–7529).
 
+## Bộ suy luận – R1 đã làm (bản 0.11, 28/12)
+- `core.cross_check`: mỗi sketch thân ống ghi `evidence` (OD ↔ ghi chú O.D./bề rộng GA; bề dày ↔ PLxx; chiều dài ↔ tổng cao tấm PKL −5…+60; khối lượng tấm PKL ↔ thép tính từ hình học 0.90×vỏ … 1.08×vỏ + 1.15×landing bar). Lệch → tiêu đề và cảnh báo "CẦN SOÁT", `verified: false` (vẫn xuất để QC soát). Vành riser: khối lượng RSD checklist ↔ vành hình học 0.85–1.25.
+- Kết quả: VIOLA 28/29/31 đạt; 27 và 30 lệch chiều cao (1950↔1980, 3950↔3960 – việc người dùng chưa xác nhận). GREGORY 15A đạt; 9A và 11A LỆCH khối lượng ~4 lần → sketch 2 section này chưa đủ chi tiết của RSD.
+- `sketchqc/ai.py` + nút "Hỏi AI về kết quả…": tuỳ chọn, hỏi đồng ý trước, chỉ gửi nhật ký + evidence dạng chữ tới API Anthropic (model claude-sonnet-5-6), khoá API chỉ giữ trong phiên. CHƯA thử gọi thật (không có khoá).
+- Thiết kế đầy đủ R1–R5 nằm trong Claude Doc "Thiết kế app Sketch QC" (mục Bộ suy luận). Còn lại: dim Tekla có sẵn làm nguồn kiểm, nhận loại cấu kiện bằng hình học, hỏi QC bằng hình, bộ đề kiểm tra lưu trên máy.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.

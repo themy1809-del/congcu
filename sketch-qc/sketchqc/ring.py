@@ -142,6 +142,17 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"section": sec_name, "units": "mm", "scene": sk.scene, "snap": []}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     core.pdf_export(sk.doc, base + ".pdf", figs)
+    # kiểm chứng chéo khối lượng: vành tính từ hình học so với checklist
+    w_pkl = next((i.get("weight") for i in items if code_core(i["code"]) == rsd and i.get("weight")), None)
+    w_calc = math.pi * (OD - (r_out - r_in)) * (r_out - r_in) * H * core.RHO
+    ev = [{"name": f"Khối lượng {rsd} (kg)", "value": None if w_pkl is None else round(w_pkl, 1), "source": "checklist (cột Weight)", "check": "vành tính từ hình học",
+           "check_value": round(w_calc, 1), "ok": None if w_pkl is None else (0.85 * w_calc <= w_pkl <= 1.25 * w_calc), "note": ""}]
+    data["evidence"] = ev; data["verified"] = ev[0]["ok"] is not False
+    json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if ev[0]["ok"] is False:
+        log(f"  kiểm chéo ✗ LỆCH khối lượng {rsd}: checklist {w_pkl:.0f} kg ↔ vành tính từ hình học {w_calc:.0f} kg")
+        log(f"  ! CẦN SOÁT – {rsd} trong checklist nặng gấp {w_pkl / w_calc:.1f} lần vành app nhận được: có thể {rsd} còn chi tiết khác chưa có trong sketch")
+    elif ev[0]["ok"]: log(f"  kiểm chéo ✓ khối lượng {rsd}: checklist {w_pkl:.0f} kg ↔ hình học {w_calc:.0f} kg")
     log(f"✓ {sec_name} (mẫu vành riser, {rsd}): ID={2*r_in:.1f} OD={OD:.1f} H={H:.1f} chéo={diag:.0f} SLR {slr_lo:.0f}~{slr_hi:.0f} → {base}.dxf / .pdf / .json")
     if abs(H - round(H)) > 0.05: log(f"  ! Cao vành đo từ hình học Tekla = {H:.1f} mm (ghi tròn {H:.0f}) — QC đối chiếu bản vẽ chi tiết")
     return data

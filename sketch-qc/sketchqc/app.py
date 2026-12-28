@@ -59,6 +59,7 @@ class App(tk.Tk):
         ttk.Button(b, text="Mở thư mục kết quả", command=lambda: self.open_path(self.v_out.get())).pack(side="left", padx=6)
         ttk.Button(b, text="Mở trình xem / chỉnh (web)", command=self.open_web).pack(side="left", padx=6)
         ttk.Button(b, text="Hướng dẫn", command=self.help).pack(side="left", padx=6)
+        ttk.Button(b, text="Hỏi AI về kết quả…", command=self.ask_ai).pack(side="left", padx=6)
         self.prog = ttk.Progressbar(b, mode="indeterminate", length=160); self.prog.pack(side="right")
         self.say(f"{APP} {core.__doc__.splitlines()[1].strip() if core.__doc__ else ''}\n"
                  "1) Chọn PKL → danh sách section hiện bên trái. 2) Chọn GA và SECTIONS – file .DXF hoặc .DWG (DWG: app tự đổi bằng AutoCAD cài trên máy, lần đầu hơi lâu).\n"
@@ -135,7 +136,8 @@ class App(tk.Tk):
                 return _ga["g"]
             for k in sel:
                 try:
-                    core.run_section(k, self.pkl, secs, ga_get, self.v_out.get(), log=self.say, tpl_dir=tpl)
+                    d_ = core.run_section(k, self.pkl, secs, ga_get, self.v_out.get(), log=self.say, tpl_dir=tpl)
+                    self._last_evidence = (d_ or {}).get("evidence", [])
                 except Exception as ex:
                     self.say(f"✗ {k}: {ex}")
             self.say("Hoàn tất. Mở DXF bằng AutoCAD; mở web để chỉnh/ghi số đo.")
@@ -152,6 +154,28 @@ class App(tk.Tk):
         p = res_path("sketch-qc.html")
         if p: webbrowser.open("file:///" + os.path.abspath(p).replace("\\", "/"))
         else: webbrowser.open("https://github.com/themy1809-del/congcu/blob/main/cong-cu/sketch-qc.html")
+    def ask_ai(self):
+        """Tuỳ chọn: gửi NHẬT KÝ + bảng kiểm chứng chéo (dạng chữ) cho AI để giải thích lỗi. Không gửi bản vẽ/PKL."""
+        from tkinter import simpledialog
+        from . import ai
+        if not getattr(self, "_ai_key", ""):
+            if not messagebox.askyesno(APP, "Trợ lý AI sẽ gửi ra ngoài (Anthropic): nội dung ô Nhật ký và bảng kiểm chứng chéo dạng chữ "
+                                            "(có tên file, mã cấu kiện, số đo). KHÔNG gửi file bản vẽ, PKL hay hình.\n\nBản vẽ khách hàng là thông tin mật — anh/chị có đồng ý gửi phần chữ này không?"):
+                return
+            k = simpledialog.askstring(APP, "Nhập khoá API Anthropic (chỉ giữ trong phiên làm việc này, không lưu ra đĩa):", show="*")
+            if not k: return
+            self._ai_key = k.strip()
+        q = simpledialog.askstring(APP, "Câu hỏi cho AI (để trống = hỏi vì sao lỗi / cần soát và nên làm gì):") or ""
+        log_text = self.log.get("1.0", "end"); ev = getattr(self, "_last_evidence", [])
+        self.say("AI: đang hỏi…"); self.prog.start(12)
+        def work():
+            try: ans = ai.ask(self._ai_key, q, log_text, ev)
+            except Exception as ex:
+                ans = f"✗ {ex}"
+                if "401" in str(ex): self._ai_key = ""
+            self.after(0, lambda: (self.prog.stop(), self.say("AI trả lời:\n" + ans + "\n(AI chỉ gợi ý; số đo trên sketch vẫn do app lấy từ bản vẽ và kiểm chứng chéo.)")))
+        threading.Thread(target=work, daemon=True).start()
+
     def help(self):
         p = res_path("README.md")
         messagebox.showinfo(APP, open(p, encoding="utf-8").read()[:3000] if p else "Xem README.md trong thư mục sketch-qc.")
