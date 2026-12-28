@@ -54,6 +54,10 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 ## GREGORY – đoạn côn (0.13.1, 28/12)
 Ghi chú Tekla trên mặt cắt cho biết: MỌI section chẵn 2–16 là ĐOẠN CÔN ("O.D. Ø(3425x2126)x12 THK"…), section lẻ là ống thẳng. Section 2 gồm 2 đoạn côn nối tiếp (Ø2126→3425, Ø3434→4055). `core.cone_notes` đọc ghi chú này; `run_section` DỪNG với thông báo rõ khi gặp côn (chưa có mẫu đo côn – chờ người dùng chốt cách đo). SAI ĐÃ PHÁT HIỆN: Section 14 trước đây app dựng theo mẫu ống thẳng (OD 7585) dù là côn Ø7585→8110 → sketch đó sai ở đầu lớn, đã báo người dùng bỏ.
 
+## 0.14 (28/12) – định vị vành bằng MŨI TÊN DẪN của nhãn GA
+Chạy toàn bộ GREGORY bằng 0.13: 35 section, 1 đạt, 4 cần soát, 30 dừng → người dùng phàn nàn "app chỉ nhận lại cái Claude đã làm". Nguyên nhân gốc: app dò vị trí vành trên GA theo CHỮ nhãn (nằm ở dải riêng), GA lại có nhiều hình chiếu → dò sai. Sửa: `analyze_ga` lưu `tips` = đầu mũi tên dẫn của từng nhãn (điểm nằm trên chính tấm); `build_model` (ống nằm ngang) thử cách này trước (`by_tip`), `ga_band(x_hint)` chọn cặp mép vỏ chứa mũi tên. Nhãn có mũi tên lệch trục > 1500 mm = tấm NHÁNH riser → không tính là vành, `model.branch`, evidence "Nhánh riser" ok=False (luôn CẦN SOÁT). Nhãn gõ nhầm (TED7542~TED75444) được cắt chữ số thừa. Đỉnh section: nếu không có đường vòng rộng đúng OD thì lấy đường rộng ≥ 85% OD đầu tiên trong ±80 mm quanh chiều cao PKL.
+Kết quả: GREGORY 3, 5, 7, 9, 13, 15, 17, 18 DỰNG ĐƯỢC thân ống (đều CẦN SOÁT vì nhánh riser chưa đo; mọi section lẻ là ống thẳng có nhánh riser + manhole). Còn dừng: 1 (không nhận ra vỏ Ø2126x10), 11 (vành TED7569~7572 không thấy mặt cắt có mark), 8 đoạn côn, vành riser nhiều mã RSD (19–27, 3A, 5A), 17A. H đo lớn hơn tổng tấm PKL 42–94 mm (landing bar + khe/khớp nối) – chờ người dùng xác nhận 1 section. VIOLA 27–31 không đổi. Biến môi trường SQC_DEBUG=1 in thông tin dò GA.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.

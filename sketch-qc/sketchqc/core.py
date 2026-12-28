@@ -215,38 +215,48 @@ def analyze_ga(doc, view_id=None):
         view_id = best
     ins = views[view_id]
     labels = []   # (pre, a, b, y, x)
+    tips = {}     # (pre, a, b) -> (x, y) đầu mũi tên dẫn của nhãn = điểm nằm trên chính tấm được ghi nhãn
     for e in ins:
         if e.dxf.name.startswith("Text"):
+            ends = Counter()
+            for x in doc.blocks[e.dxf.name]:
+                if x.dxftype() == "LINE":
+                    ends[(round(x.dxf.start.x, 3), round(x.dxf.start.y, 3))] += 1; ends[(round(x.dxf.end.x, 3), round(x.dxf.end.y, 3))] += 1
+            tip = next((pt for pt, n in ends.most_common(1) if n >= 3), None)
             for x in doc.blocks[e.dxf.name]:
                 if x.dxftype() == "TEXT":
                     m = re.fullmatch(r"\s*0*([A-Z]{2,4})(\d+)\s*(?:~\s*0*(?:[A-Z]{2,4})?(\d+))?\s*", x.dxf.text.upper())
                     if m and ("~" in x.dxf.text or m.group(1) == "TED"):
                         a = int(m.group(2)); b = int(m.group(3)) if m.group(3) else a
-                        if b < a or b - a > 60: continue      # nhãn gõ nhầm (vd TED7542~TED75444)
+                        if b < a or b - a > 60:               # nhãn gõ nhầm (vd TED7542~TED75444): thử bỏ chữ số thừa ở cuối
+                            b2 = int(str(b)[:len(str(a))])
+                            if a <= b2 <= a + 60: b = b2
+                            else: continue
                         labels.append((m.group(1), a, b, x.dxf.insert.y, x.dxf.insert.x))
+                        if tip: tips[(m.group(1), a, b)] = tip
     geo = walk_view(doc, ins, kinds=("Part", "EdgeChamfer", "Connection", "Line"))
     try: sc = view_title(doc, ins)[2]
     except Exception: sc = None
-    return {"view_id": view_id, "labels": labels, "geo": geo, "scale": sc}
+    return {"view_id": view_id, "labels": labels, "geo": geo, "scale": sc, "tips": tips}
 
 def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
     """Phân tích GA 1 lần cho dự án, lưu cache (pickle) theo đường dẫn + ngày sửa file → lần sau mở trong vài giây."""
     import pickle, hashlib
     cache_dir = cache_dir or os.path.join(os.path.expanduser("~"), ".sketchqc", "cache")
     os.makedirs(cache_dir, exist_ok=True)
-    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v3".encode()).hexdigest()
+    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v4".encode()).hexdigest()
     f = os.path.join(cache_dir, key + ".ga.pkl")
     if os.path.exists(f):
         try:
             d = pickle.load(open(f, "rb")); g = Geo(); g.segs, g.arcs, g.texts = d["segs"], d["arcs"], d["texts"]
-            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g, "scale": d.get("scale")}
+            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g, "scale": d.get("scale"), "tips": d.get("tips", {})}
         except Exception: pass
     t = time.time(); log(f"GA: đọc lần đầu {os.path.basename(path)} (lần sau sẽ nhanh)…")
     ga = analyze_ga(read_any(path, log))
-    pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "scale": ga.get("scale"), "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
+    pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "scale": ga.get("scale"), "tips": ga.get("tips", {}), "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
     log(f"GA: xong ({time.time()-t:.0f}s), đã ghi nhớ"); return ga
 
-def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5):
+def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5, x_hint: float = None):
     """Cặp đường đứng (Part) đi qua cao độ y có khoảng cách ≈ OD/tỷ lệ → (xl, xr, scale). Không có OD: lấy min/max."""
     xs = sorted({round(x1, 4) for kind, x1, y1, x2, y2, col, *_ in ga["geo"].segs
                  if kind == "Part" and abs(x1 - x2) <= 2e-3 and min(y1, y2) <= y <= max(y1, y2) and abs(y2 - y1) >= min_len})
@@ -258,6 +268,7 @@ def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5):
         for i in range(len(xs)):
             for j in range(i + 1, len(xs)):
                 err = abs((xs[j] - xs[i]) - w)
+                if x_hint is not None and not (xs[i] - 0.3 <= x_hint <= xs[j] + 0.3): continue   # cặp mép vỏ phải chứa đầu mũi tên của nhãn
                 if err < w * 0.01 and (best is None or err < best[0]): best = (err, xs[i], xs[j], sc)
         if best: break
     return (best[1], best[2], best[3]) if best else (xs[0], xs[-1], None)
@@ -314,7 +325,8 @@ def ga_rot(ga: dict, k: int) -> dict:
     g.arcs = [(kd,) + f(cx, cy) + (r, (a0 + da) % 360, (a1 + da) % 360, full, top) for kd, cx, cy, r, a0, a1, full, top in g0.arcs]
     g.texts = [(kd,) + f(x, y) + (h, t, rot, top) for kd, x, y, h, t, rot, top in g0.texts]
     labels = [(pre, a, b, f(x, y)[1], f(x, y)[0]) for pre, a, b, y, x in ga["labels"]]
-    ga[key] = {"view_id": ga["view_id"], "labels": labels, "geo": g, "rotated": k, "scale": ga.get("scale")}
+    ga[key] = {"view_id": ga["view_id"], "labels": labels, "geo": g, "rotated": k, "scale": ga.get("scale"),
+               "tips": {kk: f(*pt) for kk, pt in ga.get("tips", {}).items()}}
     return ga[key]
 
 def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionModel:
@@ -332,6 +344,27 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
     # nhận trạm đầu tiên cho chiều dài section khớp tổng chiều cao tấm trong PKL/checklist.
     shells = [i for i in pkl[sec_key] if re.search(r"TED\d", str(i["code"]).upper())]
     last = None; quiet = lambda *a_: None
+    # Cách 1 (0.14): đầu mũi tên dẫn của nhãn nằm trên chính vành được ghi nhãn → biết đúng hình chiếu và đúng vị trí, không phải dò
+    for k in (1, 2):
+        gr = ga_rot(ga, k); tp = gr.get("tips") or {}
+        tl = [(pre, a_, b_, tp[(pre, a_, b_)][1], tp[(pre, a_, b_)][0]) for pre, a_, b_, y, x in gr["labels"] if (pre, a_, b_) in tp]
+        mine = [l for l in tl if set(range(l[1], l[2] + 1)) & nums]
+        if not mine: continue
+        # nhãn có mũi tên lệch hẳn khỏi trục thân ống (> 1500 mm) = tấm của NHÁNH (riser), không phải vành thân ống
+        xs_ = sorted(l[4] for l in mine); med = xs_[len(xs_) // 2]; sc_ = gr.get("scale") or 100
+        branch = [l for l in mine if abs(l[4] - med) * sc_ > 1500]
+        tl = [l for l in tl if l not in branch]
+        gv = dict(gr); gv["labels"] = tl; gv["by_tip"] = True; gv.pop("boxes", None)
+        try:
+            m = _build_model(sec_key, pkl, sec_doc, gv, quiet)
+        except (ValueError, TypeError) as ex:
+            last = ex; continue
+        exp = getattr(m, "H_exp", None)
+        if exp and not (-35 <= m.H - exp <= 100): last = ValueError(f"chiều dài đo {m.H:.0f} không khớp PKL {exp}"); continue
+        m.warnings.append("GA vẽ ống nằm ngang: hình chiếu đứng trong sketch đã xoay 90° (trục ống thành phương đứng); BOTTOM = đầu có landing bar")
+        m.branch = [f"{l[0]}{l[1]}~{l[2]}" for l in branch]
+        if branch: m.warnings.append("CẦN SOÁT – section có NHÁNH riser: tấm " + ", ".join(m.branch) + " thuộc nhánh, CHƯA được đo trong sketch này (sketch mới đo thân ống A1–A18)")
+        return m
     for k in (1, 2):
         gr = ga_rot(ga, k)
         ys = [l[3] for l in gr["labels"] if set(range(l[1], l[2] + 1)) & nums]
@@ -374,7 +407,7 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
     for pre, a, b, y, x in ga["labels"]:
         rng = set(range(a, b + 1))
         if rng & nums:
-            ring_lbl.append((y, pre, a, b))
+            ring_lbl.append((y, pre, a, b, x))
     ring_lbl.sort()
     if not ring_lbl: raise ValueError(f"{sec_key}: không thấy nhãn TED trong GA")
     # ---- SECTIONS: view theo mark
@@ -391,12 +424,12 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
         for c in codes:
             if c in marks: code2view.setdefault(c, []).append(vid)
     rings = []
-    for y, pre, a, b in ring_lbl:
+    for y, pre, a, b, lx in ring_lbl:
         rc = [c for c in codes if a <= int(re.sub(r"\D", "", c)) <= b]
         vids = Counter(v for c in rc for v in code2view.get(c, []))
         if not vids: raise ValueError(f"{sec_key}: vành {pre}{a}~{b} không tìm thấy mặt cắt có mark")
         vid = vids.most_common(1)[0][0]
-        rings.append(Ring(codes=rc, view_id=vid, view_num=vinfo[vid][1] or vid, label_y=y))
+        rings.append(Ring(codes=rc, view_id=vid, view_num=vinfo[vid][1] or vid, label_y=y)); rings[-1].label_x = lx
     scale_sec = next((vinfo[r.view_id][2] for r in rings if vinfo[r.view_id][2]), 50)
     # ---- hình học mặt cắt
     for r in rings:
@@ -423,7 +456,7 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
     OD = 2 * rings[-1].r["shell_out"]
     lv = ga_levels(ga, 1.0)
     # tìm scale sao cho có cụm đường ngang dài ≈ OD/scale gần nhãn vành đầu
-    band = ga_band(ga, rings[0].label_y, OD)
+    band = ga_band(ga, rings[0].label_y, OD, x_hint=rings[0].label_x if ga.get("by_tip") else None)
     scale_ga = band[2] if band else None
     if scale_ga:   # chính xác hoá biên vỏ theo các tấm vỏ (block cao ≥ 1000) đi qua cao độ nhãn — cặp đường đứng có thể bắt nhầm gối/tấm ốp
         if "boxes" not in ga: ga["boxes"] = part_boxes(ga["geo"], 1.0, (0.0, 0.0))
@@ -490,15 +523,21 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
         lb_c = [y for y, w in lv if y > yb and is_lb(w) and near(y)]
         if od_c: yt = min(od_c, key=lambda y: abs((y - yb) * scale_ga - H_exp))
         elif lb_c: yt = min(lb_c)            # đỉnh tấm trùng đáy landing bar section trên
+        elif ga.get("by_tip"):               # đường vòng cuối không rộng đúng OD (bị nhánh/gân che một phần): lấy đường vòng rộng ≥ 85% OD đầu tiên trong cửa sổ ±80 mm quanh chiều cao PKL
+            wide_c = [y for y, w in lv if y > yb and w >= 0.85 * OD and near(y)]
+            if wide_c: yt = min(wide_c)
     if yt is None:
         lb_above = [y for y, w in lv if y > yN_lbl + 2 and is_lb(w)]
         y_next = lb_above[0] if lb_above else float("inf")
         od_lv = [y for y, w in lv if yN_lbl < y < y_next and is_od(w)]
         if od_lv: yt = max(od_lv)
         elif lb_above: yt = y_next
-        else: raise ValueError("Không tìm thấy đỉnh tấm vành cuối trong GA")
+        else:
+            if os.environ.get("SQC_DEBUG"): print("DBG yb", yb, "y1", y1_lbl, "yN", yN_lbl, "H_exp", H_exp, "OD", OD, "lbOD", lb_OD, "sc", scale_ga, "band", band, "\n  lv", [(round(y, 2), round(w)) for y, w in lv if yb - 3 < y < yN_lbl + 25])
+            raise ValueError("Không tìm thấy đỉnh tấm vành cuối trong GA")
         log("! Chiều cao: không khớp được với PKL, lấy theo vị trí nhãn GA — QC kiểm tra")
     H = (yt - yb) * scale_ga
+    if os.environ.get("SQC_DEBUG"): print("DBG2 yb", yb, "yt", yt, "y1", round(y1_lbl, 2), "yN", round(yN_lbl, 2), "H_exp", H_exp, "OD", round(OD), "lbOD", round(lb_OD), "band", band, "\n  wide", [(round(y, 2), round(w)) for y, w in lv if w > 0.5 * OD and y1_lbl - 30 < y < yN_lbl + 30])
     if H_exp and abs(H - H_exp) > 100:
         raise ValueError(f"không xác định được chiều cao trên GA (đo ra {H:.0f} mm, PKL tổng cao tấm {H_exp} mm) — section này có thể nằm ở hình chiếu/tờ GA khác hoặc không thẳng đứng; chưa dựng tự động được, KHÔNG xuất sketch để tránh sai số")
     # band x (mm, toạ độ GA×scale)
@@ -979,6 +1018,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.text((X, yref - R - 1600), f"MẶT CẮT {ring.view_num} – TEKLA GỐC (THAM CHIẾU, KHÔNG ĐO)", 220, 8, layer="TEKLA-GOC")
     # ---------- kiểm chứng chéo (trước khi ghi tiêu đề/cảnh báo lên bản vẽ)
     ev = cross_check(model, getattr(model, "items", []))
+    if getattr(model, "branch", None):   # section có nhánh riser chưa đo → luôn CẦN SOÁT
+        ev.append({"name": "Nhánh riser", "value": ", ".join(model.branch), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
+                   "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
     # đường chéo: tính lại bằng Pythagoras từ ID landing bar, OD đỉnh và chiều cao (độc lập với toạ độ vẽ)
     dg = math.hypot(model.H, (model.ID_bot_lb + OD) / 2)
     ev.append({"name": "Đường chéo A15~A18", "value": round(model.diag, 1), "source": "2 điểm góc trên hình chiếu", "check": "Pythagoras từ ID landing bar, OD, chiều cao",
