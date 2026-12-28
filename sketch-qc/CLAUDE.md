@@ -29,6 +29,9 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 - `load_pkl` đọc được cả PKL (sheet PKL, cột Note6) và checklist (sheet Checklist, cột "SECTION Note2", không có cột profile).
 - Thêm loại mới (co, gối trượt, khớp giãn nở): viết 1 module mẫu + 1 nhánh trong `run_section`, sau khi người dùng chốt cách đo.
 
+## Tự kiểm (bắt buộc giữ)
+`core.self_check` chạy trước khi xuất mọi sketch thân ống; không đạt thì KHÔNG xuất. Mỗi mục là 1 nhận xét của người dùng ngày 28/12: số dim quay ngược, chữ mark đè ô, thiếu tiêu đề TOP/BOTTOM, TOP còn landing bar, còn trục Tekla, hơn 1 hình chiếu đứng / nhãn sai kiểu ô, hình chiếu đứng mất landing bar, thiếu PLUMB/LEVEL, nozzle/gối chưa tách mặt cắt / dim tấm ốp / dim trùng. Người dùng nhận xét lỗi mới → thêm 1 mục kiểm vào đây, không chỉ sửa code.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.

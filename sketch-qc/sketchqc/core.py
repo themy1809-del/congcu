@@ -911,6 +911,10 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
     for ring, C, ext in app_figs:
         figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 600, -R - ext - 900, C[0] + R + ext + 600, R + ext + 600))
+    # ---------- tự kiểm: lỗi người dùng đã nhận xét không được lặp lại → không đạt thì KHÔNG xuất
+    bad = self_check(sk, model, Cb, Ct, R, xl, xr, y0)
+    if bad: raise ValueError("TỰ KIỂM KHÔNG ĐẠT, không xuất sketch: " + "; ".join(dict.fromkeys(bad)))
+    log(f"  tự kiểm 9 nhóm lỗi đã nhận xét: đạt")
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}")
@@ -996,6 +1000,58 @@ def parse_sections(text: str):
         if m: out += [f"SECTION {i}" for i in range(int(m.group(1)), int(m.group(2)) + 1)]
         else: out.append(f"SECTION {tok}")
     return list(dict.fromkeys(out))
+
+# ----------------------------------------------------------------------------- tự kiểm trước khi xuất (các lỗi người dùng đã nhận xét – không được lặp lại)
+def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:
+    """Trả về danh sách lỗi. Mỗi mục ứng với 1 nhận xét của người dùng ngày 28/12/2026."""
+    err = []; sc = sk.scene
+    txt = [o for o in sc if o["t"] == "text"]; lab = {o["name"]: o for o in sc if o["t"] == "label"}
+    # 1. số dim không quay ngược: p1 → p2 luôn hướng sang phải (hoặc lên nếu thẳng đứng)
+    for o in sc:
+        if o["t"] == "dim" and o["k"] == "al":
+            (x1, y1), (x2, y2) = o["p1"], o["p2"]
+            if x2 < x1 - 1e-6 or (abs(x2 - x1) <= 1e-6 and y2 < y1): err.append(f"số dim {o['name']} quay ngược")
+    # 2. chữ mark nằm gọn trong ô (ép bề rộng 0.8)
+    for e in sk.msp.query("TEXT"):
+        if e.dxf.layer == "SKETCH-QC" and e.dxf.style == "ARIAL-QC" and re.fullmatch(r"[0X\d]*[A-Z]{2,4}\d{3,5}", e.dxf.text.strip().upper()) and e.dxf.get("width", 1.0) > 0.81:
+            err.append(f"chữ mark {e.dxf.text} chưa ép bề rộng (đè ô)"); break
+    # 3. tiêu đề ghi rõ TOP / BOTTOM, đủ 2 mặt cắt
+    if not any(o["s"].startswith("MẶT CẮT BOTTOM") for o in txt): err.append("thiếu tiêu đề MẶT CẮT BOTTOM")
+    if not any(o["s"].startswith("MẶT CẮT TOP") for o in txt): err.append("thiếu tiêu đề MẶT CẮT TOP")
+    # 4. mặt cắt TOP không có landing bar (không có cung đồng tâm lớn hơn OD)
+    for o in sc:
+        if o["t"] in ("arc", "circle") and o["l"] == "SKETCH-QC" and math.hypot(o["p"][0] - Ct[0], o["p"][1] - Ct[1]) < 50 and o["p"][2] > R + 5:
+            err.append("mặt cắt TOP còn landing bar"); break
+    # 5. không còn trục/lưới Tekla xiên đi qua tâm trên mặt cắt BOTTOM/TOP
+    for C in (Cb, Ct):
+        for o in sc:
+            if o["t"] != "line" or o["l"] != "SKETCH-QC": continue
+            x1, y1, x2, y2 = o["p"]; d1 = math.hypot(x1 - C[0], y1 - C[1]); d2 = math.hypot(x2 - C[0], y2 - C[1])
+            if d1 > R + 150 and d2 > R + 150 and d1 < 2 * R and d2 < 2 * R and (x1 - C[0]) * (x2 - C[0]) + (y1 - C[1]) * (y2 - C[1]) < 0:
+                L = math.hypot(x2 - x1, y2 - y1)
+                if L > 1 and abs((x2 - x1) * (y1 - C[1]) - (x1 - C[0]) * (y2 - y1)) / L < 50: err.append("còn trục Tekla không liên quan trên mặt cắt"); break
+    # 6. chỉ 1 hình chiếu đứng, nhãn gộp 2 góc; A1–A8 chỉ ô tên
+    if sum(1 for o in txt if o["s"].startswith("HÌNH CHIẾU ĐỨNG")) != 1: err.append("phải có đúng 1 hình chiếu đứng")
+    for n in range(1, 9):
+        if f"A{n}" not in lab: err.append(f"thiếu nhãn A{n}")
+        elif lab[f"A{n}"]["ang"] is not None: err.append(f"nhãn A{n} không được có ô góc")
+    for n in range(11, 19):
+        if f"A{n}" not in lab: err.append(f"thiếu nhãn A{n}")
+        elif lab[f"A{n}"]["ang"] is None: err.append(f"nhãn A{n} thiếu ô góc")
+    # 7. hình chiếu đứng còn landing bar (nét vươn ra ngoài mép vỏ ở cao độ đáy)
+    lb = max([r.r.get("lb_out", 0) for r in model.rings] + [0])
+    if lb > R + 100 and not any(o["t"] == "line" and min(o["p"][0], o["p"][2]) < vl - 100 and abs(o["p"][1] - o["p"][3]) < 1 and y0 - 5 <= o["p"][1] <= y0 + 60 for o in sc):
+        err.append("hình chiếu đứng mất landing bar")
+    # 8. PLUMB / LEVEL là 2 hình riêng
+    for t_ in ("PLUMB", "LEVEL"):
+        if not any(o["s"] == t_ for o in txt): err.append(f"thiếu hình {t_}")
+    # 9. nozzle/gối: phải có mặt cắt tách riêng; không dim tấm ốp; không dim trùng (< 10 mm)
+    if any(r.apps for r in (model.rings[0], model.rings[-1])) and not any(o["s"].startswith("MẶT CẮT NOZZLE/GỐI") for o in txt): err.append("nozzle/gối chưa tách mặt cắt riêng")
+    for r in model.rings:
+        for a in r.apps:
+            if a["body_w"] > 10 * (a["reach"] - r.r["shell_out"]): err.append("đang dim tấm ốp ôm vỏ")
+            if a["face"] is not None and a["reach"] - a["face"] < 10: err.append("dim mặt bích và mút ngoài trùng nhau (< 10 mm)")
+    return err
 
 # ----------------------------------------------------------------------------- chọn mẫu đo theo loại cấu kiện
 def needs_ga(items) -> bool:
