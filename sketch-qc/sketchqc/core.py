@@ -979,6 +979,22 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.text((X, yref - R - 1600), f"MẶT CẮT {ring.view_num} – TEKLA GỐC (THAM CHIẾU, KHÔNG ĐO)", 220, 8, layer="TEKLA-GOC")
     # ---------- kiểm chứng chéo (trước khi ghi tiêu đề/cảnh báo lên bản vẽ)
     ev = cross_check(model, getattr(model, "items", []))
+    # đường chéo: tính lại bằng Pythagoras từ ID landing bar, OD đỉnh và chiều cao (độc lập với toạ độ vẽ)
+    dg = math.hypot(model.H, (model.ID_bot_lb + OD) / 2)
+    ev.append({"name": "Đường chéo A15~A18", "value": round(model.diag, 1), "source": "2 điểm góc trên hình chiếu", "check": "Pythagoras từ ID landing bar, OD, chiều cao",
+               "check_value": round(dg, 1), "ok": abs(model.diag - dg) <= 1.0, "note": ""})
+    # dim Tekla có sẵn trên các mặt cắt của section: số nào trùng giá trị (±1 mm) thì ghi lại làm nguồn kiểm
+    tk = tekla_dim_values(getattr(model, "sec_docs", []), {r.view_id for r in model.rings})
+    if tk:
+        nm = 0; miss = []
+        for d_ in sk.json["dims"]:
+            if "p1" not in d_: continue
+            hit = min(tk, key=lambda t: abs(t - d_["value"]))
+            if abs(hit - d_["value"]) <= 1.0: d_["tekla"] = hit; nm += 1
+            else: d_["tekla"] = None; miss.append(d_["name"])
+        tot = nm + len(miss)
+        ev.append({"name": "Dim Tekla trùng giá trị", "value": nm, "source": f"{tot} số đo có vị trí trên sketch", "check": f"{len(tk)} dim Tekla trên mặt cắt " + "+".join(r.view_num for r in model.rings),
+                   "check_value": tot, "ok": None, "note": ("chưa có dim Tekla trùng: " + ", ".join(miss[:8]) + ("…" if len(miss) > 8 else "")) if miss else "mọi số đều có dim Tekla trùng"})
     bad_ev = [e for e in ev if e["ok"] is False]
     for ln in evidence_lines(ev): log(ln)
     if bad_ev: model.warnings.insert(0, "CẦN SOÁT – kiểm chứng chéo lệch: " + "; ".join(f"{e['name']} {e['value']} ≠ {e['check_value']}" for e in bad_ev))
@@ -1106,6 +1122,20 @@ def parse_sections(text: str):
 
 # ----------------------------------------------------------------------------- kiểm chứng chéo (mỗi số đo chính ≥ 2 nguồn độc lập)
 RHO = 7.85e-6   # kg/mm3
+def tekla_dim_values(docs, view_ids) -> list:
+    """Giá trị mm (số trong [ ] hoặc số thuần) của các StraightDimension Tekla thuộc các view cho trước."""
+    out = []; vids = {str(v) for v in view_ids}
+    for d_ in docs or []:
+        for b in d_.blocks:
+            if not b.name.startswith("StraightDimension"): continue
+            if b.name.rsplit(" - ", 1)[-1].strip() not in vids: continue
+            txt = [e.dxf.text.strip() for e in b if e.dxftype() == "TEXT"]
+            br = [t for t in txt if re.fullmatch(r"\[\d+(\.\d+)?\]", t)]
+            for t in br: out.append(float(t.strip("[]")))
+            if not br and not any(("'" in t or '"' in t or "/" in t) for t in txt):
+                out += [float(t) for t in txt if re.fullmatch(r"\d{2,6}(\.\d+)?", t)]
+    return sorted(set(out))
+
 def cross_check(model, pkl_items) -> list:
     """[{name, value, source, check, check_value, ok, note}] – ok=None nếu không có nguồn thứ 2."""
     ev = []
@@ -1204,6 +1234,7 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     items = pkl[key]
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
         m = build_model(key, pkl, sec_docs, ga_get(), log=log)
+        m.sec_docs = sec_docs if isinstance(sec_docs, (list, tuple)) else [sec_docs]
         data = draw_section(m, out_dir, log=log, tpl_dir=tpl_dir)
         for w in m.warnings: log("  ! " + w)
         return data

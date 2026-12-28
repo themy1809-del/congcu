@@ -46,6 +46,8 @@ App dựng sketch đo nghiệm thu QC cho section ống/duct thép từ PKL (xls
 - `sketchqc/ai.py` + nút "Hỏi AI về kết quả…": tuỳ chọn, hỏi đồng ý trước, chỉ gửi nhật ký + evidence dạng chữ tới API Anthropic (model claude-sonnet-5-6), khoá API chỉ giữ trong phiên. CHƯA thử gọi thật (không có khoá).
 - Thiết kế đầy đủ R1–R5 nằm trong Claude Doc "Thiết kế app Sketch QC" (mục Bộ suy luận). Còn lại: dim Tekla có sẵn làm nguồn kiểm, nhận loại cấu kiện bằng hình học, hỏi QC bằng hình, bộ đề kiểm tra lưu trên máy.
 
+- 0.12 (28/12): thêm kiểm đường chéo bằng Pythagoras (ID landing bar, OD, H; ±1) và `tekla_dim_values` – đọc số trong [ ] của block StraightDimension theo view, ghi `tekla` vào từng dim trong JSON + 1 dòng evidence (chỉ thông tin, ok=None). Thực tế VIOLA: Tekla chỉ dim OD và vài kích thước nozzle (4–8 trên 12–33 số) → dim Tekla KHÔNG đủ làm nguồn thứ 2 cho A1–A4, cao, chéo, cao độ gối. Chưa làm: so theo điểm gốc dim, trang "Bảng kiểm chứng" trong PDF, R4.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.
