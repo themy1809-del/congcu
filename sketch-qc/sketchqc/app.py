@@ -61,7 +61,7 @@ class App(tk.Tk):
         ttk.Button(b, text="Hướng dẫn", command=self.help).pack(side="left", padx=6)
         self.prog = ttk.Progressbar(b, mode="indeterminate", length=160); self.prog.pack(side="right")
         self.say(f"{APP} {core.__doc__.splitlines()[1].strip() if core.__doc__ else ''}\n"
-                 "1) Chọn PKL → danh sách section hiện bên trái. 2) Chọn GA và SECTIONS (DXF; DWG cần 'pip install ezdwg').\n"
+                 "1) Chọn PKL → danh sách section hiện bên trái. 2) Chọn GA và SECTIONS – CHỈ FILE .DXF (file DWG: mở AutoCAD, gõ DXFOUT để xuất DXF).\n"
                  "3) Bấm Lưu dự án (ghi nhớ PKL/GA/SECTIONS). Từ đó chỉ cần GÕ SỐ SECTION rồi Enter.\n   Kết quả mỗi section: .dxf (sketch CAD 1:1) + .pdf (mỗi mặt cắt 1 trang, đen trắng) + .json trong thư mục kết quả.\n"
                  "4) Mở web, kéo .scene.json + .json vào để chỉnh nhãn / thêm điểm đo / ghi số đo; lưu .adjust.json vào thư mục kết quả rồi Chạy lại.")
 
@@ -118,6 +118,8 @@ class App(tk.Tk):
         miss = [k for k in sel if k not in self.pkl]
         if miss: return messagebox.showwarning(APP, "PKL không có: " + ", ".join(miss))
         if not (self.v_ga.get() and self.v_sec.get()): return messagebox.showwarning(APP, "Chọn file GA và SECTIONS.")
+        dwg = [os.path.basename(p) for p in [self.v_ga.get()] + self.v_sec.get().split(";") if p.strip().lower().endswith(".dwg")]
+        if dwg: return messagebox.showwarning(APP, "App chỉ đọc file DXF, chưa đọc DWG:\n- " + "\n- ".join(dwg) + "\n\nMở file trong AutoCAD → gõ DXFOUT (hoặc Save As → DXF) → chọn lại file .dxf cho GA và SECTIONS.")
         self.save_cfg(); self.btn.configure(state="disabled"); self.prog.start(12)
         threading.Thread(target=self._work, args=(sel,), daemon=True).start()
 

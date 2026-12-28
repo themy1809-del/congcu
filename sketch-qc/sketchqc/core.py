@@ -935,7 +935,7 @@ def read_any(path):
             import ezdwg
             return ezdwg.read(path).to_ezdxf() if hasattr(ezdwg.read(path), "to_ezdxf") else ezdwg.convert.to_ezdxf(ezdwg.read(path))
         except ImportError:
-            raise SystemExit("Đọc DWG cần 'pip install ezdwg' hoặc xuất DXF từ AutoCAD (DXFOUT) rồi dùng file .dxf")
+            raise ValueError(f"App chưa đọc được file DWG ({os.path.basename(path)}). Mở file trong AutoCAD → gõ DXFOUT (hoặc Save As → DXF) → chọn lại file .dxf")
     return ezdxf.readfile(path)
 
 if __name__ == "__main__":
