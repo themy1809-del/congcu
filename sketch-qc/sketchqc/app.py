@@ -5,7 +5,7 @@ import os, sys, threading, time, json, webbrowser, subprocess, traceback
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-from . import core, __version__
+from . import core, qa, __version__
 
 APP = "Sketch QC"
 HOME = os.path.join(os.path.expanduser("~"), ".sketchqc"); os.makedirs(HOME, exist_ok=True)
@@ -39,7 +39,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"{APP} {__version__} – dựng sketch đo nghiệm thu"); self.geometry("1240x760"); self.minsize(1040, 640); self.configure(bg=BG)
-        self.cache = {}; self.pkl = None; self.rows = {}; self._ai_key = ""; self._last_evidence = []
+        self.cache = {}; self.pkl = None; self.rows = {}; self.base = {}; self._ai_key = ""; self._last_evidence = []
         self.store = json.load(open(CFG, encoding="utf-8")) if os.path.exists(CFG) else {"last": "", "projects": {}}
         cfg = self.store["projects"].get(self.store.get("last", ""), {})
         self.v_prj = tk.StringVar(value=self.store.get("last", "")); self.v_secs = tk.StringVar()
@@ -82,8 +82,8 @@ class App(tk.Tk):
         self.nav = {}
         for key, text in (("load", "1 · Nạp bản vẽ"), ("run", "2 · Dựng sketch")):
             b = self._btn(sb, text, lambda k=key: self.show(k), "side", anchor="w"); b.pack(fill="x", padx=12, pady=(14 if key == "load" else 2, 0)); self.nav[key] = b
-        for text in ("3 · Bộ đề kiểm tra – bản sau", "Lựa chọn đã nhớ – bản sau"):
-            tk.Label(sb, text=text, bg=SIDE, fg="#8494A4", font=(F, 10), anchor="w").pack(fill="x", padx=26, pady=8)
+        self.b_base = self._btn(sb, "3 · Chạy bộ đề", self.run_baseline, "side", anchor="w"); self.b_base.pack(fill="x", padx=12, pady=2)
+        tk.Label(sb, text="Lựa chọn đã nhớ – bản sau", bg=SIDE, fg="#8494A4", font=(F, 10), anchor="w").pack(fill="x", padx=26, pady=8)
         tk.Label(sb, text="Bản vẽ chỉ đọc, không rời máy.\nTrợ lý AI: tắt cho tới khi anh/chị bấm Hỏi AI.", bg=SIDE, fg="#A9B6C3", font=(F, 8), justify="left", wraplength=214).pack(side="bottom", anchor="w", padx=18, pady=16)
         for text, cmd in (("Hướng dẫn", self.help), ("Trình xem / chỉnh (web)", self.open_web), ("Mở thư mục kết quả", lambda: self.open_path(self.v_out.get()))):
             self._btn(sb, text, cmd, "side", anchor="w").pack(side="bottom", fill="x", padx=12, pady=1)
@@ -168,8 +168,9 @@ class App(tk.Tk):
         db = tk.Frame(dc, bg=CARD); db.grid(row=2, column=0, sticky="ew", padx=12, pady=8); db.columnconfigure(0, weight=1); db.columnconfigure(1, weight=1)
         self._btn(db, "Mở PDF", lambda: self.open_result(".pdf")).grid(row=0, column=0, sticky="ew", padx=4, pady=3)
         self._btn(db, "Mở trong AutoCAD", lambda: self.open_result(".dxf")).grid(row=0, column=1, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
-        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self.b_ok = self._btn(db, "Duyệt section này vào bộ đề", self.approve, "ok"); self.b_ok.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=3, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
 
         self.logbox = tk.Frame(pg, bg=BG); self.logbox.columnconfigure(0, weight=1)
         self.log = tk.Text(self.logbox, wrap="word", state="disabled", font=("Consolas", 9), height=9, bg="#FFFFFF", fg=MUTE, relief="flat", highlightthickness=1, highlightbackground=LINE, padx=10, pady=6)
@@ -186,7 +187,7 @@ class App(tk.Tk):
     # ------------------------------------------------------------------ bảng kết quả
     def _set_row(self, k, info):
         self.rows[k] = info
-        vals = (k.replace("SECTION ", ""), info.get("kind", ""), info.get("H", ""), info.get("OD", ""), info.get("n", "") or "", info["status"])
+        vals = (k.replace("SECTION ", ""), info.get("kind", ""), info.get("H", ""), info.get("OD", ""), info.get("n", "") or "", info["status"] + (" · đã duyệt" if k in getattr(self, "base", {}) else ""))
         if self.tree.exists(k): self.tree.item(k, values=vals, tags=(info["status"],))
         else: self.tree.insert("", "end", iid=k, values=vals, tags=(info["status"],))
         c = {s: sum(1 for r in self.rows.values() if r["status"] == s) for s in (ST_OK, ST_WARN, ST_STOP, ST_NONE)}
@@ -262,7 +263,9 @@ class App(tk.Tk):
             self.pkl = core.load_pkl(self.v_pkl.get())
         except Exception as ex:
             return messagebox.showerror(APP, f"Không đọc được PKL:\n{ex}")
-        self.tree.delete(*self.tree.get_children()); self.rows = {}
+        self.tree.delete(*self.tree.get_children()); self.rows = {}; self.base = qa.approved(self.v_out.get())
+        new_ver = bool(self.base) and self.store.get("baseline_checked") != __version__
+        self.b_base.configure(text="3 · Chạy bộ đề" + (f" ({len(self.base)})" if self.base else "") + (" – bản mới!" if new_ver else ""), fg="#FFB454" if new_ver else "#DCE3EA")
         for k in sorted(self.pkl, key=lambda k: (len(k), k)):
             info = {"kind": "", "H": "", "OD": "", "n": "", "status": ST_NONE, "evidence": [], "msg": ""}
             p = self._result_file(k, ".json")
@@ -319,12 +322,53 @@ class App(tk.Tk):
                     self.say(f"✗ {k}: {ex}")
                     info = {"kind": "", "H": "", "OD": "", "n": "", "status": ST_STOP, "evidence": [], "msg": str(ex)}
                 self.after(0, lambda k=k, info=info: (self._set_row(k, info), self.tree.selection_set(k), self.tree.see(k)))
-            self.say("Hoàn tất.")
+            rows = {k: {"status": r["status"], "msg": r.get("msg") or "; ".join(e["name"] for e in r.get("evidence", []) if e.get("ok") is False)} for k, r in self.rows.items()}
+            rp = qa.write_report(rows, self.v_out.get(), __version__, self.v_prj.get())
+            self.say(f"Hoàn tất. Báo cáo cả dự án: {rp}")
         except Exception:
             err = traceback.format_exc(); self.say(err)
             self.after(0, lambda: (self._log_open or self.toggle_log()))
         finally:
             self.after(0, lambda: (self.prog.stop(), self.btn.configure(state="normal")))
+
+    # ------------------------------------------------------------------ bộ đề (số đã duyệt)
+    def approve(self):
+        sel = self.tree.selection()
+        if not sel: return messagebox.showinfo(APP, "Chọn một section trong bảng trước.")
+        k = sel[0]; p = self._result_file(k, ".json"); st = self.rows.get(k, {}).get("status")
+        if st not in (ST_OK, ST_WARN) or not os.path.exists(p): return messagebox.showinfo(APP, "Chỉ duyệt được section đã dựng bằng bản app này (ĐẠT hoặc CẦN SOÁT).")
+        if k in self.base:
+            if messagebox.askyesno(APP, f"{k.title()} đã duyệt ngày {self.base[k].get('approved_at', '')}. Bỏ duyệt?"):
+                qa.unapprove(k, self.v_out.get()); self.base = qa.approved(self.v_out.get()); self._set_row(k, self.rows[k])
+            return
+        extra = "\n\nSection này đang CẦN SOÁT – chỉ duyệt khi anh/chị đã soát các mục lệch." if st == ST_WARN else ""
+        if not messagebox.askyesno(APP, f"Duyệt {k.title()}?\nApp sẽ khoá toàn bộ số đo của sketch này làm số chuẩn; mỗi bản app mới phải dựng lại ra đúng các số đó." + extra): return
+        qa.approve(k, json.load(open(p, encoding="utf-8")), self.v_out.get(), __version__, os.environ.get("USERNAME", ""))
+        self.base = qa.approved(self.v_out.get()); self._set_row(k, self.rows[k]); self.say(f"Đã duyệt {k} vào bộ đề ({len(self.base)} section).")
+
+    def run_baseline(self):
+        if not self.pkl: return messagebox.showwarning(APP, "Nạp PKL trước (bước 1).")
+        self.base = qa.approved(self.v_out.get())
+        if not self.base: return messagebox.showinfo(APP, "Bộ đề chưa có section nào.\nDựng sketch, soát xong thì chọn section và bấm 'Duyệt section này vào bộ đề'.")
+        self.btn.configure(state="disabled"); self.prog.start(12); self.say(f"Chạy bộ đề: dựng lại {len(self.base)} section đã duyệt bằng bản {__version__} …")
+        def work():
+            try:
+                secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]; _ga = {}
+                def ga_get():
+                    if "g" not in _ga: _ga["g"] = core.ga_cached(self.v_ga.get(), os.path.join(HOME, "cache"), log=self.say)
+                    return _ga["g"]
+                res = qa.run_baseline(self.pkl, secs, ga_get, self.v_out.get(), core.run_section, log=self.say)
+                bad = {k: v for k, v in res.items() if v}
+                msg = (f"Bộ đề: {len(res) - len(bad)}/{len(res)} section khớp số đã duyệt." if not bad else
+                       f"Bộ đề TRƯỢT {len(bad)}/{len(res)} section – bản {__version__} ra số khác số đã duyệt:\n\n" + "\n".join(f"{k.title()}: " + "; ".join(v[:3]) for k, v in list(bad.items())[:8])
+                       + "\n\nĐừng dùng bản này cho các section đó; quay lại bản trong thư mục _ban_cu và báo lại.")
+                self.store["baseline_checked"] = __version__; json.dump(self.store, open(CFG, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                self.after(0, lambda: (self.b_base.configure(text=f"3 · Chạy bộ đề ({len(self.base)})", fg="#DCE3EA"), (messagebox.showwarning if bad else messagebox.showinfo)(APP, msg)))
+            except Exception:
+                self.say(traceback.format_exc())
+            finally:
+                self.after(0, lambda: (self.prog.stop(), self.btn.configure(state="normal")))
+        threading.Thread(target=work, daemon=True).start()
 
     # ------------------------------------------------------------------ khác
     def open_path(self, p):

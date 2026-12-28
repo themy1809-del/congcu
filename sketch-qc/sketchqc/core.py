@@ -1321,6 +1321,15 @@ def main(argv=None):
         if not a.ga: raise ValueError("section thân ống (TED) cần file GA (--ga)")
         if "g" not in _ga: _ga["g"] = ga_cached(a.ga); print(f"GA sẵn sàng ({time.time()-t:.1f}s)")
         return _ga["g"]
+    if " ".join(a.section).strip().lower() in ("all", "tat ca", "tất cả"):   # chạy cả dự án + báo cáo + bộ đề (dùng trước mỗi lần phát hành)
+        from . import qa
+        keys = sorted(pkl, key=lambda k: (len(k), k))
+        rows = qa.run_all(keys, pkl, sec_doc, ga_get, a.out, run_section, log=lambda s: print(s) if s[:1] in "✓✗" else None)
+        print("Báo cáo:", qa.write_report(rows, a.out, _ver(), os.path.basename(a.pkl)))
+        if qa.approved(a.out):
+            res = qa.run_baseline(pkl, sec_doc, ga_get, a.out, run_section)
+            print(f"Bộ đề: {sum(1 for v in res.values() if not v)}/{len(res)} khớp số đã duyệt")
+        return
     for key in parse_sections(" ".join(a.section)):
         try:
             if key not in pkl: raise ValueError("không có trong PKL/checklist")
