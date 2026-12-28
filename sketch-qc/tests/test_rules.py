@@ -37,6 +37,8 @@ def test_nozzle_tu_dim():
     ap = {a["axis"]: a for a in find_appendages(boxes, R)}
     assert set(ap) == {"+x", "-x"}
     assert abs(ap["+x"]["face"] - 3879.39) < 0.01 and abs(ap["+x"]["reach"] - 4415.87) < 0.01 and abs(ap["+x"]["body_w"] - 762) < 0.01
+    assert "pad" not in str(ap)
+    pad = find_appendages({"op": [-3766.7, -1170, -3640, 1211]}, R); assert pad == []        # tấm ốp ôm vỏ: không đo
     assert ap["-x"]["face"] is None and abs(ap["-x"]["reach"] - 3782.61) < 0.01      # đối chiếu sketch tay: 3879.3 / 4415.8 / 3782.7 / 762
 
 if __name__ == "__main__":

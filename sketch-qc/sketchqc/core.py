@@ -465,8 +465,10 @@ def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), 
             offset = ((bd[0] + bd[1]) / 2) if bd else ((g["c0"] + g["c1"]) / 2)
             thin = [x for x in m if x[3] - x[2] <= 40 and x[2] > r_shell + 100 and (x[1] - x[0]) >= body_w - 1]
             face = min((x[3] for x in thin), default=None)
-            if face is not None and reach - face < 1: face = None
-            out.append({"axis": axis, "reach": reach, "face": face, "body_w": body_w, "offset": offset,
+            if face is not None and reach - face < 10: reach_dim = face; face = None   # mặt bích ≈ mút ngoài (< 10 mm): chỉ đo 1 lần, tới mặt bích
+            else: reach_dim = reach
+            if body_w > 10 * (reach - r_shell): continue      # tấm ốp/tấm tăng cứng ôm sát vỏ: không phải nozzle/gối, không đo
+            out.append({"axis": axis, "reach": reach, "reach_dim": reach_dim, "face": face, "body_w": body_w, "offset": offset,
                         "b0": bd[0] if bd else g["c0"], "b1": bd[1] if bd else g["c1"], "a_body": bd[3] if bd else reach,
                         "c0": g["c0"], "c1": g["c1"], "pipe": body_w >= 300, "n": len(m), "tops": [x[4] for x in m]})
     return out
@@ -515,13 +517,28 @@ def analyze_appendages(model, log=print):
         e["height"] = e["offset"]
         if mirror is None: e["angle"] = None
         else: e["angle"] = PLAN_AXES[("-x" if e["axis"] == "+x" else "+x") if mirror else e["axis"]]
+    # gối/nozzle ở hướng 0°/180° (quay mặt về người nhìn trên GA): tìm theo chân/thân có cùng bề rộng và cùng độ lệch tim như trên mặt cắt
+    fronts = []
+    inner = {k: b for k, b in gb.items() if b[0] > -R - 400 and b[2] < R + 400 and not ((b[3] - b[1]) >= 1000 and (b[2] - b[0]) >= 1000)}
+    for r in model.rings:
+        for a in r.apps:
+            if a["axis"] not in ("+y", "-y"): continue
+            for b in inner.values():
+                w = b[2] - b[0]; xc = (b[0] + b[2]) / 2; h = b[3] - b[1]
+                if h > 100 and abs(w - a["body_w"]) <= 2 and abs(abs(xc) - abs(a["offset"])) <= 2:
+                    grp = [c for c in inner.values() if (c[3] - c[1]) > 100 and c[1] < b[3] and c[3] > b[1]]
+                    lo = min(c[1] for c in grp); hi = max(c[3] for c in grp)
+                    if not any(abs(f["lo"] - lo) < 1 and abs(f["hi"] - hi) < 1 for f in fronts):
+                        fronts.append({"lo": lo, "hi": hi, "x0": min(c[0] for c in grp), "x1": max(c[2] for c in grp), "angle": a["angle"]})
+                    break
+    model.app_front = fronts
     model.app_elev = sorted(el, key=lambda e: (e["axis"], e["height"]))
     model.ga_mirror = mirror
     n_plan = sum(len(r.apps) for r in model.rings)
     if n_plan or el:
         log(f"  chi tiết nhô ra: {n_plan} cụm trên mặt cắt, {len(el)} cụm trên hình chiếu đứng")
         yz = [a for r in model.rings for a in r.apps if a["axis"] in ("+y", "-y")]
-        if yz: model.warnings.append(f"{len(yz)} cụm nozzle/gối ở hướng 0°/180° không thấy cao độ trên hình chiếu GA — QC đo cao bổ sung")
+        if yz and not fronts: model.warnings.append(f"{len(yz)} cụm nozzle/gối ở hướng 0°/180° không thấy cao độ trên hình chiếu GA — QC đo cao bổ sung")
         if mirror is None and el: model.warnings.append("Không xác định được hướng nhìn hình chiếu GA so với mặt cắt — góc của nozzle trên hình chiếu đứng để trống")
         mid = [r.view_num for r in model.rings[1:-1] if r.apps]
         if mid: model.warnings.append("Vành giữa có nozzle/gối (mặt cắt " + ", ".join(mid) + ") chưa có hình mặt cắt trong sketch — QC bổ sung")
@@ -721,7 +738,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             side = 1 if abs(ap["c1"]) >= abs(ap["c0"]) else -1         # đặt đường dim về phía cụm chiếm nhiều hơn
             cedge = ap["c1"] if side > 0 else ap["c0"]
             lv = 0
-            for key, txt in (("face", "tim → mặt bích"), ("reach", "tim → mút ngoài cùng")):
+            for key, txt in (("face", "tim → mặt bích"), ("reach_dim", "tim → mặt ngoài cùng")):
                 v = ap[key]
                 if v is None: continue
                 lv += 1; cdl = cedge + side * (350 + 400 * lv); n = nm_next()
@@ -788,8 +805,16 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         else:
             sk.label((tL[0] + 650, tL[1] + 600), "A15" if k == 0 else "A16", 0 if k == 0 else 90)
             sk.label((tR[0] - 650, tR[1] + 600), "A17" if k == 0 else "A18", 180 if k == 0 else 270)
-        if k == 0 and el:   # cao tim nozzle/gối tính từ đáy landing bar
+        fronts = getattr(model, "app_front", [])
+        if k == 0 and (el or fronts):   # cao tim nozzle/gối tính từ đáy landing bar
             cnt = {"-x": 0, "+x": 0}
+            for f in fronts:               # gối quay mặt về người nhìn: cao mép dưới và mép trên gối
+                for key, txt in (("lo", "mép dưới"), ("hi", "mép trên")):
+                    cnt["-x"] += 1; xdl = vl - (1900 + extL + 600 * cnt["-x"]); n = nm_next(); h = f[key]
+                    px = vcx + f["x0"]
+                    sk.dim_lin((px, y0), (px, y0 + h), (xdl, y0), 90, n)
+                    sk.label((xdl + 190, y0 + h / 2), n)
+                    app_rows.append([n, f"Cao {txt} gối từ đáy landing bar (gối {f['angle']}°, cao gối {f['hi']-f['lo']:.0f}, tim gối {(f['lo']+f['hi'])/2:.0f})", round(h, 1)])
             for e in el:
                 sgn = -1 if e["axis"] == "-x" else 1; cnt[e["axis"]] += 1
                 edge = vl if sgn < 0 else vr
