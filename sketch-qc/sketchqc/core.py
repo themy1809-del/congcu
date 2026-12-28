@@ -352,7 +352,11 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         if not mine: continue
         # nhãn có mũi tên lệch hẳn khỏi trục thân ống (> 1500 mm) = tấm của NHÁNH (riser), không phải vành thân ống
         xs_ = sorted(l[4] for l in mine); med = xs_[len(xs_) // 2]; sc_ = gr.get("scale") or 100
-        branch = [l for l in mine if abs(l[4] - med) * sc_ > 1500]
+        from . import rules as _r
+        def _sp(l): return _r.special(RULES or _r.DEFAULT, f"{l[0]}{l[1]}")
+        branch = [l for l in mine if _sp(l) in ("nhanh", "nhánh", "bo", "bỏ") or (abs(l[4] - med) * sc_ > rule("nhanh_lech_truc_mm") and _sp(l) not in ("vanh", "vành"))]
+        for l in mine:
+            note("2 GA", f"nhãn {l[0]}{l[1]}~{l[2]}: mũi tên chỉ tại trục {l[3] * sc_:.0f}, lệch ngang {abs(l[4] - med) * sc_:.0f} mm → " + ("TẤM NHÁNH (không phải vành)" + (" theo quy tắc riêng" if _sp(l) else "") if l in branch else "vành thân ống"))
         tl = [l for l in tl if l not in branch]
         gv = dict(gr); gv["labels"] = tl; gv["by_tip"] = True; gv.pop("boxes", None)
         try:
@@ -360,8 +364,12 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         except (ValueError, TypeError) as ex:
             last = ex; continue
         exp = getattr(m, "H_exp", None)
-        if exp and not (-35 <= m.H - exp <= 100): last = ValueError(f"chiều dài đo {m.H:.0f} không khớp PKL {exp}"); continue
+        lo_, hi_ = rule("cao_so_voi_pkl_mm")
+        if exp and not (lo_ <= m.H - exp <= hi_):
+            note("5 đo", f"chiều cao đo trên GA {m.H:.0f} lệch tổng cao tấm PKL {exp} quá khoảng cho phép [{lo_}, {hi_}] → loại cách đặt này"); last = ValueError(f"chiều dài đo {m.H:.0f} không khớp PKL {exp}"); continue
         m.warnings.append("GA vẽ ống nằm ngang: hình chiếu đứng trong sketch đã xoay 90° (trục ống thành phương đứng); BOTTOM = đầu có landing bar")
+        note("3 mặt cắt", "; ".join(f"vành {r.codes[0]}~{r.codes[-1][-4:]} → mặt cắt {r.view_num}" for r in m.rings) + f"; BOTTOM = mặt cắt {m.rings[0].view_num}, TOP = mặt cắt {m.rings[-1].view_num}")
+        note("5 đo", f"cao {m.H:.1f} (tổng tấm PKL {exp}), OD đỉnh {m.OD_top:.1f}, ID landing bar đáy {m.ID_bot_lb:.1f}")
         m.branch = [f"{l[0]}{l[1]}~{l[2]}" for l in branch]
         if branch: m.warnings.append("CẦN SOÁT – section có NHÁNH riser: tấm " + ", ".join(m.branch) + " thuộc nhánh, CHƯA được đo trong sketch này (sketch mới đo thân ống A1–A18)")
         return m
@@ -1164,6 +1172,13 @@ def parse_sections(text: str):
 
 # ----------------------------------------------------------------------------- kiểm chứng chéo (mỗi số đo chính ≥ 2 nguồn độc lập)
 RHO = 7.85e-6   # kg/mm3
+RULES = None      # quy tắc soi đang dùng (rules.load); app/CLI đặt trước khi chạy
+TRACE = []        # các bước suy luận của section đang chạy
+def rule(name):
+    from . import rules as _r
+    return (RULES or _r.DEFAULT).get(name, _r.DEFAULT.get(name))
+def note(step: str, text: str): TRACE.append(f"{step} · {text}")
+
 def tekla_dim_values(docs, view_ids) -> list:
     """Giá trị mm (số trong [ ] hoặc số thuần) của các StraightDimension Tekla thuộc các view cho trước."""
     out = []; vids = {str(v) for v in view_ids}
@@ -1279,23 +1294,52 @@ def cone_notes(items, sec_docs) -> list:
             mk = list(view_marks(d_, ins))
             if not any(norm_code(m) in codes for m in mk): continue
             for m in mk:
-                g = re.search(r"\(\s*(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)\s*\)\s*[xX×]\s*(\d+(?:\.\d+)?)", m)
+                g = re.search(rule("con_ghi_chu"), m)
                 if g:
                     a, b, k = float(g.group(1)), float(g.group(2)), float(g.group(3))
                     out.append((str(view_title(d_, ins)[1]), min(a, b), max(a, b), k))
     return sorted(set(out), key=lambda c: c[1])
 
 def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
+    """Dựng 1 section và ghi lại CÁC BƯỚC SUY LUẬN (trace): vào file .json khi dựng được, vào lỗi (ex.trace) khi dừng."""
+    from . import rules as _r
+    TRACE.clear(); R = RULES or _r.DEFAULT
+    items = pkl.get(key, [])
+    by = {}
+    for i in items: by.setdefault(_r.role(R, i["code"]), []).append(norm_code(str(i["code"])))
+    tên = {"than": "thân", "riser": "riser", "dai": "đai", "manhole": "manhole", "bo": "bỏ khỏi sketch", "nhanh": "nhánh (quy tắc riêng)", "vanh": "vành (quy tắc riêng)", "khac": "chưa có vai trò"}
+    note("1 checklist", f"{len(items)} dòng; " + "; ".join(f"{tên.get(k_, k_)}: {', '.join(sorted(set(v)))}" for k_, v in by.items()))
+    if "khac" in by: note("1 checklist", "mã chưa có vai trò trong quy tắc: " + ", ".join(sorted(set(by["khac"]))) + " → thêm vào 'vai_tro_ma' nếu cần đo")
+    try:
+        d = _run_section(key, pkl, sec_docs, ga_get, out_dir, log=log, tpl_dir=tpl_dir)
+    except Exception as ex:
+        note("7 dừng", str(ex)); ex.trace = list(TRACE); raise
+    if isinstance(d, dict):
+        ev = d.get("evidence") or []
+        note("6 kiểm chứng", f"{sum(1 for e in ev if e.get('ok'))} mục khớp, {sum(1 for e in ev if e.get('ok') is False)} mục lệch" + ("".join(f"; LỆCH {e['name']}" for e in ev if e.get("ok") is False)))
+        d["trace"] = list(TRACE)
+        jp = os.path.join(out_dir, f"SKETCH_{key.replace(' ', '_')}.json")
+        if os.path.exists(jp):
+            try:
+                jd = json.load(open(jp, encoding="utf-8")); jd["trace"] = d["trace"]; json.dump(jd, open(jp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            except Exception: pass
+    return d
+
+def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     """Chọn mẫu đo theo mã cấu kiện trong section: có TED → thân ống (cần GA); không TED, có RSD → vành riser; khác → báo chưa có mẫu."""
     from . import ring
     items = pkl[key]
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
         cones = cone_notes(items, sec_docs)
+        note("4 ghi chú", ("đoạn CÔN: " + "; ".join(f"mặt cắt {t} Ø{a:g}→Ø{b:g} dày {k:g}" for t, a, b, k in cones)) if cones else "không có ghi chú Ø(AxB) → ống thẳng, dùng mẫu thân ống A1–A18")
         if cones:   # đoạn côn: 2 đầu khác đường kính → mẫu thân ống thẳng sẽ đo sai, không dựng
             raise ValueError("đoạn CÔN theo ghi chú Tekla: " + "; ".join(f"mặt cắt {t}: Ø{a:g}→Ø{b:g}, dày {k:g}" for t, a, b, k in cones)
                              + " — chưa có mẫu đo côn (cần người dùng chốt cách đo), app không dựng theo mẫu ống thẳng")
         m = build_model(key, pkl, sec_docs, ga_get(), log=log)
         m.sec_docs = sec_docs if isinstance(sec_docs, (list, tuple)) else [sec_docs]
+        if not any(t.startswith("3 mặt cắt") for t in TRACE):
+            note("3 mặt cắt", "; ".join(f"vành {r.codes[0]}~{r.codes[-1][-4:]} → mặt cắt {r.view_num}" for r in m.rings) + f"; BOTTOM = mặt cắt {m.rings[0].view_num}, TOP = mặt cắt {m.rings[-1].view_num}")
+            note("5 đo", f"cao {m.H:.1f}, OD đỉnh {m.OD_top:.1f}, ID landing bar đáy {m.ID_bot_lb:.1f}")
         data = draw_section(m, out_dir, log=log, tpl_dir=tpl_dir)
         for w in m.warnings: log("  ! " + w)
         return data

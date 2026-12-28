@@ -63,6 +63,13 @@ Kết quả: GREGORY 3, 5, 7, 9, 13, 15, 17, 18 DỰNG ĐƯỢC thân ống (đ�
 - Sửa theo NHÓM nguyên nhân (xem `BAO_CAO_DU_AN.txt` do `qa.write_report` ghi vào thư mục kết quả sau mỗi lần chạy trong app), nhóm nhiều section trước: vành riser nhiều mã RSD (11), đoạn côn (8, chờ cách đo), nhánh riser (8 đang cần soát, chờ cách đo), Section 1, 11, 17A.
 - `sketchqc/qa.py`: `approve` (nút "Duyệt section này vào bộ đề" – khoá mọi số đo vào `<kết quả>/_da_duyet/`, trên máy QC, không lên GitHub), `run_baseline` (nút "3 · Chạy bộ đề" – dựng lại section đã duyệt, lệch ≥ 0.5 mm / đổi số điểm đo = TRƯỢT), app nhắc chạy khi mở bản mới. Đã thử trong xvfb: duyệt VIOLA 28, 29 → bộ đề 2/2 khớp.
 
+## 0.16 (28/12) – quy tắc soi nạp được + các bước suy luận
+- `sketchqc/rules.py`: quy tắc mặc định + file `<kết quả>/quy_tac.json` của từng dự án (vai trò theo chữ đầu mã, `ma_rieng` cho từng mã/dãy mã: nhanh | vanh | bo, ngưỡng lệch trục của nhánh, mẫu ghi chú côn, khoảng cao so với PKL). `core.RULES` đặt trước khi chạy. Nút "Dạy app: mã này là…" và "Mở file quy tắc" trong app.
+- `core.run_section` bọc `_run_section`, ghi `TRACE` (các bước 1 checklist → 2 GA → 3 mặt cắt → 4 ghi chú → 5 đo → 6 kiểm chứng → 7 dừng) vào `trace` của .json hoặc `ex.trace`; app hiện trong khung chi tiết. Đã thử: dạy sai 1 mã thì kết quả đổi theo.
+- CHƯA tham số hoá hết: nhiều chỗ trong core vẫn viết cứng "TED"/"RSD" (dự án có mã thân khác TED chưa chạy được chỉ bằng sửa quy_tac.json).
+- Chạy cả dự án trước phát hành: GREGORY giữ nguyên 1 đạt / 12 cần soát / 22 dừng; VIOLA 27–31 5 đạt.
+- Người dùng muốn app "xuất hết, không vướng": đường đi là thêm MẪU ĐO cho từng loại (côn, nhánh riser cắt lượn, cụm riser Ø2126 có đoạn chuyển tiếp) — mỗi loại cần 1 sketch tay mẫu hoặc cách đo do người dùng chốt.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.

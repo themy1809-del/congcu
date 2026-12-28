@@ -5,7 +5,7 @@ import os, sys, threading, time, json, webbrowser, subprocess, traceback
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-from . import core, qa, __version__
+from . import core, qa, rules, __version__
 
 APP = "Sketch QC"
 HOME = os.path.join(os.path.expanduser("~"), ".sketchqc"); os.makedirs(HOME, exist_ok=True)
@@ -33,7 +33,7 @@ def summarize(data):
     else: st = ST_WARN if any(e.get("ok") is False for e in ev) else ST_OK
     kind = "Vành riser" if data.get("template") else ("Thân ống có nozzle/gối" if data.get("appendage_dims") else "Thân ống thẳng")
     od = data.get("OD_top", data.get("OD"))
-    return {"kind": kind, "H": fmt(data.get("H")), "OD": fmt(od), "n": len(data.get("dims", [])), "status": st, "evidence": ev or [], "msg": ""}
+    return {"kind": kind, "H": fmt(data.get("H")), "OD": fmt(od), "n": len(data.get("dims", [])), "status": st, "evidence": ev or [], "msg": "", "trace": data.get("trace", [])}
 
 class App(tk.Tk):
     def __init__(self):
@@ -169,8 +169,10 @@ class App(tk.Tk):
         self._btn(db, "Mở PDF", lambda: self.open_result(".pdf")).grid(row=0, column=0, sticky="ew", padx=4, pady=3)
         self._btn(db, "Mở trong AutoCAD", lambda: self.open_result(".dxf")).grid(row=0, column=1, sticky="ew", padx=4, pady=3)
         self.b_ok = self._btn(db, "Duyệt section này vào bộ đề", self.approve, "ok"); self.b_ok.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
-        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=3, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Dạy app: mã này là…", self.teach).grid(row=2, column=0, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Mở file quy tắc", self.open_rules).grid(row=2, column=1, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=4, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=5, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
 
         self.logbox = tk.Frame(pg, bg=BG); self.logbox.columnconfigure(0, weight=1)
         self.log = tk.Text(self.logbox, wrap="word", state="disabled", font=("Consolas", 9), height=9, bg="#FFFFFF", fg=MUTE, relief="flat", highlightthickness=1, highlightbackground=LINE, padx=10, pady=6)
@@ -217,6 +219,9 @@ class App(tk.Tk):
                 word, tag = (("khớp", "ok") if e["ok"] else ("LỆCH", "bad")) if e.get("ok") is not None else ("thông tin", "ok")
                 t.insert("end", f"    {e['check']}: {fmt(e['check_value'])} · {word}\n", tag)
             if e.get("note"): t.insert("end", f"    {e['note']}\n", "ok")
+        if info.get("trace"):
+            t.insert("end", "\nCÁC BƯỚC SUY LUẬN CỦA APP\n", "name")
+            for line in info["trace"]: t.insert("end", line + "\n", "bad" if line.startswith("7 dừng") else "ok")
         t.configure(state="disabled")
 
     def open_result(self, ext):
@@ -309,6 +314,8 @@ class App(tk.Tk):
         try:
             secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]
             os.makedirs(self.v_out.get(), exist_ok=True); tpl = self.v_tpl.get() or None
+            core.RULES = rules.load(self.v_out.get())
+            if core.RULES.get("_loi"): self.say("! " + core.RULES["_loi"])
             _ga = {}
             def ga_get():
                 if not self.v_ga.get(): raise ValueError("section thân ống (TED) cần file GA — chọn file GA ở bước 1")
@@ -320,7 +327,7 @@ class App(tk.Tk):
                     info = summarize(d_ or {})
                 except Exception as ex:
                     self.say(f"✗ {k}: {ex}")
-                    info = {"kind": "", "H": "", "OD": "", "n": "", "status": ST_STOP, "evidence": [], "msg": str(ex)}
+                    info = {"kind": "", "H": "", "OD": "", "n": "", "status": ST_STOP, "evidence": [], "msg": str(ex), "trace": getattr(ex, "trace", [])}
                 self.after(0, lambda k=k, info=info: (self._set_row(k, info), self.tree.selection_set(k), self.tree.see(k)))
             rows = {k: {"status": r["status"], "msg": r.get("msg") or "; ".join(e["name"] for e in r.get("evidence", []) if e.get("ok") is False)} for k, r in self.rows.items()}
             rp = qa.write_report(rows, self.v_out.get(), __version__, self.v_prj.get())
@@ -330,6 +337,24 @@ class App(tk.Tk):
             self.after(0, lambda: (self._log_open or self.toggle_log()))
         finally:
             self.after(0, lambda: (self.prog.stop(), self.btn.configure(state="normal")))
+
+    # ------------------------------------------------------------------ quy tắc soi (QC dạy app)
+    def open_rules(self):
+        p = rules.ensure_file(self.v_out.get())
+        if sys.platform.startswith("win"): os.startfile(p)
+        else: self.say(f"File quy tắc: {p}")
+
+    def teach(self):
+        """QC sửa cách app hiểu 1 mã: tấm nhánh / vành thân ống / bỏ khỏi sketch. Ghi vào quy_tac.json của dự án, áp dụng cho mọi lần dựng sau."""
+        from tkinter import simpledialog
+        code = simpledialog.askstring(APP, "Mã (hoặc dãy mã) cần dạy app, vd TED7509 hoặc TED7509-7510:")
+        if not code: return
+        r = simpledialog.askstring(APP, f"{code.strip().upper()} là gì? Gõ 1 chữ:\n  nhanh = tấm của nhánh, không phải vành thân ống\n  vanh  = vành thân ống\n  bo    = không đưa vào sketch")
+        r = {"nhánh": "nhanh", "vành": "vanh", "bỏ": "bo"}.get((r or "").strip().lower(), (r or "").strip().lower())
+        if r not in ("nhanh", "vanh", "bo"): return messagebox.showinfo(APP, "Chỉ nhận: nhanh, vanh hoặc bo.")
+        rules.add_special(self.v_out.get(), code, r)
+        self.say(f"Đã ghi quy tắc: {code.strip().upper()} = {r} (file quy_tac.json trong thư mục kết quả). Dựng lại section để áp dụng.")
+        messagebox.showinfo(APP, f"Đã ghi: {code.strip().upper()} = {r}.\nDựng lại section để áp dụng. Quy tắc này dùng cho mọi lần dựng sau của dự án.")
 
     # ------------------------------------------------------------------ bộ đề (số đã duyệt)
     def approve(self):
@@ -353,7 +378,7 @@ class App(tk.Tk):
         self.btn.configure(state="disabled"); self.prog.start(12); self.say(f"Chạy bộ đề: dựng lại {len(self.base)} section đã duyệt bằng bản {__version__} …")
         def work():
             try:
-                secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]; _ga = {}
+                secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]; _ga = {}; core.RULES = rules.load(self.v_out.get())
                 def ga_get():
                     if "g" not in _ga: _ga["g"] = core.ga_cached(self.v_ga.get(), os.path.join(HOME, "cache"), log=self.say)
                     return _ga["g"]
