@@ -700,6 +700,11 @@ class Sketch:
             t = self.text(T(x, y), s, h * scale, 256, "ARIAL-QC", layer, rot, "LEFT")
             if kind == "Mark": t.dxf.width = 0.8      # chữ mark Tekla hẹp hơn Arial → ép bề rộng để nằm gọn trong ô
 
+def _ver():
+    try:
+        from . import __version__ as v; return v
+    except Exception: return "?"
+
 def signature(model: SectionModel) -> str:
     return f"{len(model.rings)}v-{'nozzle' if model.complex else 'simple'}-OD{round(model.OD_top)}"
 
@@ -883,7 +888,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     codes = ", ".join(c for r in model.rings for c in r.codes)
     title = (f"{model.name} = MẶT CẮT BOTTOM {rb.view_num} + TOP {rt.view_num} | {codes} | TỈ LỆ 1:1 | "
              f"A1~A4 ID landing bar đáy ({model.ID_bot_lb:.1f}), A5~A8 OD đỉnh ({OD:.1f}), A9/A10 chu vi, "
-             f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.0f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ")
+             f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.0f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ | Sketch QC v{_ver()}")
     mt = sk.msp.add_mtext(title, dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 160, "width": 3 * OD + 2 * gap, "style": "ARIAL-BOLD"})
     mt.set_location((Cb[0] - R, yref + R + 1500))
     guide = ("QC VẼ THÊM ĐIỂM ĐO: DIM (style SKETCH-QC đã hiện hành, 1 đơn vị = 1 mm, không đổi DIMSCALE/DIMLFAC) → chèn block NHAN_QC (1 ô) "
