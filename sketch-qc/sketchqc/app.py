@@ -61,7 +61,7 @@ class App(tk.Tk):
         ttk.Button(b, text="Hướng dẫn", command=self.help).pack(side="left", padx=6)
         self.prog = ttk.Progressbar(b, mode="indeterminate", length=160); self.prog.pack(side="right")
         self.say(f"{APP} {core.__doc__.splitlines()[1].strip() if core.__doc__ else ''}\n"
-                 "1) Chọn PKL → danh sách section hiện bên trái. 2) Chọn GA và SECTIONS – CHỈ FILE .DXF (file DWG: mở AutoCAD, gõ DXFOUT để xuất DXF).\n"
+                 "1) Chọn PKL → danh sách section hiện bên trái. 2) Chọn GA và SECTIONS – file .DXF hoặc .DWG (DWG: app tự đổi bằng AutoCAD cài trên máy, lần đầu hơi lâu).\n"
                  "3) Bấm Lưu dự án (ghi nhớ PKL/GA/SECTIONS). Từ đó chỉ cần GÕ SỐ SECTION rồi Enter.\n   Kết quả mỗi section: .dxf (sketch CAD 1:1) + .pdf (mỗi mặt cắt 1 trang, đen trắng) + .json trong thư mục kết quả.\n"
                  "4) Mở web, kéo .scene.json + .json vào để chỉnh nhãn / thêm điểm đo / ghi số đo; lưu .adjust.json vào thư mục kết quả rồi Chạy lại.")
 
@@ -108,7 +108,7 @@ class App(tk.Tk):
         """đọc DXF/DWG 1 lần, dùng lại cho các lần chạy sau"""
         key = (path, os.path.getmtime(path))
         if key not in self.cache:
-            t = time.time(); self.say(f"Đang đọc {os.path.basename(path)} …"); self.cache[key] = core.read_any(path); self.say(f"  xong ({time.time()-t:.0f}s)")
+            t = time.time(); self.say(f"Đang đọc {os.path.basename(path)} …"); self.cache[key] = core.read_any(path, self.say); self.say(f"  xong ({time.time()-t:.0f}s)")
         return self.cache[key]
 
     def run(self):
@@ -117,9 +117,10 @@ class App(tk.Tk):
         if not sel: return messagebox.showwarning(APP, "Gõ số section (vd 30) hoặc chọn trong danh sách.")
         miss = [k for k in sel if k not in self.pkl]
         if miss: return messagebox.showwarning(APP, "PKL không có: " + ", ".join(miss))
-        if not self.v_sec.get(): return messagebox.showwarning(APP, "Chọn các tờ SECTIONS (.dxf). File GA chỉ cần cho section thân ống (TED).")
+        if not self.v_sec.get(): return messagebox.showwarning(APP, "Chọn các tờ SECTIONS (.dxf hoặc .dwg). File GA chỉ cần cho section thân ống (TED).")
         dwg = [os.path.basename(p) for p in [self.v_ga.get()] + self.v_sec.get().split(";") if p.strip().lower().endswith(".dwg")]
-        if dwg: return messagebox.showwarning(APP, "App chỉ đọc file DXF, chưa đọc DWG:\n- " + "\n- ".join(dwg) + "\n\nMở file trong AutoCAD → gõ DXFOUT (hoặc Save As → DXF) → chọn lại file .dxf cho GA và SECTIONS.")
+        if dwg and not core.find_accoreconsole():
+            return messagebox.showwarning(APP, "Máy này không có AutoCAD nên app không tự đổi được DWG:\n- " + "\n- ".join(dwg) + "\n\nXuất DXF (lệnh DXFOUT) trên máy có AutoCAD rồi chọn lại file .dxf.")
         self.save_cfg(); self.btn.configure(state="disabled"); self.prog.start(12)
         threading.Thread(target=self._work, args=(sel,), daemon=True).start()
 
@@ -129,7 +130,7 @@ class App(tk.Tk):
             os.makedirs(self.v_out.get(), exist_ok=True); tpl = self.v_tpl.get() or None
             _ga = {}
             def ga_get():
-                if not self.v_ga.get(): raise ValueError("section thân ống (TED) cần file GA — chọn file GA .dxf")
+                if not self.v_ga.get(): raise ValueError("section thân ống (TED) cần file GA — chọn file GA")
                 if "g" not in _ga: _ga["g"] = core.ga_cached(self.v_ga.get(), os.path.join(HOME, "cache"), log=self.say)
                 return _ga["g"]
             for k in sel:

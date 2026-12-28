@@ -230,7 +230,7 @@ def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
             log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g}
         except Exception: pass
     t = time.time(); log(f"GA: đọc lần đầu {os.path.basename(path)} (lần sau sẽ nhanh)…")
-    ga = analyze_ga(read_any(path))
+    ga = analyze_ga(read_any(path, log))
     pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
     log(f"GA: xong ({time.time()-t:.0f}s), đã ghi nhớ"); return ga
 
@@ -1095,14 +1095,48 @@ def main(argv=None):
         except Exception as ex:
             print(f"✗ {key}: {ex}")
 
-def read_any(path):
-    """DXF đọc bằng ezdxf; DWG đọc bằng ezdwg (nếu cài) → chuyển sang ezdxf"""
-    if path.lower().endswith(".dwg"):
+def find_accoreconsole():
+    """AutoCAD Core Console (đi kèm AutoCAD/AutoCAD LT bản đầy đủ) – dùng để tự đổi DWG → DXF."""
+    import glob
+    hits = []
+    for root in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", r"C:\Program Files")):
+        hits += glob.glob(os.path.join(root, "Autodesk", "AutoCAD*", "accoreconsole.exe"))
+    return sorted(set(hits))[-1] if hits else None
+
+def dwg_to_dxf(path: str, log=print) -> str:
+    """Đổi DWG → DXF bằng AutoCAD cài trên máy (chạy ngầm, không mở cửa sổ). Kết quả ghi nhớ trong ~/.sketchqc/dxf theo ngày sửa file."""
+    import hashlib, shutil, subprocess, tempfile
+    cache = os.path.join(os.path.expanduser("~"), ".sketchqc", "dxf"); os.makedirs(cache, exist_ok=True)
+    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}".encode()).hexdigest()
+    out = os.path.join(cache, key + ".dxf")
+    if os.path.exists(out) and os.path.getsize(out) > 1000: return out
+    exe = find_accoreconsole()
+    if not exe:
+        raise ValueError(f"Chưa đọc được file DWG ({os.path.basename(path)}): máy này không có AutoCAD (accoreconsole.exe). Mở file trong AutoCAD → gõ DXFOUT → chọn lại file .dxf")
+    log(f"Đổi DWG → DXF bằng AutoCAD (chạy ngầm): {os.path.basename(path)} …")
+    tmp = tempfile.mkdtemp(prefix="sqc_")           # đường dẫn không dấu, không khoảng trắng
+    try:
+        src = os.path.join(tmp, "in.dwg"); dst = os.path.join(tmp, "out.dxf"); scr = os.path.join(tmp, "run.scr")
+        shutil.copyfile(path, src)                  # không đụng file gốc
+        with open(scr, "w", encoding="ascii") as f:
+            f.write("FILEDIA\n0\n_DXFOUT\n\"" + dst.replace("\\", "/") + "\"\n_V\n2013\n16\n")
         try:
-            import ezdwg
-            return ezdwg.read(path).to_ezdxf() if hasattr(ezdwg.read(path), "to_ezdxf") else ezdwg.convert.to_ezdxf(ezdwg.read(path))
-        except ImportError:
-            raise ValueError(f"App chưa đọc được file DWG ({os.path.basename(path)}). Mở file trong AutoCAD → gõ DXFOUT (hoặc Save As → DXF) → chọn lại file .dxf")
+            r = subprocess.run([exe, "/i", src, "/s", scr, "/l", "en-US"], capture_output=True, timeout=900,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except subprocess.TimeoutExpired:
+            raise ValueError(f"AutoCAD đổi {os.path.basename(path)} quá 15 phút, đã dừng. Xuất DXF bằng tay (DXFOUT) rồi nạp file .dxf")
+        if not os.path.exists(dst) or os.path.getsize(dst) < 1000:
+            tail = (r.stdout or b"").decode("utf-16-le", "ignore")[-300:] or (r.stdout or b"").decode("latin-1", "ignore")[-300:]
+            raise ValueError(f"AutoCAD không xuất được DXF từ {os.path.basename(path)}. Xuất bằng tay (DXFOUT) rồi nạp file .dxf. Chi tiết: {tail.strip()[-200:]}")
+        shutil.move(dst, out)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    log("  xong, đã ghi nhớ (lần sau không phải đổi lại)")
+    return out
+
+def read_any(path, log=print):
+    """DXF đọc thẳng; DWG tự đổi sang DXF bằng AutoCAD trên máy rồi đọc."""
+    if path.lower().endswith(".dwg"): path = dwg_to_dxf(path, log)
     return ezdxf.readfile(path)
 
 if __name__ == "__main__":
