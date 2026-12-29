@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Mẫu đo ỐNG CÓ ĐẦU CẮT XIÊN 45° nối ống ngang (nozzle và gối trên thân) – theo sketch mẫu của người dùng.
 A1–A4 ID và A5–A8 OD hai đầu, A9/A10 chu vi; từ A11 đo trên 1 hình chiếu đứng: A11 dài tổng tới mép xa ống ngang, A12 tới tim ống ngang, A13 tới mép gần,
-A14 chéo mép ống → mép gần của miệng ống ngang, A15 chéo tim → tim, A16 từ mép ống tới miệng ống ngang, A17 miệng ống ngang → mép nozzle, A18 tim → mặt bích nozzle,
+A14 chéo mép ống → mép gần của miệng ống ngang, A15 chéo tim → tim, A16 từ mép ống tới miệng ống ngang, A17 mặt trong gân tăng cứng gần miệng ống ngang → mép nozzle, A18 tim → mặt bích nozzle,
 A19 rộng nozzle, A20 đầu ống → tim gối thứ nhất, A21 khoảng cách hai gối.
 Mọi số đo trên GA đang nạp (gối và nozzle có thể dời giữa các revision nên KHÔNG dùng số cố định)."""
 import os, re, json, math
@@ -80,11 +80,14 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None):
     if noz:
         W = max([w for w, _ in noz if sum(1 for q, _ in noz if abs(q - w) <= 1) >= 2] or [w for w, _ in noz]); body = [e for w, e in noz if abs(w - W) <= 1]
         lo, hi = min(e[2] for e in body), max(e[3] for e in body)
-        m["noz"] = {"w": hi - lo, "face": max(e[1] for e in body) - m["axis"], "lo": lo, "hi": hi, "u": max(e[1] for e in body), "gap": m["mouth"] - hi}
+        m["noz"] = {"w": hi - lo, "face": max(e[1] for e in body) - m["axis"], "lo": lo, "hi": hi, "u": max(e[1] for e in body)}
+        # sketch mẫu đo từ mặt trong GÂN TĂNG CỨNG gần miệng ống ngang tới mép nozzle; không có gân thì đo từ miệng ống
+        rib = [e[2] for e in ext.values() if e[1] - e[0] >= D + 60 and e[3] - e[2] <= 40 and hi < e[2] and e[3] < m["mouth"] - 50]
+        m["noz"]["ref"] = max(rib) if rib else m["mouth"]; m["noz"]["gap"] = m["noz"]["ref"] - hi; m["noz"]["ref_name"] = "Mặt trong gân tăng cứng" if rib else "Miệng ống ngang"
     m["rows"] = [("A11", "Dài tổng: đầu ống → mép xa ống ngang", m["far"]), ("A12", "Đầu ống → tim ống ngang", m["axis"]), ("A13", "Đầu ống → mép gần ống ngang", m["near"]),
                  ("A14", "Chéo: mép ngoài đầu ống → mép gần miệng ống ngang", math.hypot(m["near"], m["A16"])),
                  ("A15", "Chéo: tim đầu ống → tim miệng ống ngang", math.hypot(m["axis"], m["mouth"] - (me[0] + me[1]) / 2)), ("A16", "Mép ngoài ống → miệng ống ngang", m["A16"])]
-    if noz: m["rows"] += [("A17", "Miệng ống ngang → mép nozzle", m["noz"]["gap"]), ("A18", "Tim ống ngang → mặt bích nozzle", m["noz"]["face"]), ("A19", "Bề rộng thân nozzle", m["noz"]["w"])]
+    if noz: m["rows"] += [("A17", m["noz"]["ref_name"] + " → mép nozzle", m["noz"]["gap"]), ("A18", "Tim ống ngang → mặt bích nozzle", m["noz"]["face"]), ("A19", "Bề rộng thân nozzle", m["noz"]["w"])]
     if m["sup"]: m["rows"].append(("A20" if noz else "A17", "Đầu ống → tim gối thứ nhất", m["sup"][0]))
     for k in range(1, len(m["sup"])): m["rows"].append((f"A{int(m['rows'][-1][0][1:]) + 1}", f"Tim gối {k} → tim gối {k + 1}", m["sup"][k] - m["sup"][k - 1]))
     note("4 mẫu", f"ống Ø{D:g} cắt xiên 45° (vành elip {E:g}); số đo lấy trên GA tỷ lệ 1:{S:g}")
@@ -145,7 +148,7 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
     sk.line(P(m["axis"], mo + 100), P(m["axis"], lo - 200), color=8); sk.line(P(-100, ctr), P(m["far"] + 200, ctr), color=8)
     if m.get("noz"):
         z = m["noz"]; un = m["far"] + 250
-        vertd("A17", z["hi"], mo, z["u"] - 100, m["far"], z["u"] + 550); horiz("A18", m["axis"], z["u"], z["hi"], z["hi"], z["hi"] + 260); vertd("A19", z["lo"], z["hi"], z["u"], z["u"], z["u"] + 1150)
+        vertd("A17", z["hi"], z["ref"], z["u"] - 100, m["far"] + 100, z["u"] + 550); horiz("A18", m["axis"], z["u"], z["hi"], z["hi"], z["hi"] + 260); vertd("A19", z["lo"], z["hi"], z["u"], z["u"], z["u"] + 1150)
     names = [n for n, tx, _ in m["rows"] if "gối" in tx]; prev = 0
     for n, u in zip(names, m["sup"]): horiz(n, prev, u, lo if prev == 0 else lo - 150, lo - 150, lo - 800); prev = u
     top = oy + mo + 1900
