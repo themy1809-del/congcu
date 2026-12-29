@@ -721,15 +721,25 @@ def analyze_appendages(model, log=print):
     for r in model.rings:
         for a in r.apps:
             if a["axis"] not in ("+y", "-y"): continue
+            cir = [b for b in gb.values() if a["pipe"] and abs((b[2] - b[0]) - (b[3] - b[1])) <= 12 and abs((b[2] - b[0]) - a["body_w"]) <= 12 and abs(abs(b[0] + b[2]) / 2 - abs(a["offset"])) <= 3]
+            if cir:     # bình/nozzle tròn nhìn chính diện: đo cao TIM, không phải mép gối
+                hc = (cir[0][1] + cir[0][3]) / 2
+                if not any(f.get("hc") is not None and abs(f["hc"] - hc) < 5 for f in fronts): fronts.append({"hc": hc, "x0": (cir[0][0] + cir[0][2]) / 2, "angle": a["angle"], "body_w": a["body_w"]})
+                continue
             for b in inner.values():
                 w = b[2] - b[0]; xc = (b[0] + b[2]) / 2; h = b[3] - b[1]
                 if h > 100 and abs(w - a["body_w"]) <= 2 and abs(abs(xc) - abs(a["offset"])) <= 2:
                     grp = [c for c in inner.values() if (c[3] - c[1]) > 100 and c[1] < b[3] and c[3] > b[1]]
                     lo = min(c[1] for c in grp); hi = max(c[3] for c in grp)
-                    if not any(abs(f["lo"] - lo) < 1 and abs(f["hi"] - hi) < 1 for f in fronts):
+                    if not any(abs(f.get("lo", 1e9) - lo) < 1 and abs(f.get("hi", 1e9) - hi) < 1 for f in fronts):
                         fronts.append({"lo": lo, "hi": hi, "x0": min(c[0] for c in grp), "x1": max(c[2] for c in grp), "angle": a["angle"]})
                     break
     model.app_front = fronts
+    for f in fronts:    # 1 bình/nozzle tròn nằm trên mối nối, hiện ở cả 2 mặt cắt: chỉ đo 1 lần, ở mặt cắt thấy đủ tầm vươn
+        if f.get("hc") is None: continue
+        dup = sorted([(a["reach"], r, a) for r in model.rings for a in r.apps if a["axis"] in ("+y", "-y") and a["angle"] == f["angle"] and abs(a["body_w"] - f["body_w"]) <= 3], key=lambda t: -t[0])
+        if sum(1 for q in fronts if q.get("hc") is not None and q["angle"] == f["angle"]) == 1:
+            for _, r, a in dup[1:]: r.apps = [q for q in r.apps if q is not a]
     model.app_elev = sorted(el, key=lambda e: (e["axis"], e["height"]))
     model.ga_mirror = mirror
     n_plan = sum(len(r.apps) for r in model.rings)
@@ -940,6 +950,10 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             where = f"mặt cắt {ring.view_num}, {ap['angle']}°"
             plan_ext[id(ring)] = max(plan_ext[id(ring)], ap["reach"] - R)
             side = 1 if abs(ap["c1"]) >= abs(ap["c0"]) else -1         # đặt đường dim về phía cụm chiếm nhiều hơn
+            if not horiz:    # nozzle/gối 0°/180°: đường dim đứng đặt về phía KHÔNG có cụm 90°/270° để số không đè nhau
+                busy = {q["axis"] for q in ring.apps if q["axis"] in ("+x", "-x")}
+                if len(busy) == 1:
+                    want = "-x" if "+x" in busy else "+x"; side = 1 if (ac_xy(ax, 0, 1)[0] > 0) == (want == "+x") else -1
             cedge = ap["c1"] if side > 0 else ap["c0"]
             lv = 0
             for key, txt in (("face", "tim → mặt bích"), ("reach_dim", "tim → mặt ngoài cùng")):
@@ -1011,9 +1025,18 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             sk.label((tL[0] + 650, tL[1] + 600), "A15" if k == 0 else "A16", 0 if k == 0 else 90)
             sk.label((tR[0] - 650, tR[1] + 600), "A17" if k == 0 else "A18", 180 if k == 0 else 270)
         fronts = getattr(model, "app_front", [])
-        if k == 0 and (el or fronts):   # cao tim nozzle/gối tính từ đáy landing bar
+        from . import side as _side
+        sv = _side.find(model, getattr(model, "sec_docs", None)) if k == 0 else None; model.side = sv
+        if sv:      # có hình cạnh → mọi cao độ nozzle/gối đo ở đó, hình A chỉ giữ A11~A18
+            hc = [f["hc"] for f in fronts if f.get("hc") is not None and f["angle"] == sv["pot"]["angle"]]
+            sv["front_h"] = hc[0] if len(hc) == 1 else None
+        if k == 0 and (el or fronts) and not sv:   # cao tim nozzle/gối tính từ đáy landing bar
             cnt = {"-x": 0, "+x": 0}
-            for f in fronts:               # gối quay mặt về người nhìn: cao mép dưới và mép trên gối
+            for f in [q for q in fronts if q.get("hc") is not None]:
+                cnt["-x"] += 1; xdl = vl - (1900 + extL + 600 * cnt["-x"]); n = nm_next(); h = f["hc"]
+                sk.dim_lin((vcx + f["x0"], y0), (vcx + f["x0"], y0 + h), (xdl, y0), 90, n); sk.label((xdl + 190, y0 + h / 2), n)
+                app_rows.append([n, f"Cao tim bình/nozzle Ø{f['body_w']:.0f} hướng {f['angle']}° từ đáy landing bar", round(h, 1)])
+            for f in [q for q in fronts if q.get("hc") is None]:               # gối quay mặt về người nhìn: cao mép dưới và mép trên gối
                 for key, txt in (("lo", "mép dưới"), ("hi", "mép trên")):
                     cnt["-x"] += 1; xdl = vl - (1900 + extL + 600 * cnt["-x"]); n = nm_next(); h = f[key]
                     px = vcx + f["x0"]
@@ -1031,6 +1054,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 app_rows.append([n, f"Cao tim từ đáy landing bar ({kind}, tim → mút {e['reach']:.1f}" + (f", {e['angle']}°" if e["angle"] is not None else "") + ")", round(h, 1)])
             elev_ext = (1900 + extL + 600 * cnt["-x"] + 500 if cnt["-x"] else 0, 1900 + extR + 600 * cnt["+x"] + 500 if cnt["+x"] else 0)
         sk.text((vcx, y0 - 900), "HÌNH CHIẾU ĐỨNG" + ("" if n_el == 1 else (" A (0°/180°)" if k == 0 else " B (90°/270°)")), 200, 1)
+    if getattr(model, "side", None):
+        from . import side as _side
+        oxB = xr + extR + 2600 + model.side["pot"]["reach"] + 6500; eB = _side.draw(sk, model.side, model, oxB, y0, nm_next, app_rows); model.side_fig = (oxB - eB[0], y0 - 1400, oxB + eB[1], y0 + H + 900)
     # ---------- 3. PLUMB / LEVEL riêng
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
@@ -1053,6 +1079,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     for r_ in model.rings:
         if getattr(r_, "inferred", None):
             ev.append({"name": f"Mặt cắt của vành {r_.codes[0]}~{r_.codes[-1][-4:]}", "value": f"mặt cắt {r_.view_num}", "source": "suy ra", "check": "mark TED trên tờ mặt cắt", "check_value": "không ghi", "ok": False, "note": r_.inferred + " – QC xác nhận"})
+    if getattr(model, "side", None):
+        fh = model.side.get("front_h"); v_ = model.side["pot_h"]
+        ev.append({"name": "Cao tim bình/nozzle 0°/180°", "value": round(v_, 1), "source": f"hình cạnh {model.side['title'][1]}", "check": "GA chính (nhìn chính diện)", "check_value": round(fh, 1) if fh is not None else None, "ok": abs(fh - v_) <= 5 if fh is not None else None, "note": ""})
     if getattr(model, "branch", None):   # section có nhánh riser chưa đo → luôn CẦN SOÁT
         ev.append({"name": "Nhánh riser", "value": ", ".join(model.branch), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
@@ -1105,6 +1134,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             (f"{model.name} - MAT CAT TOP ({rt.view_num}) - OD A5~A8", Ct[0] - R - mg, -R - 2100, Ct[0] + R + mg, R + mg * 0.6),
             (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - 1300, ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
+    if getattr(model, "side", None): figs.insert(3, (f"{model.name} - HINH CHIEU DUNG B (NHIN CANH) - CAO DO", *model.side_fig))
     for ring, C, ext in app_figs:
         figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 600, -R - ext - 900, C[0] + R + ext + 600, R + ext + 600))
     # ---------- tự kiểm: lỗi người dùng đã nhận xét không được lặp lại → không đạt thì KHÔNG xuất
@@ -1286,7 +1316,7 @@ def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:
                 L = math.hypot(x2 - x1, y2 - y1)
                 if L > 1 and abs((x2 - x1) * (y1 - C[1]) - (x1 - C[0]) * (y2 - y1)) / L < 50: err.append("còn trục Tekla không liên quan trên mặt cắt"); break
     # 6. chỉ 1 hình chiếu đứng, nhãn gộp 2 góc; A1–A8 chỉ ô tên
-    if sum(1 for o in txt if o["s"].startswith("HÌNH CHIẾU ĐỨNG")) != 1: err.append("phải có đúng 1 hình chiếu đứng")
+    if sum(1 for o in txt if o["s"].startswith("HÌNH CHIẾU ĐỨNG") and "(nhìn cạnh" not in o["s"]) != 1: err.append("phải có đúng 1 hình chiếu đứng")
     for n in range(1, 9):
         if f"A{n}" not in lab: err.append(f"thiếu nhãn A{n}")
         elif lab[f"A{n}"]["ang"] is not None: err.append(f"nhãn A{n} không được có ô góc")
