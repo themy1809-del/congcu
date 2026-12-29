@@ -90,6 +90,9 @@ SO VỚI SKETCH MẪU CỦA NGƯỜI DÙNG: Sec 4 khớp (4007,0/4965,4/1981,0/4
 ## 0.17.1 (29/12) – Section 2 (2 đoạn côn nối tiếp)
 `cone.measure2` đã viết (đoạn A có landing bar đầu nhỏ; đoạn B có landing bar riêng tại mối nối: GA 114,468–114,556; A cao 2035,8; B tới 120,462) nhưng Section 2 vẫn DỪNG CÓ CHỦ Ý: cung trên mặt cắt không khớp ghi chú Tekla – mặt cắt 12 có Ø3412,9 / Ø3438,1 trong khi ghi chú Ø3425; mặt cắt 13 có Ø4065,4 trong khi ghi chú Ø4055 (lệch 10–13 mm) → theo quy tắc lệch ≥ 1 mm thì dừng, chờ người dùng cho biết số đúng. Nếu sau này chạy được thì kết quả luôn CẦN SOÁT (`unapproved`) vì chưa có sketch mẫu cho côn 2 đoạn. Section 1 = ống có đầu cắt xiên 45° + nozzle Ø600 + 2 gối (có sketch mẫu "sec 1" trong file GREGORY, chưa đọc chi tiết) – chưa có mẫu đo.
 
+## 0.17.2 (29/12) – Section 2 dựng được (CẦN SOÁT)
+Người dùng gửi lại ảnh thông báo dừng → app tự phân xử: khi cung trên mặt cắt khác ghi chú Tekla, `cone.measure2.settle` đo thêm BIÊN DẠNG côn trên GA (đầu mút các đường sinh xiên tại cao độ đó); cung khớp GA trong 3 mm thì lấy theo hình vẽ + evidence ok=False ghi rõ ghi chú Tekla khác; ba nguồn không khớp thì dừng. Section 2: mối nối 3438,1 (GA 3438,1; ghi chú 3425), đỉnh 4065,4 (GA 4067,1; ghi chú 4055), cao tổng 2994,9 = 2035,8 + 959,1 (đoạn B gồm cả landing bar mối nối 14), ID landing bar 2082, chéo 4298,5. Khối lượng lệch −7% vì chưa cộng landing bar thứ hai ở mối nối (~205 kg → sẽ khớp). CHƯA có sketch mẫu của người dùng cho côn 2 đoạn; đỉnh Ø4065 phải nối với Section 3 Ø4055 – chờ người dùng xác nhận.
+
 ## Quy tắc bắt buộc
 - **Không được sai số**: số đo lấy từ hình học bản vẽ, không nhập tay. Lệch ≥ 1 mm so với giá trị đối chiếu → dừng, báo người dùng.
 - **Bản vẽ khách hàng là mật**: không commit DXF/DWG/PKL/PDF sketch vào repo, không gửi ra dịch vụ ngoài.

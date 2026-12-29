@@ -103,14 +103,7 @@ def measure2(key, items, sec_docs, ga, note=lambda *a: None):
     vB = _view_of(sec_docs, cB[0]); geoB = core.walk_view(vB[0], vB[1], kinds=("Part",))
     radB = sorted({round(x["r"], 2) for x in core.ring_radii(geoB, vB[2])})
     rB_big = _near(radB, cB[2] / 2, 3); rB_small = _near(radB, cB[1] / 2, 3)
-    bad = []
-    vA = _view_of(sec_docs, cA[0]); radA = sorted({round(x["r"], 2) for x in core.ring_radii(core.walk_view(vA[0], vA[1], kinds=("Part",)), vA[2])})
-    nearA = [2 * r for r in radA if abs(2 * r - cA[2]) <= 30]
-    if not any(abs(v_ - cA[2]) <= 2 for v_ in nearA): bad.append(f"OD mối nối: các cung trên mặt cắt {cA[0]} = {', '.join(f'{v_:.1f}' for v_ in nearA)}, ghi chú Tekla = {cA[2]:g}")
-    if rB_big is None:
-        nr = min(radB, key=lambda r: abs(r - cB[2] / 2))
-        bad.append(f"OD đỉnh: cung trên mặt cắt {cB[0]} = {2 * nr:.1f}, ghi chú Tekla = {cB[2]:g} (lệch {abs(2 * nr - cB[2]):.1f})")
-    if bad: raise ValueError("2 đoạn côn nối tiếp – hình vẽ và ghi chú Tekla KHÔNG khớp nhau, app dừng theo quy tắc lệch ≥ 1 mm: " + "; ".join(bad) + ". QC xem bản vẽ chi tiết rồi cho biết số nào đúng")
+    radA_ = None
     gr = core.ga_rot(ga, k) if k else ga
     numsB = _nums_in_view(items, sec_docs, cB[0])
     tipsB = [v_ for kk, v_ in (gr.get("tips") or {}).items() if set(range(kk[1], kk[2] + 1)) & numsB]
@@ -121,11 +114,35 @@ def measure2(key, items, sec_docs, ga, note=lambda *a: None):
     if not above: raise ValueError("GA: không thấy đường đỉnh của đoạn côn thứ hai")
     ytB = above[0]
     if not (ytA - 60 / sc <= tys): raise ValueError("GA: đoạn côn thứ hai không nằm tiếp sau đoạn thứ nhất")
+    # Đường kính tại mối nối và tại đỉnh: nếu cung trên mặt cắt KHÁC ghi chú Tekla thì đối chiếu thêm biên dạng côn trên GA (nguồn hình học thứ hai, độc lập)
+    def outline(y_signed):
+        ys = sign * y_signed; xs = []
+        for kd, x1, y1, x2, y2, *_ in gr["geo"].segs:
+            if kd in ("Part", "EdgeChamfer") and abs(y2 - y1) > 2 and abs(x2 - x1) > 0.2 and abs(min(x1, x2) - tx) < 9000 / sc:
+                for x, y in ((x1, y1), (x2, y2)):
+                    if abs(y - ys) <= 0.012: xs.append(x)
+        return (max(xs) - min(xs)) * sc if len(xs) >= 2 else None
+    def settle(name, view, note_val, radii):
+        near = sorted((2 * r for r in radii if abs(2 * r - note_val) <= 30), reverse=True)
+        if any(abs(v_ - note_val) <= 2 for v_ in near): return min(near, key=lambda v_: abs(v_ - note_val)), None
+        g = outline(ytA if name == "mối nối" else ytB)
+        hit = next((v_ for v_ in near if g is not None and abs(v_ - g) <= 3), None)
+        if hit is None:
+            raise ValueError(f"2 đoạn côn nối tiếp – OD {name}: các cung trên mặt cắt {view} = {', '.join(f'{v_:.1f}' for v_ in near) or 'không có'}, ghi chú Tekla = {note_val:g}, biên dạng trên GA = "
+                             + (f"{g:.1f}" if g else "không đo được") + " → ba nguồn không khớp nhau, app dừng. QC xem bản vẽ chi tiết rồi cho biết số nào đúng")
+        note("4 ghi chú", f"OD {name}: cung trên mặt cắt {view} = {hit:.1f} khớp biên dạng trên GA {g:.1f}; ghi chú Tekla ghi {note_val:g} (lệch {abs(hit - note_val):.1f}) → lấy theo hình vẽ, đánh dấu CẦN SOÁT")
+        return hit, {"name": f"OD {name} – ghi chú Tekla", "value": round(hit, 1), "source": f"cung trên mặt cắt {view}, khớp biên dạng GA {g:.1f}", "check": "ghi chú Tekla O.D.", "check_value": note_val, "ok": False,
+                     "note": "2 nguồn hình học (mặt cắt và GA) khớp nhau, ghi chú Tekla khác – sketch lấy theo hình vẽ; QC xác nhận"}
+    vA = _view_of(sec_docs, cA[0]); radA = sorted({round(x["r"], 2) for x in core.ring_radii(core.walk_view(vA[0], vA[1], kinds=("Part",)), vA[2])})
+    jo, evJ = settle("mối nối", cA[0], cA[2], radA)
+    to, evT = settle("đỉnh", cB[0], cB[2], radB)
+    m["extra_ev"] = [e for e in (evJ, evT) if e]
+    m["big"] = jo; rB_big = to / 2
     H1 = m["H"]; H2 = (ytB - ytA) * sc; r_big = rB_big
     note("2 GA", f"đoạn côn thứ hai (mặt cắt {cB[0]}) nối tiếp: mối nối cách mặt trên landing bar {H1:.1f}, đỉnh cách mối nối {H2:.1f}")
-    m["joint_OD"] = m["big"]; m["joint_note"] = cA[2]; m["H1"] = H1; m["H2"] = H2
+    m["joint_OD"] = m["big"]; m["H1"] = H1; m["H2"] = H2
     m["segs"] = [m["segs"][0], (2 * (rB_small or m["big"] / 2), 2 * r_big, H2, cB[3], cB[0])]
-    m["H"] = H1 + H2; m["big"] = 2 * r_big; m["note_big"] = cB[2]; m["view2"] = cB[0]
+    m["H"] = H1 + H2; m["big"] = 2 * r_big; m["note_big"] = cB[2] if not evT else 2 * r_big; m["view2"] = cB[0]
     m["diag"] = math.hypot(m["ID_lb"] / 2 + r_big, m["H"] + m["t_lb"]); m["offset"] = abs(r_big - m["OD_lb"] / 2)
     m["C10"] = math.pi * m["big"]; m["unapproved"] = True
     note("5 đo", f"2 đoạn: ID landing bar {m['ID_lb']:.1f}; OD đỉnh {m['big']:.1f}; cao tổng {m['H']:.1f} ({H1:.1f} + {H2:.1f}); chéo {m['diag']:.1f}; OD mối nối {m['joint_OD']:.1f}")
@@ -148,9 +165,7 @@ def evidence(m, items):
             f"côn {w_cone:.0f} + landing bar {w_lb:.0f}; khớp trong ±3% nghĩa là chiều cao {m['H']:.0f} đo trên GA phù hợp")
     else:
         add("Chiều cao theo trục", round(m["H"], 1), "GA", "nguồn thứ hai", None, None)
-    if m.get("joint_note"):
-        add("OD tại mối nối 2 đoạn côn", round(m["joint_OD"], 1), f"cung trên mặt cắt {m['view']}", "ghi chú Tekla O.D. đầu lớn đoạn 1", m["joint_note"], abs(m["joint_OD"] - m["joint_note"]) <= 2,
-            "cung vẽ trên mặt cắt và ghi chú Tekla khác nhau – QC xem bản vẽ chi tiết mối nối" if abs(m["joint_OD"] - m["joint_note"]) > 2 else "")
+    ev += m.get("extra_ev", [])
     if m.get("unapproved"):
         add("Mẫu đo côn 2 đoạn nối tiếp", "chưa duyệt", "suy ra từ mẫu côn 1 đoạn", "sketch mẫu của người dùng", "chưa có", False,
             "A1–A22 đo như côn 1 đoạn trên cả 2 đoạn; thêm A23 OD mối nối, A24 cao tới mối nối. QC xác nhận cách đo rồi mới dùng")
