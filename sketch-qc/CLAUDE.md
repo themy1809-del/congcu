@@ -6,7 +6,7 @@ Trả lời người dùng bằng **tiếng Việt**. Đọc `README.md` và `GL
 
 ## Cấu trúc
 - `sketchqc/core.py` – đọc checklist, phân tích GA/mặt cắt, mẫu ống thẳng, vẽ và xuất DXF/PDF/JSON; cửa vào là `run_section`
-- `sketchqc/cone.py` – mẫu đoạn côn; `sketchqc/ring.py` – mẫu vành riser
+- `sketchqc/cone.py` – mẫu đoạn côn; `sketchqc/miter.py` – ống đầu cắt xiên 45°; `sketchqc/ring.py` – mẫu vành riser
 - `sketchqc/rules.py` – quy tắc soi sửa được theo dự án; `sketchqc/qa.py` – chạy cả dự án, báo cáo, bộ đề
 - `sketchqc/app.py` – giao diện Windows (tkinter); `sketchqc/ai.py` – trợ lý AI tuỳ chọn, chỉ gửi chữ khi người dùng đồng ý
 - `.github/workflows/build-sketchqc.yml` – đóng gói `SketchQC.exe` mỗi lần đẩy `main`
