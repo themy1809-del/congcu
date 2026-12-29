@@ -1332,9 +1332,12 @@ def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
         cones = cone_notes(items, sec_docs)
         note("4 ghi chú", ("đoạn CÔN: " + "; ".join(f"mặt cắt {t} Ø{a:g}→Ø{b:g} dày {k:g}" for t, a, b, k in cones)) if cones else "không có ghi chú Ø(AxB) → ống thẳng, dùng mẫu thân ống A1–A18")
-        if cones:   # đoạn côn: 2 đầu khác đường kính → mẫu thân ống thẳng sẽ đo sai, không dựng
-            raise ValueError("đoạn CÔN theo ghi chú Tekla: " + "; ".join(f"mặt cắt {t}: Ø{a:g}→Ø{b:g}, dày {k:g}" for t, a, b, k in cones)
-                             + " — chưa có mẫu đo côn (cần người dùng chốt cách đo), app không dựng theo mẫu ống thẳng")
+        if len(cones) == 1:   # 1 đoạn côn đồng tâm → mẫu côn (theo sketch mẫu của người dùng, 29/12)
+            from . import cone as _cone
+            return _cone.build_cone(key, items, sec_docs, ga_get(), out_dir, log=log, note=note)
+        if cones:   # nhiều đoạn côn nối tiếp: chưa có mẫu
+            raise ValueError("section gồm " + str(len(cones)) + " đoạn CÔN nối tiếp theo ghi chú Tekla: " + "; ".join(f"mặt cắt {t}: Ø{a:g}→Ø{b:g}, dày {k:g}" for t, a, b, k in cones)
+                             + " — mẫu côn hiện nhận 1 đoạn mỗi section, app không dựng theo mẫu ống thẳng")
         m = build_model(key, pkl, sec_docs, ga_get(), log=log)
         m.sec_docs = sec_docs if isinstance(sec_docs, (list, tuple)) else [sec_docs]
         if not any(t.startswith("3 mặt cắt") for t in TRACE):

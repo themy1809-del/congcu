@@ -31,7 +31,7 @@ def summarize(data):
     ev = data.get("evidence")
     if ev is None: st = ST_OLD
     else: st = ST_WARN if any(e.get("ok") is False for e in ev) else ST_OK
-    kind = "Vành riser" if data.get("template") else ("Thân ống có nozzle/gối" if data.get("appendage_dims") else "Thân ống thẳng")
+    kind = {"vanh-riser": "Vành riser", "con-dong-tam": "Côn đồng tâm"}.get(data.get("template"), "Vành riser") if data.get("template") else ("Thân ống có nozzle/gối" if data.get("appendage_dims") else "Thân ống thẳng")
     od = data.get("OD_top", data.get("OD"))
     return {"kind": kind, "H": fmt(data.get("H")), "OD": fmt(od), "n": len(data.get("dims", [])), "status": st, "evidence": ev or [], "msg": "", "trace": data.get("trace", [])}
 

@@ -14,7 +14,7 @@ def status_of(data):
 def cause_of(msg: str) -> str:
     """gom lỗi theo nhóm nguyên nhân (bỏ số, mã cấu kiện)"""
     m = msg or ""
-    for pat, name in ((r"đoạn CÔN", "Đoạn côn – chưa có mẫu đo"), (r"cần đúng 1 mã RSD", "Vành riser nhiều mã RSD – mẫu mới nhận 1 mã"),
+    for pat, name in ((r"đoạn CÔN nối tiếp", "Nhiều đoạn côn nối tiếp – mẫu côn mới nhận 1 đoạn"), (r"cần đúng 1 mã RSD", "Vành riser nhiều mã RSD – mẫu mới nhận 1 mã"),
                       (r"chưa có mẫu đo", "Loại cấu kiện chưa có mẫu đo"), (r"không tìm thấy mặt cắt có mark", "Không thấy mặt cắt có mark của vành (thiếu tờ SECTIONS?)"),
                       (r"Không nhận ra vỏ", "Không nhận ra vỏ trên mặt cắt"), (r"đỉnh tấm vành cuối|biên vỏ|chiều cao trên GA|chiều dài đo", "Không xác định được 2 đầu section trên GA"),
                       (r"cần file GA", "Thiếu file GA"), (r"TỰ KIỂM|tự kiểm", "Tự kiểm bản vẽ không đạt")):
