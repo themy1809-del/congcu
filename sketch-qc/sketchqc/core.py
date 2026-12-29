@@ -208,9 +208,9 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
         lb.sort(key=lambda p: -(p[1]["n"] + p[2]["n"]))
         res["lb_in"], res["lb_out"] = lb[0][1]["r"], lb[0][2]["r"]
         c_ = (res["center"][0] / scale, res["center"][1] / scale)
-        for k_ in ("lb_in", "lb_out"):   # chỉ thay khi đường kính lệch từ 1 mm (các số đã duyệt lệch < 1 mm giữ nguyên)
+        for k_ in ("lb_in", "lb_out"):   # luôn lấy theo tâm ống (người dùng đồng ý 29/12)
             rt = true_r(geo, scale, res[k_], c_)
-            if 0.5 <= abs(rt - res[k_]) <= 20: res[k_] = rt
+            if abs(rt - res[k_]) <= 20: res[k_] = rt
     return res
 
 # ----------------------------------------------------------------------------- GA
