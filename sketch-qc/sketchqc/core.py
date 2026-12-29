@@ -1332,7 +1332,7 @@ def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
         cones = cone_notes(items, sec_docs)
         note("4 ghi chú", ("đoạn CÔN: " + "; ".join(f"mặt cắt {t} Ø{a:g}→Ø{b:g} dày {k:g}" for t, a, b, k in cones)) if cones else "không có ghi chú Ø(AxB) → ống thẳng, dùng mẫu thân ống A1–A18")
-        if len(cones) == 1:   # 1 đoạn côn đồng tâm → mẫu côn (theo sketch mẫu của người dùng, 29/12)
+        if len(cones) in (1, 2):   # 1 đoạn côn đồng tâm (mẫu đã duyệt) hoặc 2 đoạn nối tiếp (suy ra, luôn CẦN SOÁT) → mẫu côn (theo sketch mẫu của người dùng, 29/12)
             from . import cone as _cone
             return _cone.build_cone(key, items, sec_docs, ga_get(), out_dir, log=log, note=note)
         if cones:   # nhiều đoạn côn nối tiếp: chưa có mẫu

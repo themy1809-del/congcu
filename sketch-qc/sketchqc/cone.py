@@ -20,8 +20,30 @@ def _near(vals, target, tol):
     c = [v for v in vals if abs(v - target) <= tol]
     return min(c, key=lambda v: abs(v - target)) if c else None
 
-def measure(key, items, sec_docs, ga, note=lambda *a: None):
-    cones = core.cone_notes(items, sec_docs)
+def _levels(gr, sc, tx, ty, min_w):
+    """các đường vòng vẽ SUỐT bề rộng ống quanh mũi tên nhãn (tx, ty) trên GA đã xoay trục ống thành phương y → [(y, bề rộng mm)]"""
+    rows = {}
+    for kd, x1, y1, x2, y2, *_ in gr["geo"].segs:
+        if kd in ("Part", "EdgeChamfer") and abs(y1 - y2) < 2e-3 and abs(ty - y1) < 6000 / sc:
+            a, b = min(x1, x2), max(x1, x2)
+            if b - a >= 0.1: rows.setdefault(round(y1, 3), []).append((a, b))
+    merged = {}   # gộp các đường cách nhau < 0,002 đơn vị (cùng 1 đường, lệch do làm tròn)
+    for y in sorted(rows):
+        k0 = next((m_ for m_ in merged if abs(m_ - y) <= 0.002), None)
+        merged.setdefault(y if k0 is None else k0, []).extend(rows[y])
+    lev = []
+    for y, ss in merged.items():
+        lo = min(a for a, b in ss); hi = max(b for a, b in ss); tot = sum(b - a for a, b in ss)
+        if lo - 0.5 <= tx <= hi + 0.5 and (hi - lo) * sc >= min_w and tot >= 0.9 * (hi - lo): lev.append((y, (hi - lo) * sc))
+    return sorted(lev)
+
+def _nums_in_view(items, sec_docs, vt):
+    v = _view_of(sec_docs, vt)
+    marks = {core.norm_code(k) for k in core.view_marks(v[0], v[1])} if v else set()
+    return {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper()) and core.norm_code(str(i["code"])) in marks}
+
+def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None, big_tol=3):
+    cones = [cone] if cone else core.cone_notes(items, sec_docs)
     if len(cones) != 1: raise ValueError(f"mẫu côn đồng tâm nhận 1 đoạn côn mỗi section; section này có {len(cones)} đoạn ({'; '.join(f'Ø{a:g}→Ø{b:g}' for _, a, b, _ in cones)}) – chưa có mẫu cho côn nối tiếp")
     vt, small, big, thk = cones[0]
     v = _view_of(sec_docs, vt)
@@ -29,7 +51,7 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None):
     d, ins, s = v
     geo = core.walk_view(d, ins, kinds=("Part",))
     radii = sorted({round(x["r"], 2) for x in core.ring_radii(geo, s)})
-    r_big = _near(radii, big / 2, 3); r_small = _near(radii, small / 2, 3)
+    r_big = _near(radii, big / 2, big_tol); r_small = _near(radii, small / 2, 3)
     if r_big is None or r_small is None: raise ValueError(f"mặt cắt {vt}: không thấy cung Ø{small:g} hoặc Ø{big:g} như ghi chú Tekla (bán kính có: {radii})")
     r_small_in = _near(radii, r_small - thk, 2) or (r_small - thk)
     lb_in = [r for r in radii if r_small_in - 60 <= r < r_small_in - 3]
@@ -38,7 +60,7 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None):
     r_lb_in, r_lb_out = min(lb_in), max(lb_out)
     note("3 mặt cắt", f"mặt cắt {vt} cho cả 2 đầu côn: đầu nhỏ OD {2*r_small:.1f}, đầu lớn OD {2*r_big:.1f}, landing bar ID {2*r_lb_in:.1f} / OD {2*r_lb_out:.1f}")
     # ---- chiều dài theo trục trên GA: đi theo mũi tên nhãn tới tấm côn, lấy các đường vòng vẽ suốt bề rộng ở 2 phía
-    nums = {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
+    nums = nums or {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
     best = None
     for k in (1, 2, 0, 3):
         gr = core.ga_rot(ga, k) if k else ga
@@ -46,21 +68,7 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None):
         tips = [v_ for kk, v_ in (gr.get("tips") or {}).items() if set(range(kk[1], kk[2] + 1)) & nums]
         if not tips: continue
         tx, ty = tips[0]
-        rows = {}
-        for kd, x1, y1, x2, y2, *_ in gr["geo"].segs:
-            if kd in ("Part", "EdgeChamfer") and abs(y1 - y2) < 2e-3 and abs(ty - y1) < 6000 / sc:
-                a, b = min(x1, x2), max(x1, x2)
-                if b - a >= 0.1: rows.setdefault(round(y1, 3), []).append((a, b))
-        merged = {}   # gộp các đường cách nhau < 0,002 đơn vị (cùng 1 đường, lệch do làm tròn)
-        for y in sorted(rows):
-            k0 = next((m_ for m_ in merged if abs(m_ - y) <= 0.002), None)
-            merged.setdefault(y if k0 is None else k0, []).extend(rows[y])
-        rows = merged
-        lev = []
-        for y, ss in rows.items():
-            lo = min(a for a, b in ss); hi = max(b for a, b in ss); tot = sum(b - a for a, b in ss)
-            if lo - 0.5 <= tx <= hi + 0.5 and (hi - lo) * sc >= 0.6 * small and tot >= 0.9 * (hi - lo): lev.append((y, (hi - lo) * sc))
-        lev.sort()
+        lev = _levels(gr, sc, tx, ty, 0.6 * small)
         below = [l for l in lev if l[0] < ty]; above = [l for l in lev if l[0] > ty]
         if len(below) < 2 or not above: continue
         # landing bar = 2 đường sát nhau (≤ 40 mm) ngay dưới tấm côn, rộng ≈ OD ngoài landing bar; đỉnh = đường suốt đầu tiên phía trên
@@ -68,21 +76,59 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None):
             if len(lo_side) < 2 or not hi_side: continue
             (y0, w0), (y1, w1) = lo_side[-2], lo_side[-1]
             t_lb = (y1 - y0) * sc
-            if not (5 <= t_lb <= 40) or abs(w1 - 2 * r_lb_out) > 12: continue
+            if not (5 <= t_lb <= 40) or min(abs(w0 - 2 * r_lb_out), abs(w1 - 2 * r_lb_out)) > 12: continue
             yt = hi_side[0][0]; H = (yt - y1) * sc
             if H <= 100: continue
-            best = (H, t_lb, sc, k, sign); break
+            best = (H, t_lb, sc, k, sign, y1, yt); break
         if best: break
     if not best: raise ValueError("GA: không xác định được 2 đầu đoạn côn (không thấy cặp đường landing bar ở đầu nhỏ quanh mũi tên nhãn)")
-    H, t_lb, sc, k, sign = best
+    H, t_lb, sc, k, sign, ys1, yst = best
     note("2 GA", f"mũi tên nhãn chỉ vào tấm côn; landing bar dày {t_lb:.1f} ở đầu nhỏ, đỉnh côn cách mặt trên landing bar {H:.1f} (tỷ lệ GA 1:{sc:g})")
     slope = (r_big - r_small) / H
     m = {"view": vt, "small": 2 * r_small, "big": 2 * r_big, "thk": thk, "note_small": small, "note_big": big, "ID_lb": 2 * r_lb_in, "OD_lb": 2 * r_lb_out,
          "H": H, "t_lb": t_lb, "diag": math.hypot(r_lb_in + r_big, H + t_lb), "offset": abs(r_big - r_lb_out), "lb_wider": r_lb_out > r_big,
-         "OD9": small + 2 * OFFSET_C9 * (big - small) / 2 / H, "scale_ga": sc, "doc": d, "ins": ins, "s": s, "geo": geo}
+         "OD9": small + 2 * OFFSET_C9 * (big - small) / 2 / H, "scale_ga": sc, "doc": d, "ins": ins, "s": s, "geo": geo, "_ax": (k, sign, ys1, yst), "segs": [(2 * r_small, 2 * r_big, H, thk, vt)]}
     m["OD9"] = float(round(m["OD9"]))   # sketch mẫu ghi OD tại điểm đo làm tròn mm rồi mới nhân π
     m["C9"] = math.pi * m["OD9"]; m["C10"] = math.pi * m["big"]
     note("5 đo", f"ID landing bar {m['ID_lb']:.1f}; OD đỉnh {m['big']:.1f}; cao {H:.1f}; chéo {m['diag']:.1f}; lệch ngang {m['offset']:.1f}; chu vi đáy {m['C9']:.0f} (OD {m['OD9']:.0f})")
+    return m
+
+def measure2(key, items, sec_docs, ga, note=lambda *a: None):
+    """2 đoạn côn nối tiếp (vd GREGORY Section 2): đoạn A có landing bar ở đầu nhỏ, đoạn B nối tiếp lên đầu lớn của A. CHƯA có sketch mẫu của người dùng cho loại này."""
+    cones = sorted(core.cone_notes(items, sec_docs), key=lambda c: c[1])
+    if len(cones) != 2: raise ValueError(f"mẫu côn nhận 1 hoặc 2 đoạn côn mỗi section; section này có {len(cones)}")
+    cA, cB = cones
+    m = measure(key, items, sec_docs, ga, note, cone=cA, nums=_nums_in_view(items, sec_docs, cA[0]) or None, big_tol=10)
+    k, sign, ys1, ytA = m["_ax"]; sc = m["scale_ga"]
+    vB = _view_of(sec_docs, cB[0]); geoB = core.walk_view(vB[0], vB[1], kinds=("Part",))
+    radB = sorted({round(x["r"], 2) for x in core.ring_radii(geoB, vB[2])})
+    rB_big = _near(radB, cB[2] / 2, 3); rB_small = _near(radB, cB[1] / 2, 3)
+    bad = []
+    vA = _view_of(sec_docs, cA[0]); radA = sorted({round(x["r"], 2) for x in core.ring_radii(core.walk_view(vA[0], vA[1], kinds=("Part",)), vA[2])})
+    nearA = [2 * r for r in radA if abs(2 * r - cA[2]) <= 30]
+    if not any(abs(v_ - cA[2]) <= 2 for v_ in nearA): bad.append(f"OD mối nối: các cung trên mặt cắt {cA[0]} = {', '.join(f'{v_:.1f}' for v_ in nearA)}, ghi chú Tekla = {cA[2]:g}")
+    if rB_big is None:
+        nr = min(radB, key=lambda r: abs(r - cB[2] / 2))
+        bad.append(f"OD đỉnh: cung trên mặt cắt {cB[0]} = {2 * nr:.1f}, ghi chú Tekla = {cB[2]:g} (lệch {abs(2 * nr - cB[2]):.1f})")
+    if bad: raise ValueError("2 đoạn côn nối tiếp – hình vẽ và ghi chú Tekla KHÔNG khớp nhau, app dừng theo quy tắc lệch ≥ 1 mm: " + "; ".join(bad) + ". QC xem bản vẽ chi tiết rồi cho biết số nào đúng")
+    gr = core.ga_rot(ga, k) if k else ga
+    numsB = _nums_in_view(items, sec_docs, cB[0])
+    tipsB = [v_ for kk, v_ in (gr.get("tips") or {}).items() if set(range(kk[1], kk[2] + 1)) & numsB]
+    if not tipsB: raise ValueError(f"GA: không thấy nhãn/mũi tên của đoạn côn thứ hai (mặt cắt {cB[0]})")
+    tx, ty = tipsB[0]
+    lev = [(sign * y, w) for y, w in _levels(gr, sc, tx, ty, 0.6 * cB[1])]; lev.sort(); tys = sign * ty
+    above = [y for y, w in lev if y > max(tys, ytA + 100 / sc)]
+    if not above: raise ValueError("GA: không thấy đường đỉnh của đoạn côn thứ hai")
+    ytB = above[0]
+    if not (ytA - 60 / sc <= tys): raise ValueError("GA: đoạn côn thứ hai không nằm tiếp sau đoạn thứ nhất")
+    H1 = m["H"]; H2 = (ytB - ytA) * sc; r_big = rB_big
+    note("2 GA", f"đoạn côn thứ hai (mặt cắt {cB[0]}) nối tiếp: mối nối cách mặt trên landing bar {H1:.1f}, đỉnh cách mối nối {H2:.1f}")
+    m["joint_OD"] = m["big"]; m["joint_note"] = cA[2]; m["H1"] = H1; m["H2"] = H2
+    m["segs"] = [m["segs"][0], (2 * (rB_small or m["big"] / 2), 2 * r_big, H2, cB[3], cB[0])]
+    m["H"] = H1 + H2; m["big"] = 2 * r_big; m["note_big"] = cB[2]; m["view2"] = cB[0]
+    m["diag"] = math.hypot(m["ID_lb"] / 2 + r_big, m["H"] + m["t_lb"]); m["offset"] = abs(r_big - m["OD_lb"] / 2)
+    m["C10"] = math.pi * m["big"]; m["unapproved"] = True
+    note("5 đo", f"2 đoạn: ID landing bar {m['ID_lb']:.1f}; OD đỉnh {m['big']:.1f}; cao tổng {m['H']:.1f} ({H1:.1f} + {H2:.1f}); chéo {m['diag']:.1f}; OD mối nối {m['joint_OD']:.1f}")
     return m
 
 def evidence(m, items):
@@ -95,18 +141,23 @@ def evidence(m, items):
     # khối lượng: tấm côn + landing bar tính từ hình học ↔ tổng khối lượng tấm TED trong checklist → kiểm luôn chiều cao đo trên GA
     w = [i.get("weight") for i in items if re.search(r"TED\d", str(i["code"]).upper()) and i.get("weight")]
     if w:
-        slant = math.hypot(m["H"], (m["big"] - m["small"]) / 2)
-        w_cone = math.pi * ((m["small"] - m["thk"]) + (m["big"] - m["thk"])) / 2 * slant * m["thk"] * core.RHO
+        w_cone = sum(math.pi * ((a - tk) + (b - tk)) / 2 * math.hypot(h, (b - a) / 2) * tk * core.RHO for a, b, h, tk, _ in m["segs"])
         w_lb = math.pi * (m["ID_lb"] + m["OD_lb"]) / 2 * (m["OD_lb"] - m["ID_lb"]) / 2 * m["t_lb"] * core.RHO
         tot = sum(w); calc = w_cone + w_lb
         add("Khối lượng tấm côn + landing bar (kg)", round(tot, 1), "checklist (cột Weight)", "thép tính từ hình học (cao đo trên GA)", round(calc, 1), 0.97 * calc <= tot <= 1.03 * calc,
             f"côn {w_cone:.0f} + landing bar {w_lb:.0f}; khớp trong ±3% nghĩa là chiều cao {m['H']:.0f} đo trên GA phù hợp")
     else:
         add("Chiều cao theo trục", round(m["H"], 1), "GA", "nguồn thứ hai", None, None)
+    if m.get("joint_note"):
+        add("OD tại mối nối 2 đoạn côn", round(m["joint_OD"], 1), f"cung trên mặt cắt {m['view']}", "ghi chú Tekla O.D. đầu lớn đoạn 1", m["joint_note"], abs(m["joint_OD"] - m["joint_note"]) <= 2,
+            "cung vẽ trên mặt cắt và ghi chú Tekla khác nhau – QC xem bản vẽ chi tiết mối nối" if abs(m["joint_OD"] - m["joint_note"]) > 2 else "")
+    if m.get("unapproved"):
+        add("Mẫu đo côn 2 đoạn nối tiếp", "chưa duyệt", "suy ra từ mẫu côn 1 đoạn", "sketch mẫu của người dùng", "chưa có", False,
+            "A1–A22 đo như côn 1 đoạn trên cả 2 đoạn; thêm A23 OD mối nối, A24 cao tới mối nối. QC xác nhận cách đo rồi mới dùng")
     return ev
 
 def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None):
-    m = measure(sec_name, items, sec_docs, ga, note)
+    m = measure(sec_name, items, sec_docs, ga, note) if len(core.cone_notes(items, sec_docs)) == 1 else measure2(sec_name, items, sec_docs, ga, note)
     r_s, r_b, r_li, r_lo, H, t, thk = m["small"] / 2, m["big"] / 2, m["ID_lb"] / 2, m["OD_lb"] / 2, m["H"], m["t_lb"], m["thk"]
     codes = sorted({core.norm_code(str(i["code"])) for i in items if re.search(r"TED\d", str(i["code"]).upper())})
     sk = Sketch({}); R = r_b; gap = 2 * R + 5200
@@ -138,8 +189,15 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     for sg in (-1, 1):
         sk.line(P(sg * r_lo, y0), P(sg * r_li, y0)); sk.line(P(sg * r_lo, y1), P(sg * r_li, y1))
         sk.line(P(sg * r_lo, y0), P(sg * r_lo, y1)); sk.line(P(sg * r_li, y0), P(sg * r_li, y1))
-        sk.line(P(sg * r_s, y1), P(sg * r_b, y2)); sk.line(P(sg * (r_s - thk), y1), P(sg * (r_b - thk), y2))
+        yy = y1
+        for a_, b_, h_, tk_, _v in m["segs"]:
+            sk.line(P(sg * a_ / 2, yy), P(sg * b_ / 2, yy + h_)); sk.line(P(sg * (a_ / 2 - tk_), yy), P(sg * (b_ / 2 - tk_), yy + h_)); yy += h_
     sk.line(P(-r_b, y2), P(r_b, y2)); sk.line(P(-r_li, y1), P(r_li, y1))
+    if len(m["segs"]) == 2:   # mối nối giữa 2 đoạn côn: A23 OD mối nối, A24 cao tới mối nối
+        yj = y1 + m["H1"]; rj = m["joint_OD"] / 2
+        sk.line(P(-rj, yj), P(rj, yj))
+        sk.dim_lin(P(-rj, yj), P(rj, yj), P(0, yj + 350), 0, "A23"); sk.label(P(600, yj + 650), "A23")
+        sk.dim_lin(P(rj, y1), P(rj, yj), (ex + rj + 500, y1), 90, "A24"); sk.label((ex + rj + 500, y1 - 300), "A24")
     vl, vr = ex - r_b, ex + r_b
     sk.dim_lin((vl, y1), (vl, y2), (vl - 900, y1), 90, "A11"); sk.dim_lin((vr, y1), (vr, y2), (vr + 900, y1), 90, "A13")
     sk.stack((vl - 900 - 1150, (y1 + y2) / 2), [("A11", 0), ("A12", 90)]); sk.stack((vr + 900 + 300, (y1 + y2) / 2), [("A13", 180), ("A14", 270)])
@@ -164,7 +222,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     circ_fig(Cp, "PLUMB", [("P1", 0), ("P2", 90), ("P3", 180), ("P4", 270)], f"{sec_name} – PLUMB P1~P4 trên H = {H:.0f}")
     circ_fig(Cl, "LEVEL", [(f"L{i+1}", i * 45) for i in range(8)], f"{sec_name} – LEVEL L1~L8, đỉnh côn")
     ev = evidence(m, items); bad = [e for e in ev if e["ok"] is False]
-    title = (("CẦN SOÁT (kiểm chứng chéo lệch) | " if bad else "") + f"{sec_name} = ĐOẠN CÔN ĐỒNG TÂM {codes[0]}~{codes[-1][-4:]} Ø{m['small']:.0f}→Ø{m['big']:.0f} dày {thk:g} | mặt cắt {m['view']} + GA | TỈ LỆ 1:1 | Sketch QC v{core._ver()} | "
+    title = (("CẦN SOÁT (kiểm chứng chéo lệch) | " if bad else "") + f"{sec_name} = {'2 ĐOẠN CÔN NỐI TIẾP (mẫu CHƯA được duyệt) ' if len(m['segs']) == 2 else 'ĐOẠN CÔN ĐỒNG TÂM '}{codes[0]}~{codes[-1][-4:]} Ø{m['small']:.0f}→Ø{m['big']:.0f} dày {thk:g} | mặt cắt {m['view']} + GA | TỈ LỆ 1:1 | Sketch QC v{core._ver()} | "
              f"A1~A4 ID landing bar đáy ({m['ID_lb']:.1f}), A5~A8 OD đỉnh ({m['big']:.1f}), A9/A10 chu vi, A11~A14 cao {H:.1f} tại 0/90/180/270°, A15~A18 chéo {m['diag']:.1f}, "
              f"A19~A22 lệch ngang mép đỉnh – mép landing bar {m['offset']:.1f} | 0° = đỉnh hình, ngược chiều kim đồng hồ")
     sk.msp.add_mtext(title, dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 130, "width": 3 * gap, "style": "ARIAL-BOLD"}).set_location((Cb[0] - R, y2 + 2600))
@@ -175,6 +233,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+11}", f"Cao theo trục tại {a}°", round(H, 1)])
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+15}", f"Chéo góc trong landing bar đáy → góc ngoài đỉnh đối diện, {a}°", round(m["diag"], 1)])
     for nm, a in (("A19", 0), ("A20", 90), ("A21", 180), ("A22", 270)): rows.append([nm, f"Lệch ngang mép ngoài đỉnh – mép ngoài landing bar, {a}°", round(m["offset"], 1)])
+    if len(m["segs"]) == 2: rows += [["A23", "OD tại mối nối 2 đoạn côn", round(m["joint_OD"], 1)], ["A24", "Cao từ mặt trên landing bar tới mối nối", round(m["H1"], 1)]]
     for i in range(4): rows.append([f"P{i+1}", f"PLUMB {i*90}°", ""])
     for i in range(8): rows.append([f"L{i+1}", f"LEVEL {i*45}°", ""])
     figs = [(f"{sec_name} - MAT CAT BOTTOM ({m['view']}) - ID A1~A4", Cb[0] - R - 2300, -R - 2300, Cb[0] + R + 2300, R + 900),
