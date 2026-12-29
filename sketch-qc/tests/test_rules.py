@@ -18,8 +18,8 @@ def test_norm_code():
 def test_plate_height():
     assert plate_height("PL16X1980") == 1980 and plate_height("PL 20 x 110") == 110 and plate_height("") is None
 
-def test_cheo_section30():
-    # Section 30 VIOLA: ID landing bar 7248.62, OD 7300.15, H 3950 → chéo 8277.6 (đã đối chiếu sketch tay 27/12/2026)
+def test_cheo_ong_thang():
+    # ID landing bar 7248.62, OD 7300.15, H 3950 → chéo 8277.6 (đã đối chiếu sketch tay 27/12/2026)
     d = math.hypot(7248.62 / 2 + 7300.15 / 2, 3950)
     assert abs(d - 8277.6) < 0.6
 
@@ -28,7 +28,7 @@ def test_parse_sections():
     assert parse_sections("section 5") == ["SECTION 5"]
 
 def test_nozzle_tu_dim():
-    # số liệu hộp bao lấy từ mặt cắt 61 Section 29 VIOLA (mm, so với tim): thân ống, mặt bích, cụm ngoài, PCL, tai 45° (không phải nozzle)
+    # số liệu hộp bao lấy từ một mặt cắt thật (mm, so với tim): thân ống, mặt bích, cụm ngoài, PCL, tai 45° (không phải nozzle)
     R = 3650.07
     boxes = {"than": [3603.27, -383.75, 3868.38, 378.25], "bich": [3869.39, -433.73, 3879.39, 428.15],
              "ngoai": [4347.23, -377.98, 4415.87, 372.79], "pcl": [-3772.61, -381.15, -3603.66, 380.85],

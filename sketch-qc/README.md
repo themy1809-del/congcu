@@ -19,7 +19,7 @@ bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với
 - Góc: **0° = đỉnh hình, ngược chiều kim đồng hồ** (90° trái, 180° đáy, 270° phải)
 - Cấu kiện đơn giản (không nozzle/gối) → 1 hình chiếu đứng, nhãn gộp 2 góc (A11 0°/A12 90° …); có nozzle/gối → 2 hình chiếu + cảnh báo "đo bổ sung A19+"
 - Kẹp **TJS** không lắp thử → bỏ khỏi sketch; mark của section khác (vd slip ring) cũng bỏ
-- PLUMB và LEVEL là 2 vòng tròn riêng (theo mẫu 7 sketch cũ VIOLA)
+- PLUMB và LEVEL là 2 vòng tròn riêng
 
 ## Đồng bộ khi QC vẽ thêm điểm đo trong AutoCAD
 

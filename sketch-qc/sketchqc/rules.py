@@ -5,7 +5,7 @@ import os, re, json
 
 DEFAULT = {
     "_huong_dan": "Sửa file này rồi dựng lại section. 'vai_tro_ma': chữ đầu mã → vai trò (than = tấm thân ống, riser, dai, manhole, bo = không đưa vào sketch). "
-                  "'ma_rieng': quy định riêng cho từng mã hoặc dãy mã, vd \"TED7509-7510\": \"nhanh\" (tấm nhánh, không phải vành) | \"vanh\" | \"bo\".",
+                  "'ma_rieng': quy định riêng cho từng mã hoặc dãy mã, vd \"TED1009-1010\": \"nhanh\" (tấm nhánh, không phải vành) | \"vanh\" | \"bo\".",
     "vai_tro_ma": {"TED": "than", "RSD": "riser", "SLR": "dai", "MHO": "manhole", "TJS": "bo"},
     "ma_rieng": {},
     "nhanh_lech_truc_mm": 1500,          # mũi tên nhãn lệch trục thân ống quá mức này → tấm nhánh
@@ -54,7 +54,7 @@ def _pre(code):
     m = re.search(r"[A-Za-z]+", str(code)); return m.group(0).upper() if m else ""
 
 def special(rules: dict, code) -> str:
-    """vai trò riêng của 1 mã theo 'ma_rieng' ('' nếu không có). Khoá dạng 'TED7509' hoặc 'TED7509-7510' / 'TED7509~7510'."""
+    """vai trò riêng của 1 mã theo 'ma_rieng' ('' nếu không có). Khoá dạng 'TED1009' hoặc 'TED1009-1010' / 'TED1009~1010'."""
     pre, n = _pre(code), _num(code)
     for key, role in (rules.get("ma_rieng") or {}).items():
         m = re.match(r"\s*([A-Za-z]+)\s*(\d+)\s*(?:[-~]\s*(?:[A-Za-z]+)?\s*(\d+))?\s*$", str(key))

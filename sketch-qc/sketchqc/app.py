@@ -347,7 +347,7 @@ class App(tk.Tk):
     def teach(self):
         """QC sửa cách app hiểu 1 mã: tấm nhánh / vành thân ống / bỏ khỏi sketch. Ghi vào quy_tac.json của dự án, áp dụng cho mọi lần dựng sau."""
         from tkinter import simpledialog
-        code = simpledialog.askstring(APP, "Mã (hoặc dãy mã) cần dạy app, vd TED7509 hoặc TED7509-7510:")
+        code = simpledialog.askstring(APP, "Mã (hoặc dãy mã) cần dạy app, vd TED1009 hoặc TED1009-1010:")
         if not code: return
         r = simpledialog.askstring(APP, f"{code.strip().upper()} là gì? Gõ 1 chữ:\n  nhanh = tấm của nhánh, không phải vành thân ống\n  vanh  = vành thân ống\n  bo    = không đưa vào sketch")
         r = {"nhánh": "nhanh", "vành": "vanh", "bỏ": "bo"}.get((r or "").strip().lower(), (r or "").strip().lower())

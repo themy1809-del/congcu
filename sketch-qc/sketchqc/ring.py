@@ -1,4 +1,4 @@
-"""Mẫu đo VÀNH RISER (vành RSD + đai SLR, không có tấm TED) – vd GREGORY Section 15A, 9A.
+"""Mẫu đo VÀNH RISER (vành RSD + đai SLR, không có tấm TED).
 Số đo lấy từ hình học Tekla: mặt cắt bằng (vd 2B) cho ID/OD, mặt cắt đứng (vd 2-2) cho chiều cao vành và vị trí SLR."""
 import os, json, math, re
 from . import core
@@ -41,6 +41,14 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
     big = [a for a in gp_parts.arcs if a[3] * s > 500]
     radii = sorted({round(a[3] * s, 2) for a in big})
     r_in, r_out = radii[0], radii[-1]
+    # cung lớn nhất có thể là ĐAI ôm ngoài vỏ: vỏ là bán kính có tấm rộng đúng bằng đường kính đó trên mặt cắt đứng
+    wid = [b[2] - b[0] for b in core.part_boxes(core.walk_view(de, elev_ins, kinds=("Part",)), se, (0, 0)).values()]
+    if not any(abs(w_ - 2 * r_out) <= 1.5 for w_ in wid):
+        fit = [r for r in radii if any(abs(w_ - 2 * r) <= 1.5 for w_ in wid)]
+        if not fit: raise ValueError(f"không có tấm nào trên mặt cắt đứng {elev_name} rộng đúng bằng đường kính vỏ trên mặt cắt {plan_name} (bán kính có: {radii})")
+        r_out = max(fit)
+        thk_ = next((float(g.group(1)) for i in items if code_core(i["code"]) == rsd for g in [re.search(r"PL\s*(\d+)", i.get("profile") or "")] if g), 10.0)
+        r_in = min(radii, key=lambda r: abs(r - (r_out - thk_)))
     cx = sorted(a[1] for a in big)[len(big) // 2]; cy = sorted(a[2] for a in big)[len(big) // 2]
     pb = core.part_boxes(gp_parts, s, (cx * s, cy * s))
     slr_tops = {k for k, b in pb.items() if max(abs(b[0]), abs(b[1]), abs(b[2]), abs(b[3])) > r_out + 3}

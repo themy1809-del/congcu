@@ -165,6 +165,16 @@ def ring_radii(geo: Geo, scale: float):
         gph["cx"] = sum(gph["cxs"]) / len(gph["cxs"]); gph["cy"] = sum(gph["cys"]) / len(gph["cys"])
     return sorted(groups, key=lambda g: g["r"])
 
+def true_r(geo, s, r_nom, center):
+    """Bán kính thật tính từ TÂM ỐNG tới 2 mút cung (center theo đơn vị bản vẽ). Tekla xuất cung landing bar với tâm lệch 0,2–17 mm nên bán kính ghi trong cung có thể sai."""
+    d = []
+    for a in geo.arcs:
+        if a[0] == "Part" and abs(a[3] * s - r_nom) <= 0.6:
+            for t in (a[4], a[5]):
+                t = math.radians(t); d.append(math.hypot(a[1] + a[3] * math.cos(t) - center[0], a[2] + a[3] * math.sin(t) - center[1]) * s)
+    if not d: return r_nom
+    d.sort(); return d[len(d) // 2]
+
 def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: float = None) -> dict:
     """Nhận diện vỏ (cặp bán kính cách 6–40 mm) và landing bar (cặp cách 150–400 mm)."""
     gs = [g for g in ring_radii(geo, scale) if g["n"] >= 2]
@@ -184,7 +194,7 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
     if thk_hint:
         cand = [p for p in shell if abs(p[0] - thk_hint) <= 1.0]
         if cand: shell = cand
-    # vỏ là tấm nằm TRONG CÙNG; tấm ốp/gia cường cùng bề dày nằm ngoài (vd Section 31: 3650→3666 là tấm ốp, không phải vỏ)
+    # vỏ là tấm nằm TRONG CÙNG; tấm ốp/gia cường cùng bề dày nằm ngoài 
     if thk_hint and all(abs(p[0] - thk_hint) <= 1.0 for p in shell):
         shell.sort(key=lambda p: p[1]["r"])
     else:
@@ -197,6 +207,10 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
         if own: lb = own
         lb.sort(key=lambda p: -(p[1]["n"] + p[2]["n"]))
         res["lb_in"], res["lb_out"] = lb[0][1]["r"], lb[0][2]["r"]
+        c_ = (res["center"][0] / scale, res["center"][1] / scale)
+        for k_ in ("lb_in", "lb_out"):   # chỉ thay khi đường kính lệch từ 1 mm (các số đã duyệt lệch < 1 mm giữ nguyên)
+            rt = true_r(geo, scale, res[k_], c_)
+            if 0.5 <= abs(rt - res[k_]) <= 20: res[k_] = rt
     return res
 
 # ----------------------------------------------------------------------------- GA
@@ -228,7 +242,7 @@ def analyze_ga(doc, view_id=None):
                     m = re.fullmatch(r"\s*0*([A-Z]{2,4})(\d+)\s*(?:~\s*0*(?:[A-Z]{2,4})?(\d+))?\s*", x.dxf.text.upper())
                     if m and ("~" in x.dxf.text or m.group(1) == "TED"):
                         a = int(m.group(2)); b = int(m.group(3)) if m.group(3) else a
-                        if b < a or b - a > 60:               # nhãn gõ nhầm (vd TED7542~TED75444): thử bỏ chữ số thừa ở cuối
+                        if b < a or b - a > 60:               # nhãn gõ nhầm (vd TED1242~TED12444): thử bỏ chữ số thừa ở cuối
                             b2 = int(str(b)[:len(str(a))])
                             if a <= b2 <= a + 60: b = b2
                             else: continue
@@ -435,9 +449,19 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
     for y, pre, a, b, lx in ring_lbl:
         rc = [c for c in codes if a <= int(re.sub(r"\D", "", c)) <= b]
         vids = Counter(v for c in rc for v in code2view.get(c, []))
-        if not vids: raise ValueError(f"{sec_key}: vành {pre}{a}~{b} không tìm thấy mặt cắt có mark")
+        inferred = None
+        if not vids:   # tờ Tekla quên ghi mark TED: suy ra mặt cắt nếu CHỈ CÓ 1 mặt cắt không mark TED nào, cùng ghi chú O.D. và chung mark khác (RSD…) với mặt cắt của vành khác trong section
+            od_of = lambda v: {re.sub(r"\s+", "", k.upper()) for k in vinfo[v][3] if "O.D" in k.upper()}
+            oth = lambda v: {k for k in vinfo[v][3] if re.fullmatch(r"\d{0,2}[A-Z]{2,4}\d{3,5}", k) and not k.startswith("TED") and not any(k.startswith(p) for p in SKIP_PREFIX)}
+            sib = {v for c in codes for v in code2view.get(c, []) if od_of(v)}
+            cand = [v for v in sviews if od_of(v) and not any(k.startswith("TED") for k in vinfo[v][3]) and any(od_of(v) == od_of(u) and oth(v) & oth(u) for u in sib)]
+            if len(cand) != 1: raise ValueError(f"{sec_key}: vành {pre}{a}~{b} không tìm thấy mặt cắt có mark")
+            u = next(u for u in sib if od_of(cand[0]) == od_of(u) and oth(cand[0]) & oth(u))
+            inferred = f"mặt cắt {vinfo[cand[0]][1]} không ghi mark TED; suy ra vì cùng ghi chú O.D. và cùng mark {', '.join(sorted(oth(cand[0]) & oth(u)))} với mặt cắt {vinfo[u][1]}"
+            vids = Counter(cand)
         vid = vids.most_common(1)[0][0]
-        rings.append(Ring(codes=rc, view_id=vid, view_num=vinfo[vid][1] or vid, label_y=y)); rings[-1].label_x = lx
+        rings.append(Ring(codes=rc, view_id=vid, view_num=vinfo[vid][1] or vid, label_y=y)); rings[-1].label_x = lx; rings[-1].inferred = inferred
+        if inferred: note("3 mặt cắt", f"vành {pre}{a}~{b}: {inferred}")
     scale_sec = next((vinfo[r.view_id][2] for r in rings if vinfo[r.view_id][2]), 50)
     # ---- hình học mặt cắt
     for r in rings:
@@ -1026,6 +1050,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.text((X, yref - R - 1600), f"MẶT CẮT {ring.view_num} – TEKLA GỐC (THAM CHIẾU, KHÔNG ĐO)", 220, 8, layer="TEKLA-GOC")
     # ---------- kiểm chứng chéo (trước khi ghi tiêu đề/cảnh báo lên bản vẽ)
     ev = cross_check(model, getattr(model, "items", []))
+    for r_ in model.rings:
+        if getattr(r_, "inferred", None):
+            ev.append({"name": f"Mặt cắt của vành {r_.codes[0]}~{r_.codes[-1][-4:]}", "value": f"mặt cắt {r_.view_num}", "source": "suy ra", "check": "mark TED trên tờ mặt cắt", "check_value": "không ghi", "ok": False, "note": r_.inferred + " – QC xác nhận"})
     if getattr(model, "branch", None):   # section có nhánh riser chưa đo → luôn CẦN SOÁT
         ev.append({"name": "Nhánh riser", "value": ", ".join(model.branch), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})

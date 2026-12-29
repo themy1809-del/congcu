@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Mẫu đo ĐOẠN CÔN ĐỒNG TÂM (vd GREGORY Section 4, 6, 8 … 16) – theo sketch mẫu của người dùng (file "Sketch tổng GREGORY", 29/12).
+"""Mẫu đo ĐOẠN CÔN ĐỒNG TÂM – theo sketch mẫu của người dùng.
 Quy tắc: A1–A4 ID trong landing bar ở đầu NHỎ (đáy); A5–A8 OD đầu LỚN (đỉnh); A9 chu vi đáy đo cách đáy côn 20 mm, A10 chu vi đỉnh;
 A11–A14 cao theo trục từ mặt trên landing bar tới đỉnh; A15–A18 chéo từ góc trong mặt dưới landing bar lên góc ngoài đỉnh đối diện;
-A19–A22 khoảng lệch ngang giữa mép ngoài đỉnh và mép ngoài landing bar. 1 hình chiếu đứng, nhãn gộp 2 góc.
-Số kiểm từ sketch mẫu: Section 4 → 4007 / 4965,4 / 1981 / 4909,7 / 295 / chu vi đáy 12767; Section 8 → 5686 / 1980 / 6369 / 138."""
+A19–A22 khoảng lệch ngang giữa mép ngoài đỉnh và mép ngoài landing bar. 1 hình chiếu đứng, nhãn gộp 2 góc."""
 import os, re, json, math
 from . import core
 from .core import Sketch, ang_pt
@@ -58,6 +57,9 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     lb_out = [r for r in radii if r_small + 40 <= r <= r_small + 400 and abs(r - r_big) > 3 and abs(r - (r_big - thk)) > 3]
     if not lb_in or not lb_out: raise ValueError(f"mặt cắt {vt}: không thấy landing bar ở đầu nhỏ Ø{small:g} (bán kính có: {radii})")
     r_lb_in, r_lb_out = min(lb_in), max(lb_out)
+    bc = [a for a in geo.arcs if abs(a[3] * s - r_big) <= 0.6]
+    center = (sum(a[1] for a in bc) / len(bc), sum(a[2] for a in bc) / len(bc))
+    r_lb_in, r_lb_out = core.true_r(geo, s, r_lb_in, center), core.true_r(geo, s, r_lb_out, center)
     note("3 mặt cắt", f"mặt cắt {vt} cho cả 2 đầu côn: đầu nhỏ OD {2*r_small:.1f}, đầu lớn OD {2*r_big:.1f}, landing bar ID {2*r_lb_in:.1f} / OD {2*r_lb_out:.1f}")
     # ---- chiều dài theo trục trên GA: đi theo mũi tên nhãn tới tấm côn, lấy các đường vòng vẽ suốt bề rộng ở 2 phía
     nums = nums or {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
@@ -94,7 +96,7 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     return m
 
 def measure2(key, items, sec_docs, ga, note=lambda *a: None):
-    """2 đoạn côn nối tiếp (vd GREGORY Section 2): đoạn A có landing bar ở đầu nhỏ, đoạn B nối tiếp lên đầu lớn của A. CHƯA có sketch mẫu của người dùng cho loại này."""
+    """2 đoạn côn nối tiếp: đoạn A có landing bar ở đầu nhỏ, đoạn B nối tiếp lên đầu lớn của A. CHƯA có sketch mẫu của người dùng cho loại này."""
     cones = sorted(core.cone_notes(items, sec_docs), key=lambda c: c[1])
     if len(cones) != 2: raise ValueError(f"mẫu côn nhận 1 hoặc 2 đoạn côn mỗi section; section này có {len(cones)}")
     cA, cB = cones
@@ -141,8 +143,13 @@ def measure2(key, items, sec_docs, ga, note=lambda *a: None):
     H1 = m["H"]; H2 = (ytB - ytA) * sc; r_big = rB_big
     note("2 GA", f"đoạn côn thứ hai (mặt cắt {cB[0]}) nối tiếp: mối nối cách mặt trên landing bar {H1:.1f}, đỉnh cách mối nối {H2:.1f}")
     m["joint_OD"] = m["big"]; m["H1"] = H1; m["H2"] = H2
+    # landing bar thứ hai ở mối nối: lấy từ mặt cắt đoạn trên + bề dày giữa 2 đường suốt trên GA → chỉ dùng để kiểm khối lượng
+    lo2 = [r for r in radB if jo / 2 + 40 <= r <= jo / 2 + 400 and abs(r - r_big) > 3 and abs(r - (r_big - cB[3])) > 3]
+    li2 = [r for r in radB if jo / 2 - 60 <= r <= jo / 2]
+    t2 = next(((y - ytA) * sc for y, w in lev if 5 <= (y - ytA) * sc <= 40), None)
+    if lo2 and li2 and t2: m["w_lb2"] = math.pi * (max(lo2) ** 2 - min(li2) ** 2) * t2 * core.RHO
     m["segs"] = [m["segs"][0], (2 * (rB_small or m["big"] / 2), 2 * r_big, H2, cB[3], cB[0])]
-    m["H"] = H1 + H2; m["big"] = 2 * r_big; m["note_big"] = cB[2] if not evT else 2 * r_big; m["view2"] = cB[0]
+    m["H"] = H1 + H2; m["big"] = 2 * r_big; m["note_big"] = cB[2] if not evT else None; m["view2"] = cB[0]
     m["diag"] = math.hypot(m["ID_lb"] / 2 + r_big, m["H"] + m["t_lb"]); m["offset"] = abs(r_big - m["OD_lb"] / 2)
     m["C10"] = math.pi * m["big"]; m["unapproved"] = True
     note("5 đo", f"2 đoạn: ID landing bar {m['ID_lb']:.1f}; OD đỉnh {m['big']:.1f}; cao tổng {m['H']:.1f} ({H1:.1f} + {H2:.1f}); chéo {m['diag']:.1f}; OD mối nối {m['joint_OD']:.1f}")
@@ -151,7 +158,7 @@ def measure2(key, items, sec_docs, ga, note=lambda *a: None):
 def evidence(m, items):
     ev = []
     def add(name, val, src, chk, cv, ok, nt=""): ev.append({"name": name, "value": val, "source": src, "check": chk, "check_value": cv, "ok": ok, "note": nt})
-    add("OD đầu lớn (đỉnh)", round(m["big"], 1), f"cung trên mặt cắt {m['view']}", "ghi chú Tekla O.D.", m["note_big"], abs(m["big"] - m["note_big"]) <= 2)
+    if m["note_big"] is not None: add("OD đầu lớn (đỉnh)", round(m["big"], 1), f"cung trên mặt cắt {m['view']}", "ghi chú Tekla O.D.", m["note_big"], abs(m["big"] - m["note_big"]) <= 2)
     add("OD đầu nhỏ (đáy)", round(m["small"], 1), f"cung trên mặt cắt {m['view']}", "ghi chú Tekla O.D.", m["note_small"], abs(m["small"] - m["note_small"]) <= 2)
     thk_pkl = next((int(g.group(1)) for i in items for g in [re.search(r"PL\s*(\d+)\s*[xX]", i.get("profile") or "")] if g and re.search(r"TED\d", str(i["code"]).upper())), None)
     add("Bề dày vỏ", m["thk"], "ghi chú Tekla", "profile PL trong checklist", thk_pkl, None if thk_pkl is None else abs(thk_pkl - m["thk"]) <= 1)
@@ -160,6 +167,7 @@ def evidence(m, items):
     if w:
         w_cone = sum(math.pi * ((a - tk) + (b - tk)) / 2 * math.hypot(h, (b - a) / 2) * tk * core.RHO for a, b, h, tk, _ in m["segs"])
         w_lb = math.pi * (m["ID_lb"] + m["OD_lb"]) / 2 * (m["OD_lb"] - m["ID_lb"]) / 2 * m["t_lb"] * core.RHO
+        w_lb += m.get("w_lb2", 0)
         tot = sum(w); calc = w_cone + w_lb
         add("Khối lượng tấm côn + landing bar (kg)", round(tot, 1), "checklist (cột Weight)", "thép tính từ hình học (cao đo trên GA)", round(calc, 1), 0.97 * calc <= tot <= 1.03 * calc,
             f"côn {w_cone:.0f} + landing bar {w_lb:.0f}; khớp trong ±3% nghĩa là chiều cao {m['H']:.0f} đo trên GA phù hợp")
