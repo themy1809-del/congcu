@@ -85,6 +85,15 @@ def test_to_in_khong_cat_mat_ma_tam():
     f, cut = khung.noi(sk.doc, [("S - MAT CAT TOP", 0, 0, 1000, 1000)])
     assert not cut and f[0][3] > 1300 and f[0][4] > 1100 and f[0][3] < 3000
 
+def test_lenh_ai_khong_duoc_ghi_so():
+    from sketchqc.tongquat import doc_lenh
+    j, bo = doc_lenh('```json\n{"suy_luan":["B1"],"lenh":[{"l":"bo_dim","dim":["H1.D1"]},{"l":"xoa_file"},{"l":"dat_ten","dim":"H1.D2","nhan":"A5","gia_tri":100},{"l":"dat_ten","dim":"H1.D2","nhan":"X1"}]}\n```')
+    assert [c["l"] for c in j["lenh"]] == ["bo_dim"] and len(bo) == 3
+
+def test_net_dim_manh_hon_net_cau_kien():
+    from sketchqc.core import Sketch
+    d = Sketch({}).doc; assert d.layers.get("SKETCH-DIM").dxf.lineweight < d.layers.get("SKETCH-QC").dxf.lineweight
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

@@ -223,7 +223,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
         sk.dim_lin(P(rj, y1), P(rj, yj), (ex + rj + 500, y1), 90, "A24"); sk.label((ex + rj + 500, y1 - 300), "A24")
     vl, vr = ex - r_b, ex + r_b
     sk.dim_lin((vl, y1), (vl, y2), (vl - 900, y1), 90, "A11"); sk.dim_lin((vr, y1), (vr, y2), (vr + 900, y1), 90, "A13")
-    sk.stack((vl - 900 - 1150, (y1 + y2) / 2), [("A11", 0), ("A12", 90)]); sk.stack((vr + 900 + 300, (y1 + y2) / 2), [("A13", 180), ("A14", 270)])
+    sk.stack((vl - 900 - 1150, (y1 + y2) / 2), [("A11", 0), ("A12", 90)]); sk.stack((vr + 900 + 750, (y1 + y2) / 2), [("A13", 180), ("A14", 270)])
     q = lambda p, qq, tt: (p[0] + (qq[0] - p[0]) * tt, p[1] + (qq[1] - p[1]) * tt)
     dL = (P(r_li, y0), P(-r_b, y2)); dR = (P(-r_li, y0), P(r_b, y2))
     tL = q(dL[1], dL[0], 0.3); tR = q(dR[1], dR[0], 0.3)
@@ -233,7 +233,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     xl = sorted((vl, ex - r_lo)); xr = sorted((ex + r_lo, vr))   # landing bar có thể rộng hơn hoặc hẹp hơn mép đỉnh
     sk.dim_lin((xl[0], y0), (xl[1], y0), (xl[0], y0 - 450), 0, "A19"); sk.dim_lin((xr[0], y0), (xr[1], y0), (xr[1], y0 - 450), 0, "A20")
     sk.stack((vl - 900, y0 - 1100), [("A19", 0), ("A21", 180)]); sk.stack((vr + 300, y0 - 1100), [("A20", 90), ("A22", 270)])
-    sk.text((ex, y0 - 1700), f"HÌNH CHIẾU ĐỨNG – dựng từ số đo (cao theo GA, đường kính theo mặt cắt {m['view']}); đáy = mặt dưới landing bar", 160, 1)
+    sk.text((ex, y0 - 1700), f"HÌNH CHIẾU ĐỨNG (cao theo GA, đường kính theo mặt cắt {m['view']}-{m['view']})", 150, 1); sk.line((ex, y0 - 350), (ex, y2 + 350), color=8)
     # ---- PLUMB / LEVEL
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
@@ -261,7 +261,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     for i in range(8): rows.append([f"L{i+1}", f"LEVEL {i*45}°", ""])
     figs = [(f"{sec_name} - MAT CAT BOTTOM ({m['view']}) - ID A1~A4", Cb[0] - R - 2300, -R - 2300, Cb[0] + R + 2300, R + 900),
             (f"{sec_name} - MAT CAT TOP - OD A5~A8", Ct[0] - R - 2300, -R - 2300, Ct[0] + R + 2300, R + 900),
-            (f"{sec_name} - HINH CHIEU DUNG - A11~A22", vl - 2600, y0 - 2000, vr + 2600, y2 + 1500),
+            (f"{sec_name} - HINH CHIEU DUNG - A11~A22", vl - 2700, y0 - 2000, vr + 2700, y2 + 1500),
             (f"{sec_name} - PLUMB / LEVEL", Cp[0] - R - 2600, -R - 1200, Cl[0] + R + 2600, R + 1100)]
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}")

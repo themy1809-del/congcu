@@ -129,6 +129,8 @@ def view_title(doc, inserts):
         if e.dxf.name.startswith("Unknown"):
             ts = [x.dxf.text for x in doc.blocks[e.dxf.name] if x.dxftype() == "TEXT"]
             for i, t in enumerate(ts):
+                q = re.fullmatch(r"\s*(SECTION|DETAIL)\s*:?\s*([A-Z0-9]+)(?:\s*-\s*[A-Z0-9]+)?\s*", t.upper())      # chữ gõ liền 'SECTION: 47-47'
+                if q and title in (None, "SCALE"): title, num = q.group(1), q.group(2)
                 if t.endswith(":") and i + 1 < len(ts) and title is None: title, num = t[:-1], ts[i + 1]
                 m = re.fullmatch(r"1:(\d+)", t.strip())
                 if m: scale = int(m.group(1))
@@ -236,6 +238,23 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
     return res
 
 # ----------------------------------------------------------------------------- GA
+def cut_marks(doc, inserts) -> list:
+    """vết cắt trên một hình Tekla: [(tên, (xa, ya), (xb, yb), (ux, uy))] – hai đầu vết cắt và hướng nhìn, đọc từ block SectionMark"""
+    out = []
+    for e in inserts:
+        if not e.dxf.name.startswith("SectionMark"): continue
+        g = walk_view(doc, [e]); T = [t for t in g.texts if re.fullmatch(r"[A-Z0-9]{1,4}", t[4].strip().upper())]
+        if len(T) < 2 or T[0][4].strip() != T[-1][4].strip(): continue
+        a, b = T[0], T[-1]; ngang = abs(a[1] - b[1]) > abs(a[2] - b[2])          # vết cắt nằm ngang hay đứng trên hình
+        P = [((q[1], q[2]), (q[3], q[4])) if ngang else ((q[2], q[1]), (q[4], q[3])) for q in g.segs]
+        H_ = [q for q in P if abs(q[0][1] - q[1][1]) < 1e-3 and abs(q[0][0] - q[1][0]) > 0.5]; V_ = [q for q in P if abs(q[0][0] - q[1][0]) < 1e-3 and abs(q[0][1] - q[1][1]) > 0.5]
+        if not H_ or not V_: continue
+        y = max({round(q[0][1], 3) for q in H_}, key=lambda v: sum(abs(q[0][0] - q[1][0]) for q in H_ if abs(q[0][1] - v) < 2e-3)); xs = [p[0] for q in H_ for p in q if abs(q[0][1] - y) < 2e-3]
+        far = max((p[1] for q in V_ for p in q), key=lambda v: abs(v - y)); u = 1 if far > y else -1
+        A, B_ = (min(xs), y), (max(xs), y)
+        out.append((a[4].strip(), A if ngang else (y, A[0]), B_ if ngang else (y, B_[0]), (0, u) if ngang else (u, 0)))
+    return out
+
 def analyze_ga(doc, view_id=None):
     views = group_views(doc)
     if view_id is None:
@@ -273,23 +292,23 @@ def analyze_ga(doc, view_id=None):
     geo = walk_view(doc, ins, kinds=("Part", "EdgeChamfer", "Connection", "Line"))
     try: sc = view_title(doc, ins)[2]
     except Exception: sc = None
-    return {"view_id": view_id, "labels": labels, "geo": geo, "scale": sc, "tips": tips}
+    return {"view_id": view_id, "labels": labels, "geo": geo, "scale": sc, "tips": tips, "cuts": cut_marks(doc, ins)}
 
 def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
     """Phân tích GA 1 lần cho dự án, lưu cache (pickle) theo đường dẫn + ngày sửa file → lần sau mở trong vài giây."""
     import pickle, hashlib
     cache_dir = cache_dir or os.path.join(os.path.expanduser("~"), ".sketchqc", "cache")
     os.makedirs(cache_dir, exist_ok=True)
-    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v4".encode()).hexdigest()
+    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v5".encode()).hexdigest()
     f = os.path.join(cache_dir, key + ".ga.pkl")
     if os.path.exists(f):
         try:
             d = pickle.load(open(f, "rb")); g = Geo(); g.segs, g.arcs, g.texts = d["segs"], d["arcs"], d["texts"]
-            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g, "scale": d.get("scale"), "tips": d.get("tips", {})}
+            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g, "scale": d.get("scale"), "tips": d.get("tips", {}), "cuts": d.get("cuts", [])}
         except Exception: pass
     t = time.time(); log(f"GA: đọc lần đầu {os.path.basename(path)} (lần sau sẽ nhanh)…")
     ga = analyze_ga(read_any(path, log))
-    pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "scale": ga.get("scale"), "tips": ga.get("tips", {}), "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
+    pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "scale": ga.get("scale"), "tips": ga.get("tips", {}), "cuts": ga.get("cuts", []), "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
     log(f"GA: xong ({time.time()-t:.0f}s), đã ghi nhớ"); return ga
 
 def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5, x_hint: float = None):
@@ -361,7 +380,7 @@ def ga_rot(ga: dict, k: int) -> dict:
     g.arcs = [(kd,) + f(cx, cy) + (r, (a0 + da) % 360, (a1 + da) % 360, full, top) for kd, cx, cy, r, a0, a1, full, top in g0.arcs]
     g.texts = [(kd,) + f(x, y) + (h, t, rot, top) for kd, x, y, h, t, rot, top in g0.texts]
     labels = [(pre, a, b, f(x, y)[1], f(x, y)[0]) for pre, a, b, y, x in ga["labels"]]
-    ga[key] = {"view_id": ga["view_id"], "labels": labels, "geo": g, "rotated": k, "scale": ga.get("scale"),
+    ga[key] = {"view_id": ga["view_id"], "labels": labels, "geo": g, "rotated": k, "scale": ga.get("scale"), "cuts": [(n, f(*a), f(*b), f(*u)) for n, a, b, u in ga.get("cuts", [])],
                "tips": {kk: f(*pt) for kk, pt in ga.get("tips", {}).items()}}
     return ga[key]
 
@@ -781,13 +800,14 @@ def ang_pt(c, r, deg):  # deg theo quy ước 0° đỉnh, CCW
 class Sketch:
     def __init__(self, adj: dict = None):
         self.adj = adj or {}          # điều chỉnh của QC: {"labels":{A11:[dx,dy]}, "dims":[...], "hidden":[...]}
+        self.manh = False; self.vet = []
         self.scene = []               # mọi đối tượng (để web vẽ vector + chỉnh)
-        self.doc = ezdxf.new("R2013"); self.doc.units = 4  # mm
+        self.doc = ezdxf.new("R2013", setup=["linetypes"]); self.doc.units = 4  # mm
         d = self.doc
-        d.layers.add("SKETCH-QC", color=7); d.layers.add("TEKLA-GOC", color=8); d.layers.add("SKETCH-DIM", color=7)
+        d.layers.add("SKETCH-QC", color=7, lineweight=40); d.layers.add("TEKLA-GOC", color=8, lineweight=9); d.layers.add("SKETCH-DIM", color=7, lineweight=9); d.layers.add("SKETCH-TIM", color=8, lineweight=9, linetype="CENTER2")   # nét dim, nét dẫn, đường tim luôn MẢNH hơn nét cấu kiện (quy tắc 30/12)
         d.styles.add("ARIAL-QC", font="arial.ttf"); d.styles.add("ARIAL-BOLD", font="arialbd.ttf")
         ds = d.dimstyles.add("SKETCH-QC")
-        ds.dxf.dimtxt = 125; ds.dxf.dimasz = 100; ds.dxf.dimexo = 60; ds.dxf.dimexe = 60; ds.dxf.dimlfac = 1
+        ds.dxf.dimtxt = 125; ds.dxf.dimasz = 100; ds.dxf.dimexo = 60; ds.dxf.dimexe = 60; ds.dxf.dimlfac = 1; ds.dxf.dimlwd = 9; ds.dxf.dimlwe = 9
         ds.dxf.dimclrt = 4; ds.dxf.dimtxsty = "ARIAL-QC"; ds.dxf.dimdec = 0; ds.dxf.dimtad = 1; ds.dxf.dimgap = 40
         self.msp = d.modelspace()
         # --- đồng bộ cho QC vẽ thêm: style/layer hiện hành = đúng style sketch, 1 đơn vị = 1 mm
@@ -822,7 +842,9 @@ class Sketch:
     # --- primitives
     R2 = staticmethod(lambda v: round(v, 2))
     def line(self, a, b, layer="SKETCH-QC", color=256):
-        self.msp.add_line(a, b, dxfattribs={"layer": layer, "color": color})
+        e = self.msp.add_line(a, b, dxfattribs={"layer": layer, "color": color})
+        if color == 8 and layer == "SKETCH-QC": e.dxf.layer = "SKETCH-TIM"; e.dxf.ltscale = 20      # đường tim
+        elif self.manh: e.dxf.lineweight = 9
         self.scene.append({"t": "line", "p": [self.R2(a[0]), self.R2(a[1]), self.R2(b[0]), self.R2(b[1])], "l": layer, "c": color})
     def arc(self, c, r, a0, a1, layer="SKETCH-QC", color=256):
         self.msp.add_arc(c, r, a0, a1, dxfattribs={"layer": layer, "color": color})
@@ -837,7 +859,15 @@ class Sketch:
         if scene: self.scene.append({"t": "text", "p": [self.R2(p[0]), self.R2(p[1])], "h": h, "s": s, "c": color, "rot": rot, "al": align, "l": layer})
         return t
     def box(self, c, w, h, layer="SKETCH-QC", color=7):
-        x, y = c; self.msp.add_lwpolyline([(x - w/2, y - h/2), (x + w/2, y - h/2), (x + w/2, y + h/2), (x - w/2, y + h/2)], close=True, dxfattribs={"layer": layer, "color": color})
+        x, y = c; self.msp.add_lwpolyline([(x - w/2, y - h/2), (x + w/2, y - h/2), (x + w/2, y + h/2), (x - w/2, y + h/2)], close=True, dxfattribs={"layer": layer, "color": color, "lineweight": 9})
+    def cat(self, a, b, u, ten):
+        """ký hiệu vết cắt kiểu Tekla: ở hai đầu có nét ngắn, mũi tên hướng nhìn u và tên mặt cắt; không bong bóng"""
+        L = math.dist(a, b); w = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); self.manh = True
+        for p, s_ in ((a, 1), (b, -1)):
+            self.line(p, (p[0] + s_ * w[0] * 140, p[1] + s_ * w[1] * 140)); q = (p[0] + u[0] * 170, p[1] + u[1] * 170); self.line(p, q)
+            for e_ in (0.3, -0.3): t = math.atan2(u[1], u[0]) + math.pi + e_; self.line(q, (q[0] + 65 * math.cos(t), q[1] + 65 * math.sin(t)))
+            self.text((p[0] - s_ * w[0] * (60 + 45 * len(ten)), p[1] - s_ * w[1] * 90), ten, 95)
+        self.manh = False; self.vet.append(ten)
     def label(self, c, name, ang=None):
         """ô nhãn: 1 cột (tên) hoặc 2 cột (tên | góc) khi ang != None. Áp điều chỉnh của QC (dịch nhãn) nếu có."""
         off = self.adj.get("labels", {}).get(name)
@@ -888,6 +918,7 @@ class Sketch:
                 b = bb.setdefault(top, [1e18, 1e18, -1e18, -1e18])
                 b[0] = min(b[0], cx - r); b[1] = min(b[1], cy - r); b[2] = max(b[2], cx + r); b[3] = max(b[3], cy + r)
             small |= {k for k, b in bb.items() if max(b[2] - b[0], b[3] - b[1]) * scale < skip_small_mm}
+        small |= {top for kind, x, y, h, s, rot, top in geo.texts if kind == "Mark" and any(norm_code(s).startswith(p) for p in SKIP_PREFIX)}     # bỏ cả ô và mũi tên của mã không vẽ (TJS)
         small -= set(keep_tops)
         for kind, x1, y1, x2, y2, col, top in geo.segs:
             if kinds and kind not in kinds: continue
@@ -938,7 +969,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
         kinds = ("Part", "Mark")   # bỏ nét trục/lưới Tekla (kind Line) không liên quan phép đo
         sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, kinds, skip_small_mm=600, allowed_codes=model.codes_all, skip_tops=getattr(ring, "hide_main" if is_bot else "hide_top", ()))
-        sk.text((C[0], C[1] - R - 1400), (f"MẶT CẮT BOTTOM (mặt cắt {ring.view_num}) – ĐO ID LANDING BAR A1~A4 – 1:1" if is_bot else f"MẶT CẮT TOP (mặt cắt {ring.view_num}) – ĐO OD A5~A8 – 1:1"), 200, 1)
+        sk.text((C[0], C[1] - R - 1400), (f"MẶT CẮT BOTTOM {ring.view_num}-{ring.view_num} – ĐO ID LANDING BAR A1~A4 – 1:1" if is_bot else f"MẶT CẮT TOP {ring.view_num}-{ring.view_num} – ĐO OD A5~A8 – 1:1"), 200, 1)
         # số độ 8 hướng
         for a in range(0, 360, 45): sk.text(ang_pt(C, R + 450, a), f"{a}°", 125)
     # A1–A4 : ID landing bar đáy
@@ -975,7 +1006,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Mark"), skip_small_mm=600, allowed_codes=model.codes_all, keep_tops={t for a_ in ring.apps for t in a_["tops"]})
         for a in range(0, 360, 90): sk.text(ang_pt(C, R * 0.9, a + 4), f"{a}°", 125)
         sk.line((C[0] - R - 300, C[1]), (C[0] + R + 300, C[1]), color=8); sk.line((C[0], C[1] - R - 300), (C[0], C[1] + R + 300), color=8)
-        sk.text((C[0], C[1] - R - exv - 300), f"MẶT CẮT NOZZLE/GỐI – VÀNH {ring.view_num} (tách từ mặt cắt {ring.view_num}, đo từ tim) – 1:1", 200, 1)
+        sk.text((C[0], C[1] - R - exv - 300), f"MẶT CẮT NOZZLE/GỐI {ring.view_num}-{ring.view_num} (đo từ tim) – 1:1", 200, 1)
         app_figs.append((ring, C, ext, exv))
         marks = [(o["p"][0] - C[0], o["p"][1] - C[1], len(o["s"]) * o["h"] * 0.75, o["h"] * 1.6) for o in sk.scene if o["t"] == "text" and o.get("al") == "LEFT" and math.hypot(o["p"][0] - C[0], o["p"][1] - C[1]) < 2.5 * R]
         def vuong(x, y, w, h):   # ô (tâm x,y; w×h, tính từ tim) có đè ô mã tấm hay nhãn đã đặt không
@@ -1058,6 +1089,12 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             a, b = T(gx1, gy1), T(gx2, gy2); sk.line((a[0] + shiftB, a[1]), (b[0] + shiftB, b[1]), "SKETCH-QC", col if col not in (0, 256) else 256)
     for k, (dxv, vl, vr) in enumerate(views):
         vcx = (vl + vr) / 2
+        # vết cắt BOTTOM/TOP: vị trí và hướng nhìn lấy từ SectionMark trên GA, chỉ vẽ khi nằm đúng trong thân section
+        for nm_ in dict.fromkeys(str(r_.view_num) for r_ in model.rings):
+            hs_ = [(a_[1] * S - yb, u_) for n_, a_, b_, u_ in model.ga.get("cuts", []) if n_ == nm_ and abs(a_[1] - b_[1]) < 1e-2 and 0 < a_[1] * S - yb < H and min(a_[0], b_[0]) * S < xr_ga and max(a_[0], b_[0]) * S > xl_ga]
+            if len({round(h_) for h_, _ in hs_}) == 1: sk.cat((vl - 330, y0 + hs_[0][0]), (vr + 330, y0 + hs_[0][0]), hs_[0][1], nm_)
+            else: note("5 đo", f"không vẽ vết cắt {nm_}: GA có {len(hs_)} ký hiệu trong thân section")
+        sk.line((vcx, y0 - 350), (vcx, y2 + 350), color=8)      # đường tim hình chiếu đứng
         # cao tổng
         sk.dim_lin((vl, y0), (vl, y2), (vl - 800, y0), 90, "A11" if k == 0 else "A12")
         sk.dim_lin((vr, y0), (vr, y2), (vr + 800, y0), 90, "A13" if k == 0 else "A14")
@@ -1201,7 +1238,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     # ---------- tự kiểm: lỗi người dùng đã nhận xét không được lặp lại → không đạt thì KHÔNG xuất
     bad = self_check(sk, model, Cb, Ct, R, xl, xr, y0)
     if bad: raise ValueError("TỰ KIỂM KHÔNG ĐẠT, không xuất sketch: " + "; ".join(dict.fromkeys(bad)))
-    log(f"  tự kiểm 12 nhóm lỗi đã nhận xét: đạt")
+    log(f"  tự kiểm 13 nhóm lỗi đã nhận xét: đạt")
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}")
@@ -1403,6 +1440,9 @@ def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:
         x, y = o["p"]
         if any(q["ang"] is None and abs(q["p"][0] - x) < LAB_W * 0.8 and abs(q["p"][1] - y) < LAB_H * 0.8 for q in Lb[i + 1:]): err.append(f"nhãn {o['name']} đè nhãn khác")
         if any(q["p"][0] - LAB_W * 0.35 < x < q["p"][0] + len(q["s"]) * q["h"] * 0.6 + LAB_W * 0.35 and abs(q["p"][1] + q["h"] / 2 - y) < (LAB_H + q["h"]) * 0.4 for q in Mk): err.append(f"nhãn {o['name']} đè ô mã tấm")
+    # 13. nét dim mảnh hơn nét cấu kiện; hình chiếu đứng có đường tim (nhận xét 30/12)
+    if sk.doc.layers.get("SKETCH-DIM").dxf.lineweight >= sk.doc.layers.get("SKETCH-QC").dxf.lineweight: err.append("nét dim không mảnh hơn nét cấu kiện")
+    if not any(o["t"] == "line" and o["c"] == 8 and abs(o["p"][0] - (vl + vr) / 2) < 1 and abs(o["p"][0] - o["p"][2]) < 1 and o["p"][1] < y0 for o in sc): err.append("hình chiếu đứng thiếu đường tim")
     # 11. số có sẵn trên bản vẽ phải hiện đúng như bản vẽ (nhận xét 30/12: làm tròn lệch 1 mm so với bản vẽ)
     for o in sc:
         if o["t"] != "dim" or o["name"] in sk.tinh or not re.fullmatch(r"A(19|[2-9]\d|\d{3})", str(o["name"])) or not sk.tekla: continue
@@ -1443,7 +1483,12 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     try:
         d = _run_section(key, pkl, sec_docs, ga_get, out_dir, log=log, tpl_dir=tpl_dir)
     except Exception as ex:
-        note("7 dừng", str(ex)); ex.trace = list(TRACE); raise
+        note("7 dừng", str(ex)); d = None
+        if rule("mau_tong_quat"):      # không công thức nào khớp → lập luận theo mã và dim có sẵn trên bản vẽ, luôn CẦN SOÁT
+            from . import tongquat as _tq
+            try: d = _tq.build(key, items, sec_docs, out_dir, str(ex)[:220], log=log, note=note)
+            except Exception as e2: note("7 dừng", f"mẫu tổng quát: {e2}"); ex = type(ex)(f"{ex} | mẫu tổng quát: {e2}") if isinstance(ex, ValueError) else ValueError(f"{ex} | mẫu tổng quát: {e2}")
+        if d is None: ex.trace = list(TRACE); raise ex
     if isinstance(d, dict):
         ev = d.get("evidence") or []
         note("6 kiểm chứng", f"{sum(1 for e in ev if e.get('ok'))} mục khớp, {sum(1 for e in ev if e.get('ok') is False)} mục lệch" + ("".join(f"; LỆCH {e['name']}" for e in ev if e.get("ok") is False)))
@@ -1480,6 +1525,9 @@ def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
         for w in m.warnings: log("  ! " + w)
         return data
     if ring.is_ring_section(items):
+        from . import miter as _miter
+        if _miter.miter_profile(items):   # ống đứng + hộp cánh elip + ống ngang → co riser
+            return _miter.build_miter(key, items, sec_docs, None, out_dir, log=log, note=note)
         return ring.build_ring(key, items, sec_docs, out_dir, log=log)
     raise ValueError("chưa có mẫu đo cho loại cấu kiện này (" + ", ".join(sorted({str(i['code']) for i in items})[:8]) + ") — cần người dùng chốt cách đo trước")
 

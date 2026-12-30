@@ -111,7 +111,7 @@ def pdf(doc, path, shs):
     from ezdxf.addons.drawing import Frontend, RenderContext, config
     from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
     m = doc.modelspace(); E = [(e, _span(e)) for e in m if e.dxf.layer != "TEKLA-GOC"]
-    cfg = config.Configuration(background_policy=config.BackgroundPolicy.WHITE, color_policy=config.ColorPolicy.BLACK, min_lineweight=0.15)
+    cfg = config.Configuration(background_policy=config.BackgroundPolicy.WHITE, color_policy=config.ColorPolicy.BLACK, min_lineweight=0.05, lineweight_scaling=1.6)
     from matplotlib import font_manager as fm; have = {x.name for x in fm.fontManager.ttflist}
     fam = [x for x in ("Arial", "Liberation Sans", "DejaVu Sans") if x in have][:1] or ["sans-serif"]; pt = 72 / 25.4 / 0.716      # cao chữ hoa (mm) → cỡ chữ (pt)
     with PdfPages(path) as out:

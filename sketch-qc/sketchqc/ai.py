@@ -14,9 +14,16 @@ def build_payload(question: str, log_text: str, evidence: list) -> dict:
     return {"model": MODEL, "max_tokens": 1200, "system": SYSTEM,
             "messages": [{"role": "user", "content": ctx + "\n\nCÂU HỎI CỦA QC: " + (question or "Vì sao section này chưa dựng được / bị báo cần soát, và tôi nên làm gì?")}]}
 
+def goi(api_key: str, system: str, content: str, max_tokens: int = 6000, timeout: int = 240) -> str:
+    """gọi AI với prompt hệ thống tuỳ ý (dùng cho phân tích và ra lệnh chỉnh)"""
+    return _send(api_key, {"model": MODEL, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": content}]}, timeout)
+
 def ask(api_key: str, question: str, log_text: str, evidence: list, timeout: int = 90) -> str:
+    return _send(api_key, build_payload(question, log_text, evidence), timeout)
+
+def _send(api_key: str, payload: dict, timeout: int) -> str:
     if not api_key or not api_key.strip(): raise ValueError("Chưa nhập khoá API Anthropic")
-    req = urllib.request.Request(API_URL, data=json.dumps(build_payload(question, log_text, evidence)).encode("utf-8"),
+    req = urllib.request.Request(API_URL, data=json.dumps(payload).encode("utf-8"),
                                  headers={"content-type": "application/json", "x-api-key": api_key.strip(), "anthropic-version": "2023-06-01"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:

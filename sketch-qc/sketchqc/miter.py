@@ -144,6 +144,89 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None):
     m["OD_main"] = me[1] - me[0]; m["OD_duct"] = de[1] - de[0]; m["loc"] = loc
     return _finish(m, ga, note)
 
+def _riser_view(items, sec_docs):
+    """(doc, view, inserts, tỷ lệ, tên) của mặt cắt đứng có đủ mọi mã RSD của co riser; và mặt cắt nhìn vuông góc hộp cánh (chỉ có mã hộp)"""
+    from .ring import code_core
+    rsd = {code_core(i["code"]) for i in items if code_core(i["code"]).startswith("RSD")}; box = {code_core(i["code"]) for i in items if miter_profile([i])}; main = []; face = []
+    for d in sec_docs if isinstance(sec_docs, (list, tuple)) else [sec_docs]:
+        for vid, ins in core.group_views(d).items():
+            mk = {code_core(k) for k in core.view_marks(d, ins)}; t = core.view_title(d, ins)
+            if not t[2]: continue
+            if rsd <= mk: main.append((d, vid, ins, t[2], t[1]))
+            elif mk & rsd and mk & rsd <= box: face.append((d, vid, ins, t[2], t[1]))
+    return main, face
+
+def measure_riser(key, items, sec_docs, note=lambda *a: None):
+    """CO RISER: ống đứng + hộp cánh hướng dòng cắt 45° + ống ngang (mã RSD). Mọi số lấy từ mặt cắt đứng Tekla có đủ mã."""
+    from .ring import code_core
+    D, E, T = miter_profile(items); main, face = _riser_view(items, sec_docs)
+    if len(main) != 1: raise ValueError(f"{key}: cần đúng 1 mặt cắt đứng có đủ mã RSD của co riser, tìm được {len(main)} trong các tờ đã nạp")
+    d, vid, ins, S, name = main[0]; g = core.walk_view(d, ins, kinds=("Part",)); B = core.part_boxes(g, S, (0, 0)); hit = []
+    W = lambda b: b[2] - b[0]; Hh = lambda b: b[3] - b[1]
+    obl = {}                                        # nét xiên 45° dài cỡ elip của từng tấm → khoảng cách tới gốc theo phương vuông góc
+    for q in g.segs:
+        if abs(abs(q[1] - q[3]) - abs(q[2] - q[4])) * S < 3 and math.dist(q[1:3], q[3:5]) * S > 0.6 * E:
+            sl = 1 if (q[1] - q[3]) * (q[2] - q[4]) > 0 else -1; obl.setdefault(q[6], []).append((sl, (q[2] - sl * q[1]) * S / math.sqrt(2)))
+    Vp = [b for k, b in B.items() if abs(W(b) - D) <= 1.5 and Hh(b) > 0.7 * D]; Hp = [b for k, b in B.items() if abs(Hh(b) - D) <= 1.5 and W(b) > 0.7 * D]
+    for v in Vp:
+        for h in Hp:
+            xv, yh = (v[0] + v[2]) / 2, (h[1] + h[3]) / 2
+            if v[1] < yh < v[3] and h[0] < xv + D and h[2] > xv - D and (h[0] > xv - 0.6 * D or h[2] < xv + 0.6 * D): hit.append((v, h))
+            elif abs(yh - (v[1] + v[3]) / 2) < 1.2 * (Hh(v) + D) / 2 and (abs(h[0] - xv) < D or abs(h[2] - xv) < D): hit.append((v, h))
+    uniq = {tuple(round(q) for q in v + h) for v, h in hit}
+    if len(uniq) != 1: raise ValueError(f"{key}: mặt cắt {name} có {len(uniq)} cặp ống Ø{D:g} cắt 45° vuông góc nhau – cần đúng 1")
+    v, h = hit[0]; xv, yh = (v[0] + v[2]) / 2, (h[1] + h[3]) / 2
+    yb = v[1] if abs(v[1] - yh) > abs(v[3] - yh) else v[3]; xm = h[2] if abs(h[2] - xv) > abs(h[0] - xv) else h[0]; su = 1 if yh > yb else -1; sv = 1 if xm > xv else -1
+    loc = lambda x, y: ((y * S - yb) * su, (x * S - xv) * sv)
+    m = {"D": D, "E": E, "T": T, "S": S, "axis": abs(yh - yb), "near": abs(yh - yb) - D / 2, "far": abs(yh - yb) + D / 2, "pipe_lo": -W(v) / 2, "pipe_hi": W(v) / 2, "mouth": abs(xm - xv), "OD_main": W(v), "OD_duct": Hh(h), "loc": loc, "riser": True, "view": name, "sup": []}
+    m["A16"] = m["mouth"] - m["pipe_hi"]
+    L = {core.norm_code(i["code"]): i.get("length") for i in items if miter_profile([i])}; tb = next((x for x in L.values() if x), None)      # bề dày hộp cánh ghi trong checklist
+    pl = [(sl, c) for k, w in obl.items() if W(B[k]) < 1.2 * E / math.sqrt(2) and abs(W(B[k]) - Hh(B[k])) < 4 for sl, c in w]
+    cs = sorted({round(c, 1) for _, c in pl}); ds = [(b_ - a_, a_, b_) for a_ in cs for b_ in cs if tb and abs(b_ - a_ - tb) <= 3]
+    m["hop"] = (min(ds, key=lambda q: abs(q[0] - tb)) + (pl[0][0],)) if ds else None; m["hop_pkl"] = tb
+    # nét của cụm: mọi tấm nằm trong khung ống đứng – ống ngang (bỏ khớp giãn nở và phần nằm ngoài hai mối công trường)
+    keep = set(); lugs = []
+    for k, b in B.items():
+        P = [loc(x / S, y / S) for x in (b[0], b[2]) for y in (b[1], b[3])]; u0, u1, w0, w1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)
+        if u0 >= -1.5 and u1 <= m["far"] + 450 and w0 >= m["pipe_lo"] - 450 and w1 <= m["mouth"] + 1.5: keep.add(k)
+        if -20 <= u0 - m["far"] <= 6 and 5 <= u1 - u0 <= 40 and 200 <= w1 - w0 <= 600: lugs.append((w0 + w1) / 2)
+    m["geo"] = [(*loc(q[1], q[2]), *loc(q[3], q[4])) for q in g.segs if q[6] in keep]
+    for a in g.arcs:
+        if a[7] not in keep: continue
+        a0, a1 = (0, 360) if a[6] else (a[4], a[5]); a1 += 360 if a1 <= a0 else 0; n = max(8, int((a1 - a0) / 10)); P = [loc(a[1] + a[3] * math.cos(math.radians(a0 + (a1 - a0) * k / n)), a[2] + a[3] * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+        m["geo"] += [(*P[k], *P[k + 1]) for k in range(n)]
+    lg = []
+    for w in sorted(lugs):
+        if not lg or w - lg[-1] > 60: lg.append(w)
+    m["lug"] = lg
+    # mặt nhìn vuông góc hộp cánh: 2 trục elip
+    m["face"] = None
+    for d2, v2, i2, S2, n2 in face:
+        for b in core.part_boxes(core.walk_view(d2, i2, kinds=("Part",)), S2, (0, 0)).values():
+            if m["face"] is None and abs(max(W(b), Hh(b)) - E) <= 6: m["face"] = (n2, max(W(b), Hh(b)))
+    m["dims"] = {round(float(x), 1) for x in core.tekla_dim_values([d], [vid] )} | {round(float(x), 1) for q in face for x in core.tekla_dim_values([q[0]], [q[1]])}
+    m["dims"] |= {float(t[4]) for t in core.walk_view(d, ins, kinds=("StraightDimension",)).texts if re.fullmatch(r"\d{3,5}", t[4].strip())}      # dim gõ tay không có ngoặc vuông
+    m["rows"] = [("A11", "Dài tổng: đầu ống đứng → mép xa ống ngang", m["far"]), ("A12", "Đầu ống đứng → tim ống ngang", m["axis"]), ("A13", "Đầu ống đứng → mép gần ống ngang", m["near"]),
+                 ("A14", "Chéo: mép ngoài đầu ống đứng → mép gần miệng ống ngang", math.hypot(m["near"], m["A16"])), ("A15", "Chéo: tim đầu ống đứng → tim miệng ống ngang", math.hypot(m["axis"], m["mouth"])),
+                 ("A16", "Mép ống đứng → miệng ống ngang", m["A16"]), ("A17", "Tim ống đứng → miệng ống ngang", m["mouth"])]
+    if m["hop"]: m["rows"].append(("A18", "Bề dày hộp cánh hướng dòng, đo vuông góc mặt cắt 45°", m["hop"][0]))
+    n = 18 + bool(m["hop"])
+    for a_, b_, tx in [(p, q, f"Tai cẩu {i + 1} → tai cẩu {i + 2} trên ống ngang") for i, (p, q) in enumerate(zip(lg, lg[1:]))] + ([(lg[-1], m["mouth"], "Tai cẩu cuối → miệng ống ngang")] if lg else []):
+        m["rows"].append((f"A{n}", tx, b_ - a_)); m.setdefault("lugd", []).append((f"A{n}", a_, b_)); n += 1
+    note("4 mẫu", f"CO RISER Ø{D:g}: ống đứng + hộp cánh 45° (elip {E:g}) + ống ngang, lấy trên mặt cắt {name} tỷ lệ 1:{S:g}"); note("5 đo", "; ".join(f"{a} {b:.1f}" for a, _, b in m["rows"]))
+    return m
+
+def evidence_riser(m, items):
+    ev = []; near = lambda x: min(m["dims"], key=lambda q: abs(q - x)) if m["dims"] else None
+    def add(n, v, src, c, cv, ok, nt=""): ev.append({"name": n, "value": v, "source": src, "check": c, "check_value": cv, "ok": ok, "note": nt})
+    for n, k in (("OD ống đứng", "OD_main"), ("OD ống ngang", "OD_duct")): add(n, round(m[k], 1), f"mặt cắt {m['view']}", "checklist (cột Profile)", m["D"], abs(m[k] - m["D"]) <= 1.5)
+    for n, k in (("Đầu ống đứng → tim ống ngang", "axis"), ("Tim ống đứng → miệng ống ngang", "mouth")):
+        t = near(m[k]); add(n, round(m[k], 1), f"hình trên mặt cắt {m['view']}", "dim Tekla", t if t is not None and abs(t - m[k]) <= 1 else "không có", t is not None and abs(t - m[k]) <= 1)
+    add("Bề dày hộp cánh", round(m["hop"][0], 1) if m["hop"] else "chưa đo được", f"mặt cắt {m['view']}", "checklist (cột Length)", m["hop_pkl"], bool(m["hop"]))
+    add("Trục dài elip", round(m["face"][1], 1) if m["face"] else "chưa thấy mặt nhìn hộp cánh", f"mặt cắt {m['face'][0]}" if m["face"] else "-", "checklist (cột Profile)", m["E"], bool(m["face"]) and abs(m["face"][1] - m["E"]) <= 2)
+    add("Mẫu đo co riser", "suy từ mẫu ống cắt xiên", "app", "QC duyệt cách đo", "chưa duyệt", False, "nozzle và cánh bên trong hộp chưa đo; bấm Duyệt khi QC đồng ý cách đo")
+    return ev
+
 def _finish(m, ga, note):
     S, D, E, loc = m["S"], m["D"], m["E"], m["loc"]; me = [m["pipe_lo"], m["pipe_hi"]]; m["A16"] = m["mouth"] - me[1]; seg = m.get("seg")
     # chọn nét GA thuộc cụm này: block nằm gọn trong khung đo
@@ -227,7 +310,8 @@ def evidence(m, items, sec_docs):
     return ev
 
 def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None):
-    m = measure(sec_name, items, sec_docs, ga, note); D = m["D"]; R = D / 2; t = shell_thk(items, D) or (m["T"] if m.get("seg") else None)
+    ris = not any(re.search(r"TED\d", str(i["code"]).upper()) for i in items)
+    m = measure_riser(sec_name, items, sec_docs, note) if ris else measure(sec_name, items, sec_docs, ga, note); D = m["D"]; R = D / 2; t = shell_thk(items, D) or (m["T"] if m.get("seg") else None)
     if not t: raise ValueError(f"{sec_name}: checklist không ghi bề dày ống Ø{D:g}")
     seg = m.get("seg"); ID = m["ID_lb"] if seg else D - 2 * t; C = math.pi * D; sk = Sketch({}); sk.tinh = {"A14", "A15"}; gap = D + 2600
     Cs = [(k * gap, 0.0) for k in range(4)]
@@ -267,10 +351,20 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
     if seg:
         sk.text(P(-900, ctr + 300), "MIỆNG A", 160, 1); sk.text(P(m["axis"] + 900, mo + 220), "MIỆNG B", 160, 1)
         vv = m["far"] + 1500; sk.dim_lin(P(m["far"], lo), P(m["far"], mo), P(vv, lo), 90, "A17"); sk.label(P(vv - 470, (lo + mo) / 2), "A17")
+    if ris:
+        vv = m["far"] + 1000 + (700 if m.get("lugd") else 0); sk.dim_lin(P(m["far"], ctr), P(m["far"], mo), P(vv, ctr), 90, "A17"); sk.label(P(vv - 470 if False else vv + 330, (ctr + mo) / 2), "A17")
+        for n, a_, b_ in m.get("lugd", []):
+            sk.dim_lin(P(m["far"], a_), P(m["far"], b_), P(m["far"] + 850, a_), 90, n); sk.label(P(m["far"] + 850 + 330, (a_ + b_) / 2 - 330), n)
+        if m["hop"]:       # bề dày hộp cánh: đo vuông góc 2 mặt 45° gần tim cắt
+            un = 1 / math.sqrt(2); L_ = [q for q in m["geo"] if abs(abs(q[0] - q[2]) - abs(q[1] - q[3])) < 3 and math.dist(q[:2], q[2:]) > 0.6 * m["E"]]; sg = 1 if (L_[0][0] - L_[0][2]) * (L_[0][1] - L_[0][3]) > 0 else -1
+            c_ = sorted({round(q[1] - sg * q[0], 1) for q in L_}); mid_ = (m["axis"], ctr); t_ = m["hop"][0]; pr = [(a, b) for a in c_ for b in c_ if abs((b - a) * un - t_) < 1]
+            if pr:
+                a, b = pr[0]; u_ = m["near"] * 0.5 + m["axis"] * 0.5; k0 = (mid_[1] + sg * mid_[0]); pt = lambda c: ((k0 - c) / 2 * sg, (k0 + c) / 2)
+                p, q_ = P(*pt(a)), P(*pt(b)); sk.dim_al(p, q_, q_, "A18", ((p[0] + q_[0]) / 2 + 160, (p[1] + q_[1]) / 2 + 160)); sk.label(((p[0] + q_[0]) / 2 + 620, (p[1] + q_[1]) / 2 + 160), "A18")
     names = [n for n, tx, _ in m["rows"] if "gối" in tx and not seg]; prev = 0
     for n, u in zip(names, m["sup"]): horiz(n, prev, u, lo if prev == 0 else lo - 150, lo - 150, lo - 800); prev = u
     top = oy + mo + 1900
-    sk.text(P(m["far"] / 2, lo - 1350), "HÌNH CHIẾU BẰNG (nhìn từ trên, co nằm ngang trên gối) – 1:1" if seg else "HÌNH CHIẾU ĐỨNG (nét GA, ống xoay nằm ngang) – 1:1", 130, 1)
+    sk.text(P(m["far"] / 2, lo - 1350), "HÌNH CHIẾU BẰNG (nhìn từ trên, co nằm ngang trên gối) – 1:1" if seg else (f"HÌNH CHIẾU ĐỨNG (mặt cắt {m['view']}-{m['view']}, ống xoay nằm ngang) – 1:1" if ris else "HÌNH CHIẾU ĐỨNG (nét GA, ống xoay nằm ngang) – 1:1"), 130, 1)
     sad = []
     if m.get("saddle"):
         q = m["saddle"]; cs = (Cs[3][0] + D + 9000, 0.0); T2 = lambda x, y: (cs[0] + x - q["cx"], cs[1] + y - q["cy"]); g_ = core.walk_view(q["doc"], q["ins"], kinds=("Part",))
@@ -283,8 +377,8 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
         sk.dim_lin((cs[0] - e2, 0), (cs[0] + e2, 0), (cs[0], R + 900), 0, "A21"); sk.label((cs[0] + 500, R + 1040), "A21")
         sk.text((cs[0], yb - 1300), f"MẶT CẮT GỐI (mặt cắt {q['view']}, nhìn vuông góc mặt cắt xiên) – 1:1", 200, 1)
         sad = [(f"{sec_name} - MAT CAT GOI ({q['view']}) - A18~A21", cs[0] - e2 - 2300, yb - 1700, cs[0] + e2 + 2500, R + 1700)]
-    ev = evidence(m, items, sec_docs); bad = [e for e in ev if e["ok"] is False]
-    codes = sorted({core.norm_code(str(i["code"])) for i in items if re.search(r"TED\d", str(i["code"]).upper())})
+    ev = evidence_riser(m, items) if ris else evidence(m, items, sec_docs); bad = [e for e in ev if e["ok"] is False]
+    codes = sorted({core.norm_code(str(i["code"])) for i in items if re.search(r"RSD\d" if ris else r"TED\d", str(i["code"]).upper())})
     sk.msp.add_mtext(("CẦN SOÁT | " if bad else "") + f"{sec_name} = ỐNG Ø{D:g} ĐẦU CẮT XIÊN 45° {codes[0]}~{codes[-1][-4:]} dày {t:g} | số đo theo GA đang nạp | 1:1 | " + ", ".join(f"{n} {v:.0f}" for n, _, v in m["rows"]),
                      dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 110, "width": 3 * gap, "style": "ARIAL-BOLD"}).set_location((-R, top + 700))
     rows = [[f"A{i + 1}", f"ID {'landing bar đáy' if seg else 'đầu ống'}, {a}°", round(ID, 1)] for i, a in enumerate((0, 45, 90, 135))] + [[f"A{i + 5}", f"OD miệng ống ngang, {a}°", round(D, 1)] for i, a in enumerate((0, 45, 90, 135))]
@@ -297,7 +391,7 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
     figs = [(f"{sec_name} - MAT CAT BOTTOM - ID A1~A4", *b(Cs[0])), (f"{sec_name} - MAT CAT TOP - OD A5~A8", *b(Cs[1])),
             (f"{sec_name} - {'HINH CHIEU BANG' if seg else 'HINH CHIEU DUNG'} - A11~{'A17' if seg else m['rows'][-1][0]}", -1200 - (700 if seg else 0), oy + lo - 1600, m["far"] + 3300, top), (f"{sec_name} - PLUMB / LEVEL", Cs[2][0] - R - 700, -R - (1300 if seg else 900), Cs[3][0] + R + 700, R + (1000 if seg else 500))]
     figs = figs[:3] + sad + figs[3:]
-    os.makedirs(out_dir, exist_ok=True); base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}"); core.sheet_layouts(sk.doc, figs, codes, "GA", not bad, log); sk.doc.saveas(base + ".dxf")
+    os.makedirs(out_dir, exist_ok=True); base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}"); core.sheet_layouts(sk.doc, figs, codes, f"Mặt cắt {m['view']}" if ris else "GA", not bad, log); sk.doc.saveas(base + ".dxf")
     data = {"section": sec_name, "template": "co-vuong-ghep-tam" if seg else "ong-cat-xien", "ID_bot_lb": round(ID, 2) if seg else None, "H": round(m["far"], 1), "OD": D, "ID": ID, "OD_top": D, **{n: round(v, 1) for n, v in val.items()}, "rows": rows, "dims": sk.json["dims"], "evidence": ev,
             "verified": not bad, "warnings": ["Số đo nozzle và gối theo GA đang nạp; kiểm tra revision trước khi nghiệm thu"] + (["Nozzle nhỏ và lỗ trên co ghép tấm chưa đo – QC đo bổ sung"] if seg else [])}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)

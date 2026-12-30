@@ -171,7 +171,8 @@ class App(tk.Tk):
         self.b_ok = self._btn(db, "Duyệt section này vào bộ đề", self.approve, "ok"); self.b_ok.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
         self._btn(db, "Dạy app: mã này là…", self.teach).grid(row=2, column=0, sticky="ew", padx=4, pady=3)
         self._btn(db, "Mở file quy tắc", self.open_rules).grid(row=2, column=1, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=4, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=4, column=0, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Sửa sketch bằng lời…", self.sua_bang_loi).grid(row=4, column=1, sticky="ew", padx=4, pady=3)
         self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=5, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
 
         self.logbox = tk.Frame(pg, bg=BG); self.logbox.columnconfigure(0, weight=1)
@@ -418,6 +419,72 @@ class App(tk.Tk):
         p = res_path("sketch-qc.html")
         if p: webbrowser.open("file:///" + os.path.abspath(p).replace("\\", "/"))
         else: webbrowser.open("https://github.com/themy1809-del/congcu/blob/main/cong-cu/sketch-qc.html")
+    def _xin_phep_ai(self):
+        """hỏi đồng ý gửi chữ ra ngoài và khoá API (một lần mỗi phiên) → True nếu dùng được"""
+        from tkinter import simpledialog
+        if self._ai_key: return True
+        if not messagebox.askyesno(APP, "App sẽ gửi ra ngoài (Anthropic) hồ sơ dạng CHỮ của section này: mã cấu kiện, tên mặt cắt, số đo, vị trí chi tiết. KHÔNG gửi file bản vẽ, PKL hay hình.\n\nBản vẽ khách hàng là thông tin mật — anh/chị có đồng ý gửi phần chữ này không?"): return False
+        k = simpledialog.askstring(APP, "Nhập khoá API Anthropic (chỉ giữ trong phiên làm việc này, không lưu ra đĩa):", show="*")
+        self._ai_key = (k or "").strip(); return bool(self._ai_key)
+
+    def sua_bang_loi(self):
+        """QC nói muốn sửa gì → AI phân tích hồ sơ chữ và trả lệnh → app đo lại, vẽ lại. Có thể dùng không cần khoá API: chép sang Claude rồi dán lệnh về."""
+        from . import ai, prompt, tongquat
+        sel = self.tree.selection()
+        if not sel or not self.pkl: return messagebox.showinfo(APP, "Nạp dữ liệu và chọn một section trong bảng trước.")
+        k = sel[0]; info = self.rows.get(k, {}); rieng = info.get("status") == ST_OK or (info.get("evidence") and not any(e["name"] == "Mẫu tổng quát" for e in info["evidence"]))
+        ten = k + " CHINH" if rieng else k      # section đã có công thức: giữ sketch gốc A1~A18, bản sửa nằm ở file riêng
+        w = tk.Toplevel(self); w.title(f"Sửa {k.title()} bằng lời"); w.geometry("820x680"); w.configure(bg=CARD)
+        tk.Label(w, text="1 · Anh/chị muốn sửa gì?  (vd: bỏ manhole, thêm cao độ gối, tách nozzle ra hình riêng)", bg=CARD, anchor="w").pack(fill="x", padx=12, pady=(10, 2))
+        yc = tk.Text(w, height=4, wrap="word"); yc.pack(fill="x", padx=12)
+        r1 = tk.Frame(w, bg=CARD); r1.pack(fill="x", padx=8, pady=6)
+        tk.Label(w, text="2 · Trả lời của AI (tự điền khi gửi; hoặc dán khối JSON chép từ Claude vào đây)", bg=CARD, anchor="w").pack(fill="x", padx=12)
+        tl = tk.Text(w, wrap="word"); tl.pack(fill="both", expand=True, padx=12, pady=4)
+        r2 = tk.Frame(w, bg=CARD); r2.pack(fill="x", padx=8, pady=8)
+        tk.Label(w, text="AI chỉ chọn mặt cắt, chi tiết và dim. Mọi con số do app đo lại từ bản vẽ." + (" Sketch A1~A18 gốc được giữ nguyên, bản sửa lưu tên “… CHINH”." if rieng else ""), bg=CARD, fg=MUTE, anchor="w").pack(fill="x", padx=12, pady=(0, 8))
+        def docs_(): core.RULES = rules.load(self.v_out.get()); return [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]
+        def ho_so(): return tongquat.ho_so(k, self.pkl[k], docs_(), loi_noi[0], info.get("status", "") + " " + info.get("msg", ""), info.get("trace", []))
+        loi_noi = [""]
+        def chay(f, xong):
+            loi_noi[0] = yc.get("1.0", "end").strip(); self.prog.start(12)
+            def th():
+                try: kq, er = f(), None
+                except Exception as ex: kq, er = None, str(ex)
+                def ve():
+                    self.prog.stop()
+                    if er:
+                        if "401" in er: self._ai_key = ""
+                        self.say("✗ " + er); return messagebox.showwarning(APP, er, parent=w)
+                    xong(kq)
+                self.after(0, ve)
+            threading.Thread(target=th, daemon=True).start()
+        def dien(s): tl.delete("1.0", "end"); tl.insert("end", s)
+        def gui():
+            if self._xin_phep_ai(): chay(lambda: ai.goi(self._ai_key, prompt.SUY_LUAN, ho_so()), dien)
+        def chep():
+            def xong(s): self.clipboard_clear(); self.clipboard_append(prompt.SUY_LUAN + "\n\n" + s); messagebox.showinfo(APP, "Đã chép prompt và hồ sơ chữ. Dán vào Claude, rồi chép khối JSON trả lời dán vào ô 2.\nHồ sơ có mã cấu kiện và số đo của khách hàng: chỉ dán vào tài khoản được phép dùng.", parent=w)
+            chay(ho_so, xong)
+        def ap():
+            try: j, bo = tongquat.doc_lenh(tl.get("1.0", "end"))
+            except ValueError as ex: return messagebox.showwarning(APP, str(ex), parent=w)
+            hoi = [c.get("cau", "") for c in j["lenh"] if c["l"] == "hoi"]; nho = [c for c in j["lenh"] if c["l"] == "ghi_nho" and c.get("vai_tro") in ("bo", "than", "riser", "dai", "manhole")]
+            ke = "\n".join("• " + x for x in j["suy_luan"][:7]) + (("\n\nAI HỎI:\n" + "\n".join("? " + x for x in hoi)) if hoi else "") + (("\n\nĐÃ CHẶN:\n" + "\n".join(bo)) if bo else "")
+            if not messagebox.askyesno(APP, f"Áp {len(j['lenh']) - len(hoi)} lệnh vào {ten.title()}?\n\n{ke}"[:1800], parent=w): return
+            for c in nho:
+                if messagebox.askyesno(APP, f"Nhớ cho CẢ DỰ ÁN: mã {c.get('ma')} = {c['vai_tro']}?", parent=w): rules.add_prefix(self.v_out.get(), str(c.get("ma", "")), c["vai_tro"])
+            def lam():
+                os.makedirs(self.v_out.get(), exist_ok=True); json.dump(j, open(tongquat.tep_lenh(self.v_out.get(), ten), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                return tongquat.build(ten, self.pkl[k], docs_(), self.v_out.get(), "QC chỉnh bằng lời: " + (loi_noi[0] or "phân tích lại")[:120], log=self.say)
+            def xong(d):
+                if not rieng: self._set_row(k, summarize(d))
+                messagebox.showinfo(APP, f"Đã dựng lại {ten.title()}: {len(d['rows'])} điểm đo." + ("\n\nQC tự kiểm:\n" + "\n".join("• " + x for x in j["con_lai"]) if j["con_lai"] else ""), parent=w)
+            chay(lam, xong)
+        def go():
+            p = tongquat.tep_lenh(self.v_out.get(), ten)
+            if os.path.exists(p) and messagebox.askyesno(APP, f"Bỏ mọi lệnh đã lưu của {ten.title()}? File cũ được đổi tên, không xoá.", parent=w): os.replace(p, p + ".cu"); messagebox.showinfo(APP, "Đã bỏ. Dựng lại section để về bản gốc.", parent=w)
+        self._btn(r1, "Gửi AI phân tích", gui, "primary").pack(side="left", padx=4); self._btn(r1, "Chép prompt + hồ sơ (không cần khoá)", chep).pack(side="left", padx=4)
+        self._btn(r2, "Áp dụng và dựng lại", ap, "primary").pack(side="left", padx=4); self._btn(r2, "Bỏ lệnh đã lưu", go).pack(side="left", padx=4)
+
     def ask_ai(self):
         """Tuỳ chọn: gửi NHẬT KÝ + bảng kiểm chứng chéo (dạng chữ) cho AI để giải thích lỗi. Không gửi bản vẽ/PKL."""
         from tkinter import simpledialog

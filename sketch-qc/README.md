@@ -75,3 +75,10 @@ Kết quả trong `out/`. Mở `out/SKETCH_SECTION_30.dxf` bằng AutoCAD để 
 ```bash
 python tests/test_rules.py
 ```
+
+## Bản 0.22
+
+- **Co riser** (ống đứng + hộp cánh hướng dòng cắt 45° + ống ngang) và **vành riser 1–3 đoạn chồng nhau**: có công thức riêng.
+- **Mẫu tổng quát**: section không khớp công thức nào thì app chọn mặt cắt theo mã, biến các dim có sẵn trên bản vẽ thành điểm đo A19, A20… Luôn gắn CẦN SOÁT. Tắt bằng `"mau_tong_quat": false` trong `quy_tac.json`.
+- **Sửa sketch bằng lời…**: QC gõ yêu cầu, AI phân tích hồ sơ dạng chữ và trả về lệnh, app đo lại và vẽ lại. Không có khoá API thì bấm *Chép prompt + hồ sơ*, dán vào Claude, rồi dán khối JSON trả lời về app. AI không được ghi số đo; lệnh lạ hoặc lệnh kèm số bị chặn. Lệnh lưu ở `SKETCH_….lenh.json`, lần dựng sau tự áp lại.
+- Vết cắt BOTTOM/TOP trên hình chiếu đứng, đường tim, nét dim mảnh hơn nét cấu kiện.
