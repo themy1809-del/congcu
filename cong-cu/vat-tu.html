@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f1720">
-<title>Vật tư — đọc chữ dập, tra Schedule, so với bản vẽ</title>
+<title>Vật tư — đọc chữ dập, tra Schedule, so với bản vẽ, kiểm MTC</title>
 <style>
 :root{--bg:#f3f5f8;--card:#fff;--txt:#111827;--mut:#4b5563;--line:#d3d9e2;--pri:#1746a2;--pri2:#0b3d91;--ok:#166534;--okb:#dcf5e4;--ng:#a81414;--ngb:#fde4e2;--wa:#8a4305;--wab:#fdefd2;--sel:#dbe7ff}
 @media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212a;--txt:#eef1f5;--mut:#b6bfcc;--line:#37414f;--pri:#2563eb;--pri2:#8ab4ff;--ok:#6ee79a;--okb:#14301f;--ng:#fca5a5;--ngb:#3d1a1a;--wa:#fbcf6b;--wab:#3a2a10;--sel:#1e3358}}
@@ -11,7 +11,7 @@ main{max-width:1180px;margin:0 auto;padding:12px;display:grid;grid-template-colu
 h1{font-size:20px;margin:0 0 2px}h2{font-size:16px;color:var(--pri2);margin:0 0 8px}h2~h2{margin-top:18px}
 p{margin:0 0 10px}.note{font-size:14px;color:var(--mut)}
 label{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
-input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--txt);font:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--txt);font:inherit}
 input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--pri)}
 .ck{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;margin:0}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}@media(max-width:420px){.f2{grid-template-columns:1fr}}.f{margin-bottom:10px}
@@ -26,6 +26,7 @@ dl.gn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;margin:0;
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600;white-space:nowrap}
 #ss td:first-child{font-weight:600}.so td:not(:first-child),.so th:not(:first-child){text-align:right}tr.hit{background:var(--sel);font-weight:700}
 .st{font-weight:700;white-space:nowrap}.st.ok{color:var(--ok)}.st.ng{color:var(--ng)}.st.wa{color:var(--wa)}
+#hoa{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-bottom:10px}#hoa label{margin:0}#mtT,#dsT{font-size:18px;font-weight:800;margin:10px 0 6px}[data-s=ok]>#mtT{color:var(--ok)}[data-s=ng]>#mtT{color:var(--ng)}[data-s=wa]>#mtT{color:var(--wa)}textarea{min-height:120px;font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto}#dsB td{overflow-wrap:anywhere;min-width:90px}.lk{background:none;border:0;padding:0;min-height:44px;color:var(--pri2);font:inherit;text-decoration:underline;cursor:pointer;text-align:left}
 #mac td:first-child{white-space:nowrap;font-weight:700}
 #msg{min-height:22px;font-weight:600}
 @media print{#qcxbar-el,.np{display:none!important}main{display:block}.card{border:0;break-inside:avoid;padding:6px 0}body{background:#fff}}
@@ -46,7 +47,7 @@ dl.gn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;margin:0;
 @media print{#qcxbar-el{display:none!important}}
 </style>
 </head><body>
-<header id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Vật tư</span><span class="qx-ver" title="Phiên bản 1.0 — 30/12/2026">v1.0</span><span class="qx-sub">Đọc chữ dập · số đo ra Schedule · so với bản vẽ — chạy ngay trên máy, không gửi dữ liệu đi đâu</span><a class="qx-home" href="../index.html">Trang chủ</a></header>
+<header id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Vật tư</span><span class="qx-ver" title="Phiên bản 1.1 — 30/12/2026: kiểm chứng chỉ MTC, soát cả danh sách">v1.1</span><span class="qx-sub">Đọc chữ dập · số đo ra Schedule · so với bản vẽ — chạy ngay trên máy, không gửi dữ liệu đi đâu</span><a class="qx-home" href="../index.html">Trang chủ</a></header>
 <main>
 <section class="card wide np"><h1>Kiểm vật tư có đúng bản vẽ không</h1>
 <p class="note">Gõ những gì có, thiếu ô nào thì bỏ trống. Kết quả đổi ngay khi gõ.</p>
@@ -71,6 +72,20 @@ dl.gn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;margin:0;
 <section class="card wide" id="kq" aria-live="polite"><div id="kqT">Chưa đủ dữ liệu</div><div id="kqN" class="note">Nhập chữ dập hoặc số đo ở ô 1, và dòng vật tư ở ô 2.</div>
 <div class="tw"><table id="ss" hidden><thead><tr><th scope="col">Mục</th><th scope="col">Bản vẽ</th><th scope="col">Thực tế</th><th scope="col">Kết quả</th></tr></thead><tbody></tbody></table></div>
 <div class="row np" style="margin-top:10px"><button class="btn pri" id="cp" type="button">Chép kết quả</button><button class="btn" id="in" type="button">In / lưu PDF</button><span id="msg" role="status"></span></div></section>
+
+<section class="card wide np" id="mt"><h2>3. Kiểm chứng chỉ vật liệu (MTC)</h2>
+<p class="note">Chọn mác rồi gõ số trên MTC, hoặc chép nguyên dòng vào ô dưới. Hoá tính tính bằng %.</p>
+<div class="f2"><div><label for="mtM">Mác vật liệu</label><select id="mtM"></select></div><div><label for="mtP">Chép từ MTC</label><input id="mtP" type="text" autocomplete="off" spellcheck="false" placeholder="C 0.19 Si 0.24 Mn 0.52 P 0.012 S 0.006 YS 305 TS 470"></div></div>
+<div id="hoa"></div><div class="f2"><div><label for="ceM">CE tối đa của dự án (nếu có)</label><input id="ceM" type="text" inputmode="decimal" autocomplete="off" placeholder="0.43"></div></div>
+<div id="mtK" aria-live="polite"><div id="mtT">Chưa có số MTC</div><div class="tw"><table id="mtB" hidden><thead><tr><th scope="col">Mục</th><th scope="col">Yêu cầu</th><th scope="col">MTC</th><th scope="col">Kết quả</th></tr></thead><tbody></tbody></table></div><ul id="mtL" class="note"></ul></div>
+<div class="row"><button class="btn pri" id="mtC" type="button">Chép kết quả MTC</button><button class="btn" id="mtX" type="button">Xoá số MTC</button><span id="mtMsg" role="status"></span></div>
+<p class="note" style="margin-top:8px">Giới hạn lấy từ bảng tóm tắt của các nhà cung cấp và bản lưu tiêu chuẩn cũ, chưa đối chiếu bản gốc đang hiệu lực. Mức nào khác nhau giữa các bản thì app báo Chờ. Độ giãn dài phụ thuộc mẫu thử nên app không xét.</p></section>
+
+<section class="card wide np"><h2>4. Soát cả danh sách một lần</h2>
+<p class="note">Chép từ Excel, mỗi dòng một vật tư, các cột theo thứ tự: <b>dòng bản vẽ, chữ dập, chiều dày đo, số heat trên MTC</b>. Hai cột sau có thể bỏ trống. Gõ tay thì ngăn cột bằng dấu |</p>
+<div class="f"><label for="ds">Danh sách</label><textarea id="ds" spellcheck="false" placeholder='CAP 10" STD A234 WPB | 10 XS B16.9 A234 WPB S564244 | 15.54'></textarea></div>
+<div class="row"><button class="btn" id="dsV" type="button">Xem ví dụ</button><label class="ck"><input type="checkbox" id="dsF"> Chỉ hiện dòng sai và chờ</label><button class="btn pri" id="dsC" type="button">Chép bảng kết quả (dán vào Excel)</button><span id="dsMsg" role="status"></span></div>
+<div id="dsT" aria-live="polite"></div><div class="tw"><table id="dsB" hidden><thead><tr><th scope="col">Dòng</th><th scope="col">Bản vẽ</th><th scope="col">Thực tế</th><th scope="col">Kết quả</th><th scope="col">Lý do</th></tr></thead><tbody></tbody></table></div></section>
 
 <section class="card np"><h2>Bảng Schedule theo cỡ ống</h2>
 <div class="f"><label for="nps">Cỡ ống (NPS)</label><select id="nps"></select></div>
@@ -210,19 +225,71 @@ let last=null;
 function show(){ const r=last=compare(val()); $('kq').dataset.s=r.s; $('kqT').textContent=r.T; const n=$('kqN'); n.textContent=r.N; if(r.ly.length){ const u=el('ul'); r.ly.forEach(x=>u.appendChild(el('li',x))); n.appendChild(u); }
   const tb=$('ss'); tb.hidden=!r.rows.length; tb.tBodies[0].replaceChildren(...r.rows.map(x=>{ const tr=el('tr'); x.slice(0,3).forEach(c=>tr.appendChild(el('td',c))); tr.appendChild(el('td',ST[x[3]],'st '+x[3])); return tr; }));
   const g=$('gn'), P=[]; [['Chữ dập',r.A],['Bản vẽ',r.D]].forEach(([h,o])=>{ if(!o.gn.length) return; const p=el('p',h); p.style.cssText='font-weight:700;margin:6px 0 2px'; const d=el('dl',null,'gn'); o.gn.forEach(([a,b])=>d.append(el('dt',a),el('dd',b))); P.push(p,d); }); g.replaceChildren(...(P.length?P:[el('p','Chưa có chữ dập hay dòng bản vẽ.','note')]));
-  if(r.nps&&$('nps').value!==r.nps) $('nps').value=r.nps; tab(r.t); $('msg').textContent=''; }
+  if(r.nps&&$('nps').value!==r.nps) $('nps').value=r.nps; tab(r.t); $('msg').textContent=''; mtAuto(r); }
 function tab(t){ const n=$('nps').value, r=R(n), u=t?near(n,t):null; $('npsN').textContent='Đường kính ngoài '+f1(r[1])+' mm, chu vi '+f1(r[1]*Math.PI)+' mm'+(u?'. Hàng tô màu gần nhất với số đo '+f2(t)+' mm.':'.');
   $('sch').tBodies[0].replaceChildren(...groups(n).map(g=>{ const tr=el('tr'); if(u&&g.t===u.t) tr.className='hit'; [tenG(g),f2(g.t),f2(g.t*0.875),f2(r[1]-2*g.t),f2((r[1]-g.t)*g.t*0.0246615)].forEach(x=>tr.appendChild(el('td',x))); return tr; })); }
 function chu(){ const r=last, v=val(), L=['KIỂM VẬT TƯ — '+r.T]; if(v.dap) L.push('Chữ dập: '+v.dap); if(v.bv) L.push('Bản vẽ: '+v.bv); r.rows.forEach(x=>L.push('- '+x[0]+': bản vẽ '+x[1]+' | thực tế '+x[2]+' | '+ST[x[3]])); if(!r.rows.length&&r.N) L.push(r.N); r.ly.forEach(x=>L.push('* '+x)); return L.join('\n'); }
 B.forEach(r=>$('nps').appendChild(new Option('NPS '+r[0]+' — '+f1(r[1])+' mm',r[0]))); $('nps').value='10';
 $('mac').tBodies[0].replaceChildren(...Object.keys(MAC).map(k=>{ const tr=el('tr'); tr.append(el('td',k==='API5L'?'API 5L':k),el('td',MAC[k][2]),el('td',LN[MAC[k][0]])); return tr; }));
 IN.forEach(k=>$(k).addEventListener('input',()=>{ if(k==='od'&&$('od').value) $('cv').value=''; if(k==='cv'&&$('cv').value) $('od').value=''; show(); })); $('yd').addEventListener('change',show); $('nps').addEventListener('change',()=>tab(last&&last.nps===$('nps').value?last.t:null));
+async function chep(s){ try{ await navigator.clipboard.writeText(s); return true; }catch(e){ const a=el('textarea'); a.value=s; document.body.appendChild(a); a.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(_){ } a.remove(); return ok; } }
+// ---- MTC ----  so don = toi da; [a,b] = tu a den b; {m,c} = toi da m, tu m den c tuy phien ban tieu chuan
+const du={Cr:.40,Cu:.40,Mo:.15,Ni:.40,V:.08};
+const MT={
+ 'A106 Gr.B':{C:.30,Si:[.10,null],Mn:[.29,1.06],P:.035,S:.035,...du,YS:[240,null],TS:[415,null],to:1},
+ 'A234 WPB':{C:.30,Si:[.10,null],Mn:[.29,1.06],P:.050,S:.058,...du,YS:[240,null],TS:[415,{m:585,c:655}],to:1},
+ 'A105':{C:.35,Si:[.10,.35],Mn:[.60,1.05],P:.035,S:.040,Cr:.30,Cu:.40,Mo:.12,Ni:.40,V:.08,YS:[250,null],TS:[485,null],HB:{m:187,c:197},to:1},
+ 'A53 Gr.B':{C:.30,Mn:1.20,P:.05,S:.045,...du,YS:[240,null],TS:[415,null],to:1},
+ 'A333 Gr.6':{C:.30,Si:[.10,null],Mn:[.29,1.06],P:.025,S:.025,YS:[240,null],TS:[415,null],n:'A333 Gr.6 bắt buộc có kết quả thử va đập ở nhiệt độ thấp (khoảng −45 °C). Xem mục Charpy trên MTC.'},
+ 'A36':{C:{m:.25,c:.29},Si:{m:.40,c:.40},P:{m:.030,c:.04},S:{m:.030,c:.05},YS:[250,null],TS:[400,550],n:'A36: giới hạn C và Mn đổi theo chiều dày tấm, thép hình; app không xét Mn.'},
+ 'A572 Gr.50':{C:.23,Si:{m:.40,c:.40},Mn:1.35,P:{m:.030,c:.04},S:{m:.030,c:.05},YS:[345,null],TS:[450,null],n:'A572 còn yêu cầu Nb / V / Ti theo loại (Type), app chưa xét.'},
+ 'A516 Gr.70':{C:{m:.27,c:.31},Mn:{m:1.20,c:1.30,a:.85},P:{m:.025,c:.035},S:{m:.025,c:.035},YS:[260,null],TS:[485,620],n:'A516: giới hạn C đổi theo chiều dày tấm.'}};
+const NT=['C','Si','Mn','P','S','Cr','Cu','Mo','Ni','V'], CK=['YS','TS','HB'], TEN={YS:'Giới hạn chảy (MPa)',TS:'Độ bền kéo (MPa)',HB:'Độ cứng (HB)'};
+const f3=x=>String(Math.round(x*1000)/1000).replace('.',',');
+function docMT(t){ const o={}; let s=' '+String(t||'').replace(/(\d),(\d)/g,'$1.$2').replace(/\bR(?:p|e)[HL0-9.]*\b|\bYIELD(?: STRENGTH)?\b|\bY\.S\.?/gi,'YS').replace(/\bRm\b|\bTENSILE(?: STRENGTH)?\b|\bUTS\b|\bT\.S\.?/gi,'TS').replace(/\bHBW?\b/gi,'HB').replace(/\(?\b(?:MPA|N\/MM2|N\/MM²)(?![A-Z])\)?|%/gi,' ')+' ';
+  const K=NT.concat(CK), key=w=>K.find(k=>k.toUpperCase()===w.toUpperCase()), W=s.match(/[A-Za-z]+|\d*\.?\d+/g)||[], a=[]; W.forEach(w=>{ const k=/^[A-Za-z]/.test(w)?key(w):null; if(k) a.push({k}); else if(/\d/.test(w)) a.push({v:+w}); else a.push({x:1}); });
+  // dang tieu de roi toi day so
+  let i=0; while(i<a.length){ if(!a[i].k){ i++; continue; } let j=i; while(j<a.length&&a[j].k) j++; let e=j; while(e<a.length&&a[e].v!=null) e++; if(e-j===j-i) for(let q=0;q<j-i;q++) if(o[a[i+q].k]==null) o[a[i+q].k]=a[j+q].v; i=Math.max(e,j); } return o; }
+function xetMT(mac,v,ceMax){ const G=MT[mac], rows=[], ly=[]; if(!G) return {s:'',T:'Chọn mác vật liệu',rows,ly}; const co=NT.concat(CK).some(k=>v[k]!=null); if(!co) return {s:'',T:'Chưa có số MTC',rows,ly:G.n?[G.n]:[]};
+  for(const k of NT.concat(CK)){ const g=G[k], x=v[k], ten=TEN[k]||k; if(g==null) continue; let lo=null,hi=null,hc=null; if(typeof g==='number') hi=hc=g; else if(Array.isArray(g)){ lo=g[0]; hi=g[1]; if(hi&&hi.m){ hc=hi.c; hi=hi.m; } else hc=hi; } else { lo=g.a||null; hi=g.m; hc=g.c; }
+    const F=CK.includes(k)?String:f3, yc=lo!=null&&hi!=null?F(lo)+' – '+F(hi):lo!=null?'tối thiểu '+F(lo):'tối đa '+F(hi); if(x==null){ if(k!=='HB'){ rows.push([ten,yc,'chưa có','wa']); } continue; }
+    let st='ok', l=''; const la=NT.includes(k)?x>Math.max(3,(hc||.3)*5):k==='HB'?false:x<150;
+    if(la){ st='wa'; l=ten+' = '+F(x)+' lớn / nhỏ bất thường. '+(NT.includes(k)?'MTC có thể ghi ×100 hoặc ×1000: đổi về % rồi nhập lại.':'MTC có thể ghi bằng ksi hoặc kg/mm²: đổi sang MPa rồi nhập lại (ksi × 6,895; kg/mm² × 9,807).'); }
+    else if(lo!=null&&x<lo-1e-9){ st='ng'; l=ten+' = '+F(x)+' thấp hơn mức tối thiểu '+F(lo)+'.'; }
+    else if(hi!=null&&x>hi+1e-9){ const cm=typeof G.C==='number'?G.C:null; if(k==='Mn'&&cm&&v.C!=null&&v.C<cm&&x<=1.65&&mac!=='A572 Gr.50'){ st='wa'; l='Mn = '+F(x)+' vượt '+F(hi)+', nhưng tiêu chuẩn có cho tăng Mn khi C thấp hơn mức tối đa. Tra bản tiêu chuẩn của dự án.'; } else if(hc>hi&&x<=hc+1e-9){ st='wa'; l=ten+' = '+F(x)+' vượt '+F(hi)+'; mức cho phép tuỳ phiên bản hoặc chiều dày (có thể đến '+F(hc)+').'; } else { st='ng'; l=ten+' = '+F(x)+' vượt mức tối đa '+F(hi)+'.'; } }
+    rows.push([ten,yc,F(x),st]); if(l) ly.push(l); }
+  if(v.YS&&v.TS&&v.YS>=v.TS){ rows.push(['Chảy so với kéo','chảy nhỏ hơn kéo',v.YS+' / '+v.TS,'ng']); ly.push('Giới hạn chảy không thể bằng hoặc lớn hơn độ bền kéo: xem lại số, có thể chép nhầm cột.'); }
+  const ok=k=>v[k]!=null&&v[k]<=3, n5=['Cr','Cu','Mo','Ni','V']; if(G.to&&n5.every(ok)){ const t=n5.reduce((a,k)=>a+v[k],0); rows.push(['Tổng Cr+Cu+Mo+Ni+V','tối đa 1',f3(t),t>1+1e-9?'ng':'ok']); if(t>1+1e-9) ly.push('Tổng 5 nguyên tố dư = '+f3(t)+' vượt 1 %.'); }
+  if(ok('C')&&ok('Mn')){ const q=k=>ok(k)?v[k]:0, ce=v.C+v.Mn/6+(q('Cr')+q('Mo')+q('V'))/5+(q('Ni')+q('Cu'))/15, th=n5.filter(k=>!ok(k)); let st=''; if(ceMax){ st=ce>ceMax+1e-9?'ng':th.length?'wa':'ok'; if(st==='ng') ly.push('CE = '+f3(ce)+' vượt mức dự án '+f3(ceMax)+'.'); } rows.push(['CE (đương lượng cacbon)',ceMax?'tối đa '+f3(ceMax):'chưa đặt',f3(ce)+(th.length?' trở lên':''),st]); if(th.length) ly.push('CE tính thiếu '+th.join(', ')+' nên số thật có thể cao hơn.'); }
+  const thieu=rows.filter(x=>x[2]==='chưa có').map(x=>x[0]); if(thieu.length) ly.push('MTC còn thiếu hoặc chưa nhập: '+thieu.join(', ')+'.'); if(G.n) ly.push(G.n);
+  const S=x=>rows.some(q=>q[3]===x), s=S('ng')?'ng':S('wa')?'wa':'ok'; return {s,T:{ng:'MTC KHÔNG ĐẠT '+mac,wa:'CHỜ XỬ LÝ, chưa đủ kết luận theo '+mac,ok:'MTC ĐẠT '+mac+' ở các mục đã xét'}[s],rows,ly}; }
+let mtR=null, mtTay=false;
+const mtNum=s=>{ s=String(s).trim(); if(!s) return null; const x=+s.replace(',','.'); return x>=0?x:null; };
+const mtV=()=>{ const v={}; NT.concat(CK).forEach(k=>{ const x=mtNum($('m_'+k).value); if(x!=null) v[k]=x; }); return v; };
+const hang=x=>{ const tr=el('tr'); x.slice(0,3).forEach(c=>tr.appendChild(el('td',c))); tr.appendChild(el('td',ST[x[3]]||'Để tham khảo','st '+x[3])); return tr; };
+function mtShow(){ const r=mtR=xetMT($('mtM').value,mtV(),num($('ceM').value)); $('mtK').dataset.s=r.s; $('mtT').textContent=r.T; $('mtB').hidden=!r.rows.length; $('mtB').tBodies[0].replaceChildren(...r.rows.map(hang)); $('mtL').replaceChildren(...r.ly.map(x=>el('li',x))); $('mtMsg').textContent=''; }
+// tu chon mac theo chu dap / ban ve, tru khi nguoi dung da chon tay
+function mtAuto(r){ if(mtTay) return; for(const m of (r.D.mac||[]).concat(r.A.mac||[])){ const g=chuan(m.gr).replace(/^WPB[SW]?$/,'WPB').replace(/^GR/,''), k=Object.keys(MT).find(k=>{ const [a,b]=k.split(' '); return a===m.sp&&(!b||chuan(b).replace(/^GR/,'')===g); }); if(k){ if($('mtM').value!==k){ $('mtM').value=k; mtShow(); } return; } } }
+Object.keys(MT).forEach(k=>$('mtM').appendChild(new Option(k,k))); NT.concat(CK).forEach(k=>{ const d=el('div'), l=el('label',{YS:'Chảy (YS)',TS:'Kéo (TS)',HB:'HB'}[k]||k), i=el('input'); i.id=l.htmlFor='m_'+k; i.type='text'; i.inputMode='decimal'; i.autocomplete='off'; i.addEventListener('input',mtShow); d.append(l,i); $('hoa').appendChild(d); });
+$('mtM').onchange=()=>{ mtTay=true; mtShow(); }; $('ceM').addEventListener('input',mtShow); $('mtP').addEventListener('input',()=>{ const o=docMT($('mtP').value), n=Object.keys(o); if(n.length) NT.concat(CK).forEach(k=>$('m_'+k).value=o[k]!=null?o[k]:''); mtShow(); $('mtMsg').textContent=n.length?'Đọc được '+n.length+' số, soát lại với MTC.':$('mtP').value.trim()?'Chưa đọc được: ghi dạng C 0.19 Mn 0.52…':''; });
+$('mtX').onclick=()=>{ $('mtP').value=''; NT.concat(CK).forEach(k=>$('m_'+k).value=''); mtShow(); };
+const mtChu=()=>['KIỂM MTC — '+mtR.T].concat(mtR.rows.map(x=>'- '+x[0]+': yêu cầu '+x[1]+' | MTC '+x[2]+(ST[x[3]]?' | '+ST[x[3]]:'')),mtR.ly.map(x=>'* '+x)).join('\n');
+$('mtC').onclick=async()=>{ $('mtMsg').textContent=await chep(mtChu())?'Đã chép, dán vào Zalo được.':'Trình duyệt không cho chép.'; };
+
+// ---- soat ca danh sach ----
+let dsR=[];
+function xetDS(t){ return String(t||'').split(/\r?\n/).map((l,i)=>({l,i:i+1})).filter(x=>x.l.trim()).filter((x,j)=>!(j===0&&/bản vẽ|ban ve|drawing/i.test(x.l)&&/chữ dập|chu dap|marking|heat/i.test(x.l))).map(x=>{ const c=x.l.split(x.l.includes('\t')?'\t':'|').map(q=>{ q=q.trim(); return /^".*"$/.test(q)&&q.length>1&&(q.match(/"/g).length%2===0)&&/""/.test(q)?q.slice(1,-1).replace(/""/g,'"'):q; }), v={bv:c[0]||'',dap:c[1]||'',t:c[2]||'',mtc:c[3]||''}, r=compare(v); let s=r.s||'wa', ly=r.ly.slice(); if(!r.s) ly=[!v.bv?'Thiếu dòng bản vẽ.':!v.dap&&!v.t?'Thiếu chữ dập và số đo.':r.N]; return {i:x.i,v,s,ly}; }); }
+function dsShow(){ dsR=xetDS($('ds').value); const n=k=>dsR.filter(x=>x.s===k).length, L=$('dsF').checked?dsR.filter(x=>x.s!=='ok'):dsR; $('dsT').textContent=dsR.length?dsR.length+' dòng: '+n('ng')+' sai, '+n('wa')+' chờ, '+n('ok')+' đúng':''; $('dsB').hidden=!L.length; $('dsMsg').textContent='';
+  $('dsB').tBodies[0].replaceChildren(...L.map(x=>{ const tr=el('tr'), a=el('td'), b=el('button',String(x.i),'lk'); b.type='button'; b.setAttribute('aria-label','Mở dòng '+x.i+' lên ô 1 và 2 để xem kỹ'); b.title='Xem kỹ dòng này'; b.onclick=()=>{ dat(x.v); $('kq').scrollIntoView({block:'center'}); }; a.appendChild(b); tr.append(a,el('td',x.v.bv),el('td',[x.v.dap,x.v.t&&'đo '+x.v.t].filter(Boolean).join(' · ')),el('td',ST[x.s],'st '+x.s),el('td',x.ly.join(' '))); return tr; })); }
+const o1=x=>{ x=String(x).replace(/[\t\r\n]+/g,' '); return /^[=+\-@]/.test(x)?"'"+x:x; }, dsChu=()=>[['Dòng','Bản vẽ','Chữ dập','Chiều dày đo','Heat MTC','Kết quả','Lý do']].concat(dsR.filter(x=>!$('dsF').checked||x.s!=='ok').map(x=>[x.i,x.v.bv,x.v.dap,x.v.t,x.v.mtc,ST[x.s],x.ly.join(' ')])).map(r=>r.map(o1).join('\t')).join('\n');
+$('ds').addEventListener('input',dsShow); $('dsF').addEventListener('change',dsShow); $('dsC').onclick=async()=>{ if(!dsR.length){ $('dsMsg').textContent='Chưa có dòng nào.'; return; } $('dsMsg').textContent=await chep(dsChu())?'Đã chép.':'Trình duyệt không cho chép.'; };
+$('dsV').onclick=()=>{ if($('ds').value.trim()&&!confirm('Thay danh sách đang có bằng ví dụ?')) return; $('ds').value='CAP 10" STD A234 WPB | DMF 10 XS B16.9 A234 WPB S564244 | 15.54\nPD273.1x9.27 A106-B | 10" SCH40 ASTM A106 GR.B SMLS HEAT 4K2231 | 9.4 9.2 9.3 | 4K2231\nELBOW 8" SCH40 A234 WPB | 8" SCH40 B16.9 A234 WPB\nTEE 6" STD A234 WPB | 6 STD B16.9 A403 WP304'; dsShow(); };
 const VD=[{dap:'DMF 10 XS B16.9 A234 WPB S564244',t:'15.54',bv:'CAP 10" STD A234 WPB'},{dap:'10" SCH40 ASTM A106 GR.B SMLS HEAT 4K2231',od:'273',t:'9.4 9.2 9.3',mtc:'4K2231',bv:'PD273.1x9.27 A106-B',yd:1},{cv:'530',t:'7.0'}];
 const dat=v=>{ IN.forEach(k=>$(k).value=v[k]||''); $('yd').checked=!!v.yd; show(); };
 document.querySelectorAll('[data-vd]').forEach(b=>b.onclick=()=>dat(VD[+b.dataset.vd])); $('xoa').onclick=()=>dat({});
-$('cp').onclick=async()=>{ const s=chu(); let ok=false; try{ await navigator.clipboard.writeText(s); ok=true; }catch(e){ const a=el('textarea'); a.value=s; document.body.appendChild(a); a.select(); try{ ok=document.execCommand('copy'); }catch(_){ } a.remove(); } $('msg').textContent=ok?'Đã chép, dán vào Zalo được.':'Trình duyệt không cho chép.'; };
+$('cp').onclick=async()=>{ $('msg').textContent=await chep(chu())?'Đã chép, dán vào Zalo được.':'Trình duyệt không cho chép.'; };
 $('in').onclick=()=>window.print();
-show(); window.__vt={decode,compare,groups,npsByOD,dat,chu};
+mtShow(); show(); window.__vt={xetMT,docMT,xetDS,dsChu,mtChu,decode,compare,groups,npsByOD,dat,chu};
 })();
 </script>
 </body></html>
