@@ -151,6 +151,44 @@ def norm_code(s: str) -> str:
     return re.sub(r"^(0+|X+)", "", s.strip().upper())
 
 # ----------------------------------------------------------------------------- phân tích mặt cắt
+def cung_gay(geo: Geo, scale: float) -> Geo:
+    """Tekla xuất tấm vỏ có lỗ khoét thành chuỗi đoạn thẳng ngắn thay vì cung. Nối các đoạn liền nhau, khớp đường tròn qua các đỉnh (đỉnh nằm đúng trên cung thật)
+    → bản sao geo có thêm các cung khớp trong 0,3 mm. Chỉ dùng để ĐO, hình vẽ vẫn giữ nét gốc."""
+    import numpy as np
+    g = Geo(); g.segs, g.texts = geo.segs, geo.texts; g.arcs = list(geo.arcs); by = defaultdict(list)
+    for q in geo.segs:
+        if q[0] == "Part": by[q[6]].append(q)
+    def khop(P, top):
+        if len(P) < 9: return
+        A = np.array(P); c0 = A.mean(axis=0); B = A - c0; M = np.c_[2 * B, np.ones(len(B))]; so, *_ = np.linalg.lstsq(M, (B ** 2).sum(axis=1), rcond=None)
+        r2 = so[2] + so[0] ** 2 + so[1] ** 2
+        if r2 <= 0: return
+        r = float(math.sqrt(r2)); cx, cy = float(so[0] + c0[0]), float(so[1] + c0[1])
+        if r * scale < 300 or np.abs(np.hypot(A[:, 0] - cx, A[:, 1] - cy) - r).max() * scale > 0.3: return
+        t = [math.degrees(math.atan2(y - cy, x - cx)) for x, y in P]; ccw = ((t[1] - t[0] + 540) % 360 - 180) > 0
+        a0, a1 = (t[0], t[-1]) if ccw else (t[-1], t[0]); g.arcs.append(("Part", cx, cy, r, a0 % 360, a1 % 360, False, top))
+    for top, S in by.items():
+        nd = defaultdict(list); K = lambda x, y: (round(x, 3), round(y, 3))
+        for i, q in enumerate(S): nd[K(q[1], q[2])].append(i); nd[K(q[3], q[4])].append(i)
+        dung = set()
+        for i, q in enumerate(S):
+            if i in dung: continue
+            dung.add(i); P = [(q[1], q[2]), (q[3], q[4])]
+            for dau in (False, True):       # kéo dài về hai phía
+                while True:
+                    if dau: P.reverse()
+                    (ax, ay), (bx, by_) = P[-2], P[-1]; nx = None
+                    for j in nd[K(bx, by_)]:
+                        if j in dung: continue
+                        w = S[j]; e = (w[3], w[4]) if K(w[1], w[2]) == K(bx, by_) else (w[1], w[2])
+                        t = (math.degrees(math.atan2(e[1] - by_, e[0] - bx) - math.atan2(by_ - ay, bx - ax)) + 540) % 360 - 180
+                        if abs(t) <= 8 and 0.2 < math.dist(e, (bx, by_)) / max(1e-9, math.dist((ax, ay), (bx, by_))) < 5: nx = (j, e); break
+                    if nx: dung.add(nx[0]); P.append(nx[1])
+                    if dau: P.reverse()
+                    if not nx: break
+            khop(P, top)
+    return g
+
 def ring_radii(geo: Geo, scale: float):
     """Gom cung theo (tâm, bán kính) → [{r_mm, c:(x,y)mm, n}], sắp theo r"""
     groups = []
@@ -183,13 +221,23 @@ def true_r(geo, s, r_nom, center):
             if q < 0: continue
             r = b + math.sqrt(q); an = math.degrees(math.atan2(r * uy - dy, r * ux - dx))
             if a[6] or (an - a[4]) % 360 <= (a[5] - a[4]) % 360 + 1e-6: ray.setdefault(h, []).append(r * s)
+    if ray and len(ray) < 4:      # một vòng gồm nhiều cung có tâm và bán kính lệch nhau chút ít: hướng nào thiếu thì lấy cung cùng vòng (lệch ≤ 3 mm)
+        for a in geo.arcs:
+            if a[0] != "Part" or not 0.6 < abs(a[3] * s - r_nom) <= 3: continue
+            dx, dy = a[1] - center[0], a[2] - center[1]
+            for h, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
+                b = ux * dx + uy * dy; q = b * b - (dx * dx + dy * dy - a[3] ** 2)
+                if h in ray and not isinstance(ray[h], tuple) or q < 0: continue
+                r = b + math.sqrt(q); an = math.degrees(math.atan2(r * uy - dy, r * ux - dx))
+                if a[6] or (an - a[4]) % 360 <= (a[5] - a[4]) % 360 + 1e-6: ray[h] = (min([r * s, *ray.get(h, ())]),)
+        ray = {h: list(v) for h, v in ray.items()}
     # ghép 2 hướng đối diện = dim đường kính, sai số tâm tự triệt tiêu; cung nhỏ nhất ở mỗi hướng là mép đo được
     dia = [(min(ray[h]) + min(ray[h + 2])) / 2 for h in (0, 1) if h in ray and h + 2 in ray]
     if dia: return sum(dia) / len(dia)
     if not end: return r_nom
     end.sort(); return end[len(end) // 2]
 
-def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: float = None) -> dict:
+def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: float = None, od_ghi=()) -> dict:
     """Nhận diện vỏ (cặp bán kính cách 5–40 mm) và landing bar (vòng VẮT QUA vỏ: mép trong nhỏ hơn mép trong vỏ, mép ngoài lớn hơn OD).
 
     Mép trong landing bar chỉ cách mép trong vỏ khoảng 6–12 mm nên dễ bị nhầm là vỏ: bán kính nào có vòng ngoài đi kèm thì là landing bar, không phải vỏ."""
@@ -198,6 +246,8 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
     dc = lambda p: math.hypot(p[1]["cx"] - p[2]["cx"], p[1]["cy"] - p[2]["cy"])
     same_c = lambda p: abs(p[1]["cx"] - p[2]["cx"]) < 3 and abs(p[1]["cy"] - p[2]["cy"]) < 3
     shell = [p for p in pairs if 5 <= p[0] <= 40 and same_c(p) and p[1]["n"] >= 3 and p[2]["n"] >= 3]
+    if od_ghi and not od_hint and not any(abs(2 * p[2]["r"] - v) <= 1.5 for p in shell for v in od_ghi):      # vỏ bị lỗ nhánh cắt còn ít cung: nhận cặp ít cung hơn nếu OD trùng số ghi
+        shell = [p for p in pairs if 5 <= p[0] <= 40 and same_c(p) and any(abs(2 * p[2]["r"] - v) <= 1.5 for v in od_ghi) and (not thk_hint or abs(p[0] - thk_hint) <= 1)] or shell
     if not shell: raise ValueError("Không nhận ra vỏ (cặp bán kính cách 5–40 mm)")
     if od_hint:
         cand = [p for p in shell if abs(2 * p[2]["r"] - od_hint) <= 2.0]
@@ -210,6 +260,9 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
         def outer(q): return any(150 <= o["r"] - q["r"] <= 400 and o["r"] > (od_hint / 2 if od_hint else q["r"] + 45) + 50 for o in gs)
         def is_lb(p): return outer(p[1]) and not any(5 <= p[1]["r"] - q["r"] <= 25 and outer(q) and q["n"] >= 3 for q in gs)   # vòng nhỏ nhất có vòng ngoài đi kèm = mép trong landing bar
         cand = [p for p in shell if not is_lb(p)]
+        if cand: shell = cand
+    if od_ghi and not od_hint:      # bản vẽ có ghi dim OD: vỏ là cặp có đường kính ngoài trùng số ghi (loại tấm ốp ngoài, cung của lỗ người chui)
+        cand = [p for p in shell if any(abs(2 * p[2]["r"] - v) <= 1.5 for v in od_ghi)]
         if cand: shell = cand
     # vỏ là tấm nằm TRONG CÙNG; tấm ốp/gia cường cùng bề dày nằm ngoài
     if thk_hint and all(abs(p[0] - thk_hint) <= 1.0 for p in shell):
@@ -255,20 +308,49 @@ def cut_marks(doc, inserts) -> list:
         out.append((a[4].strip(), A if ngang else (y, A[0]), B_ if ngang else (y, B_[0]), (0, u) if ngang else (u, 0)))
     return out
 
+def _ga_nhan(doc, ins) -> int:
+    """số nhãn vành (TEDxxxx~TEDyyyy) của một hình"""
+    return sum(1 for e in ins if e.dxf.name.startswith("Text") for x in doc.blocks[e.dxf.name] if x.dxftype() == "TEXT" and "~" in x.dxf.text)
+
 def analyze_ga(doc, view_id=None):
-    views = group_views(doc)
+    """hình GA có nhiều nhãn vành nhất; các hình khác cũng có nhãn (GA vẽ tuyến ống thành nhiều hình) nằm trong 'more'"""
+    views = group_views(doc); more = []
     if view_id is None:
-        # view có nhiều nhãn TEDxxxx~TEDyyyy nhất
-        best, bestn = None, 0
-        for vid, ins in views.items():
-            n = 0
-            for e in ins:
-                if e.dxf.name.startswith("Text"):
-                    for x in doc.blocks[e.dxf.name]:
-                        if x.dxftype() == "TEXT" and "~" in x.dxf.text: n += 1
-            if n > bestn: best, bestn = vid, n
-        view_id = best
-    ins = views[view_id]
+        dem = sorted(((_ga_nhan(doc, ins), vid) for vid, ins in views.items()), key=lambda q: -q[0])
+        view_id = dem[0][1] if dem and dem[0][0] else None
+        more = [vid for n, vid in dem[1:] if n >= 2]
+    ga = _ga_view(doc, views[view_id], view_id); ga["more"] = [_ga_view(doc, views[v], v) for v in more]; return ga
+
+def ga_chon(ga: dict, items) -> dict:
+    """chọn hình GA có nhãn của nhiều mã vành trong section nhất; bằng nhau thì giữ hình chính"""
+    if not isinstance(ga, dict) or not ga.get("more"): return ga
+    nums = {int(re.sub(r"\D", "", norm_code(str(i["code"])))) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
+    phu = lambda g: len({n for _, a, b, *_r in g["labels"] for n in range(a, b + 1) if n in nums}); t = max([ga, *ga["more"]], key=phu)      # max giữ phần tử đầu khi bằng nhau
+    if t is not ga: note("2 GA", f"dùng hình GA khác (view {t['view_id']}): có nhãn của {phu(t)}/{len(nums)} mã vành, hình chính chỉ có {phu(ga)}")
+    return t
+
+def ga_mat_cat(doc):
+    """các MẶT CẮT vẽ chung trên tờ GA → bản vẽ nhỏ riêng (để dùng như một tờ SECTIONS); None nếu không có"""
+    from ezdxf.addons.importer import Importer
+    es = []
+    for vid, ins in group_views(doc).items():
+        if view_title(doc, ins)[0] != "SECTION" or _ga_nhan(doc, ins) or not any(re.search(r"TED\d", str(k).upper()) for k in view_marks(doc, ins)): continue
+        es += ins
+    if not es: return None
+    d = ezdxf.new(doc.dxfversion, setup=False); im = Importer(doc, d); im.import_entities(es); im.finalize(); return d
+
+def _ty_le_dim(doc, ins):
+    """tỷ lệ hình suy từ các dim của chính nó (số ghi / độ dài đường dim); cần ≥ 3 dim cùng cho một tỷ lệ tròn"""
+    c = Counter()
+    for e in ins:
+        if not e.dxf.name.startswith("StraightDimension"): continue
+        g = walk_view(doc, [e]); T = [t[4].strip().strip("[]") for t in g.texts if re.fullmatch(r"\[\d+(\.\d+)?\]", t[4].strip())]; L = max((math.hypot(q[3] - q[1], q[4] - q[2]) for q in g.segs), default=0)
+        if len(T) == 1 and L > 1:
+            k = float(T[0]) / L
+            if abs(k - round(k / 5) * 5) < 0.02 * k / 5 and round(k / 5): c[round(k / 5) * 5] += 1
+    return c.most_common(1)[0][0] if c and c.most_common(1)[0][1] >= 3 else None
+
+def _ga_view(doc, ins, view_id):
     labels = []   # (pre, a, b, y, x)
     tips = {}     # (pre, a, b) -> (x, y) đầu mũi tên dẫn của nhãn = điểm nằm trên chính tấm được ghi nhãn
     for e in ins:
@@ -292,6 +374,7 @@ def analyze_ga(doc, view_id=None):
     geo = walk_view(doc, ins, kinds=("Part", "EdgeChamfer", "Connection", "Line"))
     try: sc = view_title(doc, ins)[2]
     except Exception: sc = None
+    sc = sc or _ty_le_dim(doc, ins)
     return {"view_id": view_id, "labels": labels, "geo": geo, "scale": sc, "tips": tips, "cuts": cut_marks(doc, ins)}
 
 def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
@@ -299,17 +382,36 @@ def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
     import pickle, hashlib
     cache_dir = cache_dir or os.path.join(os.path.expanduser("~"), ".sketchqc", "cache")
     os.makedirs(cache_dir, exist_ok=True)
-    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v5".encode()).hexdigest()
-    f = os.path.join(cache_dir, key + ".ga.pkl")
+    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v7".encode()).hexdigest()
+    f = os.path.join(cache_dir, key + ".ga.pkl"); fc = os.path.join(cache_dir, key + ".cat.dxf")
+    khoa = ("view_id", "labels", "scale", "tips", "cuts")
+    def ra(d):
+        g = Geo(); g.segs, g.arcs, g.texts = d["segs"], d["arcs"], d["texts"]; return {**{k: d.get(k) for k in khoa}, "geo": g}
+    def vao(g): return {**{k: g.get(k) for k in khoa}, "segs": g["geo"].segs, "arcs": g["geo"].arcs, "texts": g["geo"].texts}
     if os.path.exists(f):
         try:
-            d = pickle.load(open(f, "rb")); g = Geo(); g.segs, g.arcs, g.texts = d["segs"], d["arcs"], d["texts"]
-            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return {"view_id": d["view_id"], "labels": d["labels"], "geo": g, "scale": d.get("scale"), "tips": d.get("tips", {}), "cuts": d.get("cuts", [])}
+            d = pickle.load(open(f, "rb")); ga = ra(d); ga["more"] = [ra(x) for x in d["more"]]; ga["cat"] = fc if os.path.exists(fc) else None
+            log(f"GA: dùng bản ghi nhớ ({os.path.basename(path)})"); return ga
         except Exception: pass
     t = time.time(); log(f"GA: đọc lần đầu {os.path.basename(path)} (lần sau sẽ nhanh)…")
-    ga = analyze_ga(read_any(path, log))
-    pickle.dump({"view_id": ga["view_id"], "labels": ga["labels"], "scale": ga.get("scale"), "tips": ga.get("tips", {}), "cuts": ga.get("cuts", []), "segs": ga["geo"].segs, "arcs": ga["geo"].arcs, "texts": ga["geo"].texts}, open(f, "wb"))
-    log(f"GA: xong ({time.time()-t:.0f}s), đã ghi nhớ"); return ga
+    doc = read_any(path, log); ga = analyze_ga(doc); c = ga_mat_cat(doc)
+    if c is not None: c.saveas(fc)
+    ga["cat"] = fc if c is not None else None
+    pickle.dump({**vao(ga), "more": [vao(x) for x in ga["more"]]}, open(f, "wb"))
+    log(f"GA: xong ({time.time()-t:.0f}s), {1 + len(ga['more'])} hình có nhãn vành" + (", có mặt cắt vẽ chung trên GA" if c is not None else "") + ", đã ghi nhớ"); return ga
+
+_CAT = {}
+def them_mat_cat_ga(items, sec_docs, ga):
+    """section có mã vành không thấy trên các tờ SECTIONS mà tờ GA có mặt cắt riêng → dùng thêm các mặt cắt đó"""
+    D = list(sec_docs) if isinstance(sec_docs, (list, tuple)) else [sec_docs]; p = ga.get("cat") if isinstance(ga, dict) else None
+    if not p: return D
+    ma = {norm_code(str(i["code"])) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
+    co = {norm_code(k) for d in D for ins in group_views(d).values() for k in view_marks(d, ins)}
+    if ma <= co: return D
+    if p not in _CAT: _CAT[p] = ezdxf.readfile(p)
+    c = _CAT[p]; them = {norm_code(k) for ins in group_views(c).values() for k in view_marks(c, ins)} & (ma - co)
+    if them: note("3 mặt cắt", f"lấy thêm mặt cắt vẽ chung trên tờ GA (có mã {', '.join(sorted(them))})")
+    return D + [c] if them else D
 
 def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5, x_hint: float = None):
     """Cặp đường đứng (Part) đi qua cao độ y có khoảng cách ≈ OD/tỷ lệ → (xl, xr, scale). Không có OD: lấy min/max."""
@@ -384,7 +486,22 @@ def ga_rot(ga: dict, k: int) -> dict:
                "tips": {kk: f(*pt) for kk, pt in ga.get("tips", {}).items()}}
     return ga[key]
 
-def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionModel:
+def ga_xoay(ga: dict, deg: float) -> dict:
+    """xoay hình GA một góc bất kỳ (độ, ngược chiều kim đồng hồ) quanh gốc; nét gần thẳng đứng/nằm ngang được nắn về đúng phương"""
+    key = f"_xoay{deg:.3f}"
+    if key in ga: return ga[key]
+    c, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg)); f = lambda x, y: (x * c - y * s_, x * s_ + y * c); g0 = ga["geo"]; g = Geo()
+    for kd, x1, y1, x2, y2, col, top in g0.segs:
+        a, b = f(x1, y1), f(x2, y2); L = math.dist(a, b)
+        if L > 0.05 and abs(a[0] - b[0]) < 0.0004 * L + 1e-3: m_ = (a[0] + b[0]) / 2; a, b = (m_, a[1]), (m_, b[1])
+        elif L > 0.05 and abs(a[1] - b[1]) < 0.0004 * L + 1e-3: m_ = (a[1] + b[1]) / 2; a, b = (a[0], m_), (b[0], m_)
+        g.segs.append((kd, *a, *b, col, top))
+    g.arcs = [(kd, *f(cx, cy), r, (a0 + deg) % 360, (a1 + deg) % 360, full, top) for kd, cx, cy, r, a0, a1, full, top in g0.arcs]
+    g.texts = [(kd, *f(x, y), h, t, rot, top) for kd, x, y, h, t, rot, top in g0.texts]
+    ga[key] = {"view_id": ga["view_id"], "labels": [(p, a, b, f(x, y)[1], f(x, y)[0]) for p, a, b, y, x in ga["labels"]], "geo": g, "rotated": deg, "scale": ga.get("scale"), "cuts": [], "tips": {k: f(*q) for k, q in ga.get("tips", {}).items()}}
+    return ga[key]
+
+def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print, huong=None) -> SectionModel:
     """Tự nhận GA vẽ ống đứng hay nằm ngang (theo cách các nhãn vành trải ra) rồi dựng mô hình."""
     ga = ga_doc if isinstance(ga_doc, dict) else analyze_ga(ga_doc)
     nums = {int(re.sub(r"\D", "", norm_code(i["code"]))) for i in pkl[sec_key] if re.search(r"TED\d", str(i["code"]).upper())}
@@ -394,14 +511,17 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         horiz = (max(l[4] for l in labs) - min(l[4] for l in labs)) > 3 * (max(l[3] for l in labs) - min(l[3] for l in labs))
     elif len(labs) == 1 and len(ga["labels"]) >= 4:
         al = ga["labels"]; horiz = (max(l[4] for l in al) - min(l[4] for l in al)) > 3 * (max(l[3] for l in al) - min(l[3] for l in al))
-    if not horiz: return _build_model(sec_key, pkl, sec_doc, ga, log)
+    if not horiz and not huong: return _build_model(sec_key, pkl, sec_doc, ga, log)
     # Ống nằm ngang: nhãn vành không chắc nằm đúng trong vành → thử các trạm đo quanh nhãn (giữa 2 đường vòng liên tiếp),
     # nhận trạm đầu tiên cho chiều dài section khớp tổng chiều cao tấm trong PKL/checklist.
     shells = [i for i in pkl[sec_key] if re.search(r"TED\d", str(i["code"]).upper())]
     last = None; quiet = lambda *a_: None
     # Cách 1 (0.14): đầu mũi tên dẫn của nhãn nằm trên chính vành được ghi nhãn → biết đúng hình chiếu và đúng vị trí, không phải dò
-    for k in (1, 2):
-        gr = ga_rot(ga, k); tp = gr.get("tips") or {}
+    if not huong:      # landing bar mỗi section nằm ở đầu có số vành nhỏ → thử trước hướng làm số vành tăng dần từ đáy lên
+        from .suyluan import chieu_tang
+        thu_tu = [1 if h_ == 90 else 2 for h_ in chieu_tang(ga, pkl[sec_key], [90, 270])]
+    for k in huong or thu_tu:
+        gr = ga_xoay(ga, k) if huong else ga_rot(ga, k); tp = gr.get("tips") or {}
         tl = [(pre, a_, b_, tp[(pre, a_, b_)][1], tp[(pre, a_, b_)][0]) for pre, a_, b_, y, x in gr["labels"] if (pre, a_, b_) in tp]
         mine = [l for l in tl if set(range(l[1], l[2] + 1)) & nums]
         if not mine: continue
@@ -413,7 +533,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         for l in mine:
             note("2 GA", f"nhãn {l[0]}{l[1]}~{l[2]}: mũi tên chỉ tại trục {l[3] * sc_:.0f}, lệch ngang {abs(l[4] - med) * sc_:.0f} mm → " + ("TẤM NHÁNH (không phải vành)" + (" theo quy tắc riêng" if _sp(l) else "") if l in branch else "vành thân ống"))
         tl = [l for l in tl if l not in branch]
-        gv = dict(gr); gv["labels"] = tl; gv["by_tip"] = True; gv.pop("boxes", None)
+        gv = dict(gr); gv["labels"] = tl; gv["by_tip"] = True; gv["giathuyet"] = bool(huong); gv.pop("boxes", None)
         try:
             m = _build_model(sec_key, pkl, sec_doc, gv, quiet)
         except (ValueError, TypeError) as ex:
@@ -422,12 +542,13 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> SectionM
         lo_, hi_ = rule("cao_so_voi_pkl_mm")
         if exp and not (lo_ <= m.H - exp <= hi_):
             note("5 đo", f"chiều cao đo trên GA {m.H:.0f} lệch tổng cao tấm PKL {exp} quá khoảng cho phép [{lo_}, {hi_}] → loại cách đặt này"); last = ValueError(f"chiều dài đo {m.H:.0f} không khớp PKL {exp}"); continue
-        m.warnings.append("GA vẽ ống nằm ngang: hình chiếu đứng trong sketch đã xoay 90° (trục ống thành phương đứng); BOTTOM = đầu có landing bar")
+        m.warnings.append(f"GA vẽ ống {f'nghiêng, hình chiếu đứng đã xoay {k:.1f}°' if huong else 'nằm ngang: hình chiếu đứng trong sketch đã xoay 90°'} (trục ống thành phương đứng); BOTTOM = đầu có landing bar")
         note("3 mặt cắt", "; ".join(f"vành {r.codes[0]}~{r.codes[-1][-4:]} → mặt cắt {r.view_num}" for r in m.rings) + f"; BOTTOM = mặt cắt {m.rings[0].view_num}, TOP = mặt cắt {m.rings[-1].view_num}")
         note("5 đo", f"cao {m.H:.1f} (tổng tấm PKL {exp}), OD đỉnh {m.OD_top:.1f}, ID landing bar đáy {m.ID_bot_lb:.1f}")
         m.branch = [f"{l[0]}{l[1]}~{l[2]}" for l in branch]
         if branch: m.warnings.append("CẦN SOÁT – section có NHÁNH riser: tấm " + ", ".join(m.branch) + " thuộc nhánh, CHƯA được đo trong sketch này (sketch mới đo thân ống A1–A18)")
         return m
+    if huong: raise last or ValueError("không có nhãn vành kèm mũi tên trên hình GA")
     for k in (1, 2):
         gr = ga_rot(ga, k)
         ys = [l[3] for l in gr["labels"] if set(range(l[1], l[2] + 1)) & nums]
@@ -522,14 +643,38 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
         for k in marks:    # ghi chú trên mặt cắt, vd "O.D. Ø4965X14 THK"
             mm = re.search(r"(\d{3,5})\s*[xX]\s*(\d{1,2})\s*THK", k)
             if mm: od_r = float(mm.group(1)); thk_r = thk_r or float(mm.group(2))
-        r.r = analyze_ring_view(r.parts, scale_sec, thk_r, od_r)
+        ghi_ = tekla_dim_values([sec_doc], {r.view_id})
+        try: r.r = analyze_ring_view(r.parts, scale_sec, thk_r, od_r, ghi_); lai = thk_r and abs(r.r["thk"] - thk_r) > 1.5
+        except ValueError: lai = True
+        if lai:       # không thấy vỏ hoặc bề dày sai: vỏ có thể bị xuất thành đoạn thẳng ngắn (tấm có lỗ khoét)
+            r.parts = cung_gay(r.parts, scale_sec); r.r = analyze_ring_view(r.parts, scale_sec, thk_r, od_r, ghi_); note("3 mặt cắt", f"mặt cắt {r.view_num}: vỏ vẽ bằng đoạn thẳng ngắn → khớp lại cung tròn qua các đỉnh")
         if od_r: r.r["od_note"] = od_r
         _VIEW_MEMO[ck] = (r.other_marks, r.geo, r.parts, r.r)
     # ---- tỷ lệ GA: so bề rộng vỏ trong GA với OD
     OD = 2 * rings[-1].r["shell_out"]
     lv = ga_levels(ga, 1.0)
+    lbo = 2 * rings[0].r.get("lb_out", 0)
+    if not ga.get("scale") and lbo:      # hình GA không ghi tỷ lệ, không có dim: tỷ lệ nào cho NHIỀU đường vòng rộng đúng OD landing bar nhất thì là tỷ lệ đó
+        hang = defaultdict(list)
+        for q in ga["geo"].segs:
+            if q[0] in ("Part", "EdgeChamfer") and abs(q[2] - q[4]) < 2e-3: hang[round(q[2], 3)].append((min(q[1], q[3]), max(q[1], q[3])))
+        rong = []
+        for xs in hang.values():
+            a0 = b0 = None
+            for a_, b_ in sorted(xs):
+                if b0 is not None and a_ <= b0 + 0.01: b0 = max(b0, b_)
+                else:
+                    if b0 is not None and b0 - a0 > 10: rong.append(b0 - a0)
+                    a0, b0 = a_, b_
+            if b0 is not None and b0 - a0 > 10: rong.append(b0 - a0)
+        dem = Counter({k_: sum(1 for w in rong if abs(w * k_ - lbo) <= 2) for k_ in (250, 200, 160, 150, 125, 100, 80, 75, 60, 50, 40, 25, 20, 10)}).most_common(2)
+        if dem[0][1] >= 4 and dem[0][1] >= 2 * dem[1][1]: ga["scale"] = dem[0][0]; note("2 GA", f"tỷ lệ hình GA suy ra 1:{dem[0][0]} ({dem[0][1]} đường vòng rộng đúng OD landing bar {lbo:.0f})")
     # tìm scale sao cho có cụm đường ngang dài ≈ OD/scale gần nhãn vành đầu
     band = ga_band(ga, rings[0].label_y, OD, x_hint=rings[0].label_x if ga.get("by_tip") else None)
+    if ga.get("giathuyet") and not (band and band[2]):      # chỗ nhãn bị lỗ nhánh cắt mất một mép vỏ: thử các cao độ khác trên thân
+        for y_ in [q.label_y + d_ for q in rings for d_ in (0, -3, 3, -5, 5)]:
+            band = ga_band(ga, y_, OD, x_hint=rings[0].label_x)
+            if band and band[2]: break
     scale_ga = band[2] if band else None
     if scale_ga:   # chính xác hoá biên vỏ theo các tấm vỏ (block cao ≥ 1000) đi qua cao độ nhãn — cặp đường đứng có thể bắt nhầm gối/tấm ốp
         if "boxes" not in ga: ga["boxes"] = part_boxes(ga["geo"], 1.0, (0.0, 0.0))
@@ -577,7 +722,25 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
     ring_h = [max([prof.get(c) or 0 for c in r.codes] or [0]) for r in rings]
     H_exp = sum(ring_h) if all(ring_h) else None
     yt = None
-    if ga.get("rotated") and not H_exp:
+    khop_h = None
+    if H_exp:      # CÔNG THỨC CHIỀU CAO: mỗi vành = landing bar + tấm → đỉnh vành cuối phải trùng tổng (cao tấm + dày landing bar) trong 3 mm. Thử trước mọi cách khác
+        from itertools import product
+        cap = [y for y, w in lv if is_lb(w) and 8 <= (y - yb) * scale_ga <= 45]; t_lb = (min(cap) - yb) * scale_ga if cap else None
+        cao = [sorted({prof.get(c) for c in r.codes if prof.get(c)})[:4] for r in rings]; c_ = []
+        for bo_ in product(*cao) if t_lb and len(rings) <= 6 else ():
+            d_ = sum(bo_) + len(rings) * t_lb; c_ += [(not (is_lb(w) and any(is_lb(w2) and 8 <= (y2 - y) * scale_ga <= 45 for y2, w2 in lv)), round(abs((y - yb) * scale_ga - d_), 2), -w, y, bo_, d_) for y, w in lv if w >= 0.85 * OD and abs((y - yb) * scale_ga - d_) <= 3]
+        if c_:
+            _, _, _, yt, bo_, d_ = min(c_); khop_h = True; note("5 đo", f"đỉnh vành cuối: cao tấm {' + '.join(str(h) for h in bo_)} + {len(rings)} × landing bar {t_lb:.0f} = {d_:.0f}, đường vòng trên GA ở {(yt - yb) * scale_ga:.0f} → khớp")
+            # MÉP TẤM THẤY ĐƯỢC THẮNG CÔNG THỨC: đầu có khớp trượt, tấm vỏ dừng dưới landing bar kế tiếp một khe (người dùng đã chốt đo tới mép tấm, 30/12)
+            mep = [y for y, w in lv if abs(w - OD) <= 2 and 3 < (yt - y) * scale_ga <= 80]
+            if mep: khe = (yt - max(mep)) * scale_ga; yt = max(mep); khop_h = False; note("5 đo", f"mép tấm vỏ (rộng đúng OD) nằm dưới mức công thức {khe:.0f} mm, đầu có khe khớp trượt → đo tới mép tấm")
+        elif ga.get("giathuyet"):
+            if not cap: raise ValueError("không thấy hai mép landing bar ở đầu BOTTOM trên GA")
+            d_ = H_exp + len(rings) * t_lb; c_ = [y for y, w in lv if is_lb(w) and abs((y - yb) * scale_ga - d_) <= 80 and any(is_lb(w2) and 8 <= (y2 - y) * scale_ga <= 45 for y2, w2 in lv)]
+            if not c_: raise ValueError(f"không có đường vòng nào cách đáy {d_:.0f} mm (tổng cao tấm {H_exp} + {len(rings)} landing bar dày {t_lb:.0f})")
+            yt = min(c_, key=lambda y: abs((y - yb) * scale_ga - d_)); khop_h = False
+        elif t_lb: khop_h = False
+    if yt is None and ga.get("rotated") and not H_exp:
         # ống nằm ngang, checklist không có chiều cao tấm: lấy 2 đầu section = đường vòng (bề rộng ≈ OD hoặc ≈ landing bar) gần nhất hai phía trạm giữa vành
         ends = [(y, w) for y, w in lv if is_od(w) or is_lb(w)]
         lo = [y for y, w in ends if y < y1_lbl]; hi = [y for y, w in ends if y > yN_lbl]
@@ -623,8 +786,10 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
                          OD_bot=2 * rings[0].r["shell_out"], complex=bool(others),
                          scale_sec=scale_sec, scale_ga=scale_ga, cx_ga=(xl + xr) / 2, band_x=(xl, xr))
     model.yb_ga, model.yt_ga = yb, yt
-    model.H_exp = H_exp
-    model.items = items
+    model.H_exp = H_exp; model.khop_h = khop_h
+    if khop_h is False:      # không khớp công thức: đỉnh có phải mép dưới landing bar của section kế tiếp không
+        model.dinh_lb = any(is_lb(w) and abs(y - yt) * scale_ga <= 2 for y, w in lv) and any(is_lb(w) and 8 <= (y - yt) * scale_ga <= 45 for y, w in lv); model.H_ct = min((sum(b_) + len(rings) * t_lb for b_ in product(*cao)), key=lambda v: abs(v - H)) if len(rings) <= 6 else H_exp + len(rings) * t_lb; model.dinh_tam = any(abs(w - OD) <= 2 and abs(y - yt) * scale_ga <= 1 for y, w in lv)
+    model.items = items; model.sec_docs_ = sec_docs
     model.codes_all = {norm_code(i["code"]) for i in items}
     model.ga = ga
     model.diag = math.hypot(model.ID_bot_lb / 2 + model.OD_top / 2, H)
@@ -698,12 +863,53 @@ def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), 
                         "c0": g["c0"], "c1": g["c1"], "pipe": body_w >= 300, "bracket": bool(bd) and bool(thin) and 50 <= body_w < 300, "n": len(m), "tops": [x[4] for x in m]})
     return out
 
+def do_nhanh(model, s, S):
+    """ống nhánh (checklist: profile PD<OD>X<dày>) hàn vào thân: tìm đúng tấm qua mũi tên của mark trên mặt cắt và của nhãn trên GA.
+    → gắn vào r.apps (tim ống ra mối nối, ra mặt đầu, OD) và trả các cụm trên hình chiếu đứng (cao độ tim); model.nhanh = [(mã, OD profile, OD đo, cao tim)]"""
+    model.nhanh = []; el = []
+    for it in model.items:
+        g = re.fullmatch(r"PD(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)", str(it.get("profile") or "").upper().replace(" ", "")); ma = norm_code(str(it["code"]))
+        if not g or "TED" not in ma or any(ma in r.codes for r in model.rings) or any(ma == q[0] for q in model.nhanh): continue
+        od = float(g.group(1)); thay = None
+        for r in sorted(model.rings, key=lambda r: 0 if r in (model.rings[0], model.rings[-1]) else 1):
+            d = next((d for d in model.sec_docs_ if r.view_id in group_views(d)), None)
+            if d is None: continue
+            tips = []
+            for k, es in view_marks(d, group_views(d)[r.view_id]).items():
+                if norm_code(k) != ma: continue
+                for e in es:
+                    c = Counter((round(p, 2), round(q, 2)) for w in walk_view(d, [e]).segs for p, q in ((w[1], w[2]), (w[3], w[4]))); tips += [p for p, n in c.most_common(1) if n >= 3]
+            cx, cy = r.r["center"]
+            for tx, ty in tips:
+                for top, b in part_boxes(r.parts, s, (cx, cy)).items():
+                    if not (b[0] - 30 <= tx * s - cx <= b[2] + 30 and b[1] - 30 <= ty * s - cy <= b[3] + 30): continue
+                    ax = max(PLAN_AXES, key=lambda a: _ac(b, a)[1]); a0, a1, c0, c1 = _ac(b, ax)
+                    if a0 > 0 and a1 > r.r["shell_out"] + 100 and abs(c1 - c0 - od) <= 4:
+                        thay = r; r.apps = [q for q in r.apps if not (q["axis"] == ax and q["c0"] < c1 and q["c1"] > c0)]
+                        r.apps.append({"axis": ax, "reach": a1, "reach_dim": a1, "face": a0 if a0 > r.r["shell_out"] + 50 else None, "body_w": c1 - c0, "offset": (c0 + c1) / 2, "b0": c0, "b1": c1, "a_body": a1, "c0": c0, "c1": c1, "pipe": True, "bracket": False, "n": 1, "tops": [top], "angle": PLAN_AXES[ax], "nhanh": ma}); break
+                if thay: break
+            if thay: break
+        if not thay: model.nhanh.append((ma, od, None, None)); continue
+        ap = thay.apps[-1]; h = None; n_ = int(re.sub(r"\D", "", ma))
+        for (p, a, b), (tx, ty) in (model.ga.get("tips") or {}).items():
+            if not a <= n_ <= b: continue
+            for q in part_boxes(model.ga["geo"], S, (0.0, model.yb_ga * S)).values():
+                if q[0] - 30 <= tx * S <= q[2] + 30 and q[1] - 30 <= ty * S - model.yb_ga * S <= q[3] + 30 and abs(q[3] - q[1] - od) <= 4:
+                    h = (q[1] + q[3]) / 2; r_ = max(abs(q[0] - model.cx_ga), abs(q[2] - model.cx_ga)); ax = "+x" if q[2] > model.cx_ga + model.OD_top / 2 else "-x"
+                    el.append({"axis": ax, "reach": r_, "face": None, "body_w": q[3] - q[1], "offset": h, "height": h, "c0": q[1], "c1": q[3], "pipe": True, "angle": ap["angle"], "nhanh": ma}); break
+            break
+        model.nhanh.append((ma, od, ap["body_w"], h))
+    return el
+
 def analyze_appendages(model, log=print):
     """Gắn model.app_plan (theo từng vành) và model.app_elev (trên hình chiếu đứng GA)."""
     s, S = model.scale_sec, model.scale_ga
     for r in model.rings:
         r.apps = find_appendages(part_boxes(r.parts, s, r.r["center"]), r.r["shell_out"])
         for a in r.apps: a["angle"] = PLAN_AXES[a["axis"]]
+    el_nhanh = do_nhanh(model, s, S)
+    for q in [a for r in model.rings for a in r.apps if a.get("nhanh")]:      # vòng đỡ, tấm nối nằm ngay đầu ống nhánh: đã đo cùng nhánh, không đo lại
+        for r in model.rings: r.apps = [a for a in r.apps if a.get("nhanh") or a["axis"] != q["axis"] or a["pipe"] or a["reach"] > (q["face"] or q["reach"]) + 60]
     lb_max = max([r.r.get("lb_out", 0) for r in model.rings] + [0])
     for r in model.rings:   # chi tiết nhỏ nằm trong phạm vi landing bar (nối landing bar, tai, kẹp) không phải nozzle/gối
         skip = [a for a in r.apps if not a["pipe"] and not a["bracket"] and a["reach"] <= lb_max + 1]   # gối nhỏ (thân + tấm đầu) vẫn giữ
@@ -715,6 +921,8 @@ def analyze_appendages(model, log=print):
             d = max(math.hypot(x1 * s - cx, y1 * s - cy), math.hypot(x2 * s - cx, y2 * s - cy))
             if d > far.get(top, 0): far[top] = d
         hide |= {t for t, d in far.items() if d > max(lb_max, r.r["shell_out"]) + 30}
+        nh_ = {q["nhanh"] for v_ in model.rings for q in v_.apps if q.get("nhanh")}; d_ = next((d for d in model.sec_docs_ if r.view_id in group_views(d)), None) if nh_ else None
+        if d_ is not None: hide |= {e.dxf.name for k, es in view_marks(d_, group_views(d_)[r.view_id]).items() if norm_code(k) in nh_ for e in es}      # ô mã ống nhánh chỉ hiện ở mặt cắt có nhánh
         r.hide_main = hide
         # mặt cắt TOP: luôn bỏ landing bar → chỉ giữ vỏ (ẩn mọi Part vươn ra ngoài mép ngoài vỏ)
         for kind, ax, ay, ar, a0, a1, full, top in r.parts.arcs:
@@ -781,6 +989,7 @@ def analyze_appendages(model, log=print):
         dup = sorted([(a["reach"], r, a) for r in model.rings for a in r.apps if a["axis"] in ("+y", "-y") and a["angle"] == f["angle"] and abs(a["body_w"] - f["body_w"]) <= 3], key=lambda t: -t[0])
         if sum(1 for q in fronts if q.get("hc") is not None and q["angle"] == f["angle"]) == 1:
             for _, r, a in dup[1:]: r.apps = [q for q in r.apps if q is not a]
+    el = [e for e in el if not any(q["axis"] == e["axis"] and q["c0"] - 1500 < e["offset"] < q["c1"] + 1500 and e["reach"] <= q["reach"] + 5 for q in el_nhanh)] + el_nhanh
     model.app_elev = sorted(el, key=lambda e: (e["axis"], e["height"]))
     model.ga_mirror = mirror
     n_plan = sum(len(r.apps) for r in model.rings)
@@ -835,9 +1044,9 @@ class Sketch:
         """(chữ ghi đè dim hoặc None, số hiện). Số có sẵn trên bản vẽ phải hiện ĐÚNG như bản vẽ; mọi số ghi nguyên, làm tròn MỘT lần từ giá trị gốc."""
         if name in self.tinh: return None, math.floor(v + 0.5)
         m = re.fullmatch(r"A(\d+)", str(name)); n = int(m.group(1)) if m else 0
-        if n >= 19 and self.tekla:
+        if (n >= 19 or 5 <= n <= 8) and self.tekla:      # OD đỉnh: vỏ vẽ bằng dây cung nên cung có thể hụt tới 1 mm so với số ghi
             t = min(self.tekla, key=lambda q: abs(q - v))
-            if abs(t - v) <= 0.55 and t == int(t) and int(t) != math.floor(v + 0.5): self.khoa.append((name, round(v, 2), int(t))); return str(int(t)), int(t)
+            if abs(t - v) <= (0.55 if n >= 19 else 1.0) and t == int(t) and int(t) != math.floor(v + 0.5): self.khoa.append((name, round(v, 2), int(t))); return str(int(t)), int(t)
         return None, math.floor(v + 0.5)
     # --- primitives
     R2 = staticmethod(lambda v: round(v, 2))
@@ -993,10 +1202,11 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     def nm_next():
         n = f"A{nA[0]}"; nA[0] += 1; return n
     # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
-    plan_ext = {id(rb): 0.0, id(rt): 0.0}
+    plan_ext_rings = [rb, rt] + [r_ for r_ in model.rings[1:-1] if any(a_.get("nhanh") for a_ in r_.apps)]      # vành giữa chỉ tách hình khi có ống nhánh
+    plan_ext = {id(r_): 0.0 for r_ in plan_ext_rings}
     done = set(); app_figs = []
     Cl_x = Ct[0] + 3 * (OD + gap)
-    for ring, C0 in ((rb, Cb), (rt, Ct)):
+    for ring in plan_ext_rings:
         if id(ring) in done or not ring.apps: continue
         done.add(id(ring))
         ext = max(a["reach"] for a in ring.apps) - R + 1500
@@ -1057,7 +1267,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 app_rows.append([n, f"Lệch tim so với trục {ap['angle']}° ({kind}, {where})", round(abs(ap["offset"]), 1)])
     # chu vi
     def ghi(r, od):   # OD có ghi trên bản vẽ (ghi chú hoặc dim) thì tính theo số ghi; không ghi thì bỏ sai số dây cung dưới 0.2 mm
-        c = [v for v in [r.r.get("od_note")] + list(sk.tekla) if v and abs(v - od) <= 0.55]
+        c = [v for v in [r.r.get("od_note")] + list(sk.tekla) if v and abs(v - od) <= 1.0]
         return c[0] if c else float(round(od)) if abs(od - round(od)) <= 0.2 else od
     od9, od10 = ghi(rb, model.OD_bot), ghi(rt, OD)
     C9 = math.pi * od9; C10 = math.pi * od10; model.C9, model.C10 = C9, C10
@@ -1156,7 +1366,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             sk.line(c, ang_pt(c, R - 330 - 160, a)); sk.line(ang_pt(c, R - 330 + 160, a), ang_pt(c, R, a))   # chừa chỗ cho chữ P/L
             sk.text(ang_pt(c, R + 420, a), f"{a}°", 130); sk.text(ang_pt(c, R - 330, a), nm, 120, 7)
             sk.json["points"].append({"name": nm, "angle": a, "fig": title})
-        sk.text((c[0], c[1] - R - 1100), title, 260, 7); sk.text((c[0], c[1] + R + 1000), sub, 200, 1)
+        sk.text((c[0], c[1] - R - 1100), title, 260, 7); sk.text((c[0], c[1] + R + 1000), sub, min(200, (2 * R + 2000) / (0.62 * len(sub))), 1)
     Cp = (Ct[0] + OD + gap, 0.0); Cl = (Cp[0] + OD + gap, 0.0)
     circ_fig(Cp, "PLUMB", [("P1", 0), ("P2", 90), ("P3", 180), ("P4", 270)], f"{model.name} – PLUMB P1~P4, độ thẳng đứng trên H = {H:.0f}")
     circ_fig(Cl, "LEVEL", [(f"L{i+1}", i * 45) for i in range(8)], f"{model.name} – LEVEL L1~L8, đỉnh tấm vành {rt.view_num}")
@@ -1177,8 +1387,16 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     if rb.r.get("lb_alt"):
         ev.append({"name": "Chọn vòng landing bar đáy", "value": round(model.ID_bot_lb, 1), "source": f"mặt cắt {rb.view_num}", "check": "vòng khác cùng vắt qua vỏ", "check_value": ", ".join(f"{v:g}" for v in rb.r["lb_alt"]),
                    "ok": False, "note": "có nhiều vòng giống landing bar, QC đo lại ID"})
-    if getattr(model, "branch", None):   # section có nhánh riser chưa đo → luôn CẦN SOÁT
-        ev.append({"name": "Nhánh riser", "value": ", ".join(model.branch), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
+    co_v = {c_ for r_ in model.rings for c_ in r_.codes} | {f"TED{n_}" for b_ in getattr(model, "branch", None) or [] for n_ in range(int(re.sub(r"\D", "", b_.split("~")[0])), int(re.sub(r"\D", "", b_.split("~")[-1])) + 1)} | {q[0] for q in getattr(model, "nhanh", [])}
+    sot = sorted({norm_code(str(i["code"])) for i in model.items if re.search(r"TED\d", str(i["code"]).upper())} - co_v)
+    if sot: ev.append({"name": "Tấm vỏ chưa có trong sketch", "value": ", ".join(sot), "source": "checklist", "check": "nhãn vành trên hình GA đang dùng", "check_value": "không có", "ok": False, "note": "sketch CHƯA gồm các tấm này: chiều cao và đường chéo chỉ tính phần đã thấy, QC không dùng làm số tổng"})
+    for ma_, od_, do_, h_ in getattr(model, "nhanh", []):
+        ev.append({"name": f"Ống nhánh {ma_}", "value": round(do_, 1) if do_ else None, "source": "tấm nhánh trên mặt cắt", "check": "OD trong profile checklist", "check_value": od_, "ok": bool(do_) and h_ is not None and abs(do_ - od_) <= 2,
+                   "note": "" if do_ and h_ is not None else "chưa thấy đủ nhánh trên mặt cắt và GA, QC đo bổ sung"})
+    co_ = {q[0] for q in getattr(model, "nhanh", []) if q[2] and q[3] is not None}; vo_ = {norm_code(str(i["code"])) for i in model.items if re.match(r"PL", str(i.get("profile") or "").upper())}
+    con_ = [b_ for b_ in getattr(model, "branch", None) or [] if not all(c_ in co_ or c_ in vo_ and co_ for c_ in (f"TED{n_}" for n_ in range(int(re.sub(r"\D", "", b_.split("~")[0])), int(re.sub(r"\D", "", b_.split("~")[-1])) + 1)))]
+    if con_:   # section có nhánh riser chưa đo → luôn CẦN SOÁT
+        ev.append({"name": "Nhánh riser", "value": ", ".join(con_), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
     # đường chéo: tính lại bằng Pythagoras từ ID landing bar, OD đỉnh và chiều cao (độc lập với toạ độ vẽ)
     dg = math.hypot(model.H, (model.ID_bot_lb + OD) / 2)
@@ -1355,8 +1573,17 @@ def cross_check(model, pkl_items) -> list:
         rt.r.get("od_note") or (model.band_x[1] - model.band_x[0]), 2.0)
     thk_pkl = next((int(m_.group(1)) for i in pkl_items for m_ in [re.search(r"PL\s*(\d+)\s*[xX]", i.get("profile") or "")] if m_ and re.search(r"TED\d", i["code"].upper())), None)
     add("Bề dày vỏ", rt.r["thk"], f"hiệu 2 bán kính mặt cắt {rt.view_num}", "PKL/checklist (PLxx)", thk_pkl, 1.0)
+    rb_ = model.rings[0]; bk = sorted({round(a[3] * model.scale_sec, 1) for a in rb_.parts.arcs if a[0] == "Part" and rb_.r.get("lb_in") and abs(a[3] * model.scale_sec - rb_.r["lb_in"]) <= 3 and a[3] * model.scale_sec < rb_.r["shell_in"] - 5})
+    if bk and math.floor(2 * bk[-1] + 0.5) != math.floor(model.ID_bot_lb + 0.5) and bk[-1] - bk[0] > 0.6:
+        ev.append({"name": "ID landing bar: cung không cùng bán kính", "value": round(model.ID_bot_lb, 1), "source": "đo qua tâm ống", "check": "2 × bán kính cung lớn nhất", "check_value": round(2 * bk[-1], 1), "ok": False,
+                   "note": f"Tekla vẽ vòng này bằng các cung R {bk[0]:g}~{bk[-1]:g}, tâm lệch nhau; hai cách đo khác nhau, QC chốt số ID"})
+    if getattr(model, "khop_h", None) is False:
+        lech_ = model.H - model.H_ct
+        ev.append({"name": "Công thức chiều cao (tấm + landing bar)", "value": round(model.H, 1), "source": "hai đường vòng trên GA", "check": "tổng cao tấm + bề dày landing bar", "check_value": round(model.H_ct, 1),
+                   "ok": None if model.dinh_lb and abs(lech_) <= 1 or abs(lech_) <= 3 or model.dinh_tam and abs(lech_ + 50) <= 2 else False,      # khe 50 mm: cách đo đã được người dùng duyệt
+                   "note": f"lệch {lech_:+.0f} mm" + ("; đỉnh đo trùng mép dưới landing bar kế tiếp, có thể là khe hở lắp tại công trường" if model.dinh_lb else "; mép tấm trên GA thấy rõ nhưng KHÁC cao tấm trong checklist, cần kỹ thuật chốt số nào đúng" if model.dinh_tam else "; mức đỉnh trên GA chưa chắc") + ", QC xác nhận chiều cao"})
     exp = getattr(model, "H_exp", None)
-    add("Chiều dài/cao section", model.H, "2 đường vòng trên GA", "tổng chiều cao tấm PKL (GA được thấp hơn tới 35, cao hơn tới 60)", exp, (exp - 35, exp + 60) if exp else 0)
+    add("Chiều dài/cao section", model.H, "2 đường vòng trên GA", "tổng chiều cao tấm PKL, chưa kể landing bar", exp, (exp - 35, exp + max(60, 25 * len(model.rings))) if exp else 0)
     # khối lượng: vỏ tính từ hình học so với tổng khối lượng các tấm TED trong PKL (tấm có thể gồm cả landing bar hàn sẵn)
     w_pkl = [i.get("weight") for i in pkl_items if re.search(r"TED\d", i["code"].upper())]
     if w_pkl and all(w is not None for w in w_pkl):
@@ -1369,8 +1596,9 @@ def cross_check(model, pkl_items) -> list:
             if r.r.get("lb_out"): lbw += math.pi * (r.r["lb_in"] + r.r["lb_out"]) * (r.r["lb_out"] - r.r["lb_in"]) * max(r.r["thk"], 14) * RHO
         if okh:
             tot = sum(w_pkl)
-            add("Khối lượng tấm vỏ (kg)", tot, "PKL/checklist (cột Weight)", "thép tính từ hình học (vỏ, cho phép + landing bar)", shell, (shell * 0.90, shell * 1.08 + lbw * 1.15),
+            add("Khối lượng tấm vỏ (kg)" if not getattr(model, "branch", None) and not getattr(model, "nhanh", None) else "Khối lượng tấm vỏ (tham khảo, thân có lỗ nhánh)", tot, "PKL/checklist (cột Weight)", "thép tính từ hình học (vỏ, cho phép + landing bar)", shell, (shell * 0.90, shell * 1.08 + lbw * 1.15),
                 f"vỏ tính được {shell:.0f} kg, landing bar ước {lbw:.0f} kg")
+            if "tham khảo" in ev[-1]["name"]: ev[-1]["ok"] = None
     return ev
 
 def evidence_lines(ev) -> list:
@@ -1463,6 +1691,10 @@ def cone_notes(items, sec_docs) -> list:
         for vid, ins in group_views(d_).items():
             mk = list(view_marks(d_, ins))
             if not any(norm_code(m) in codes for m in mk): continue
+            for i in items if not any(re.search(rule("con_ghi_chu"), m) for m in mk) else ():        # không ghi chú → profile tấm trong checklist: PD Ø nhỏ x Ø lớn x dày
+                g = re.fullmatch(r"PD(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)", str(i.get("profile") or "").upper().replace(" ", ""))
+                if g and norm_code(str(i["code"])) in {norm_code(m) for m in mk} and abs(float(g.group(1)) - float(g.group(2))) > 20:
+                    a, b, k = map(float, g.groups()); out.append((str(view_title(d_, ins)[1]), min(a, b), max(a, b), k))
             for m in mk:
                 g = re.search(rule("con_ghi_chu"), m)
                 if g:
@@ -1480,13 +1712,22 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     tên = {"than": "thân", "riser": "riser", "dai": "đai", "manhole": "manhole", "bo": "bỏ khỏi sketch", "nhanh": "nhánh (quy tắc riêng)", "vanh": "vành (quy tắc riêng)", "khac": "chưa có vai trò"}
     note("1 checklist", f"{len(items)} dòng; " + "; ".join(f"{tên.get(k_, k_)}: {', '.join(sorted(set(v)))}" for k_, v in by.items()))
     if "khac" in by: note("1 checklist", "mã chưa có vai trò trong quy tắc: " + ", ".join(sorted(set(by["khac"]))) + " → thêm vào 'vai_tro_ma' nếu cần đo")
+    if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
+        try: sec_docs = them_mat_cat_ga(items, sec_docs, ga_get())
+        except (OSError, ezdxf.DXFError) as ex: note("3 mặt cắt", f"không đọc được mặt cắt trên GA: {ex}")
     try:
         d = _run_section(key, pkl, sec_docs, ga_get, out_dir, log=log, tpl_dir=tpl_dir)
     except Exception as ex:
         note("7 dừng", str(ex)); d = None
-        if rule("mau_tong_quat"):      # không công thức nào khớp → lập luận theo mã và dim có sẵn trên bản vẽ, luôn CẦN SOÁT
+        if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
+            from . import suyluan as _sl
+            try:
+                d, ly = _sl.thu(key, pkl, sec_docs, ga_chon(ga_get(), items), out_dir, str(ex), log=log, tpl_dir=tpl_dir)
+                if ly: ex = type(ex)(f"{ex} | đã thử: {ly}") if isinstance(ex, ValueError) else ValueError(f"{ex} | đã thử: {ly}")
+            except Exception as e3: note("4 suy luận", f"lỗi khi thử giả thuyết: {e3}")
+        if d is None and rule("mau_tong_quat"):      # không công thức nào khớp → lập luận theo mã và dim có sẵn trên bản vẽ, luôn CẦN SOÁT
             from . import tongquat as _tq
-            try: d = _tq.build(key, items, sec_docs, out_dir, str(ex)[:220], log=log, note=note)
+            try: d = _tq.build(key, items, sec_docs, out_dir, str(ex)[:420], log=log, note=note)
             except Exception as e2: note("7 dừng", f"mẫu tổng quát: {e2}"); ex = type(ex)(f"{ex} | mẫu tổng quát: {e2}") if isinstance(ex, ValueError) else ValueError(f"{ex} | mẫu tổng quát: {e2}")
         if d is None: ex.trace = list(TRACE); raise ex
     if isinstance(d, dict):
@@ -1506,6 +1747,7 @@ def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     items = pkl[key]
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
         from . import miter as _miter
+        ga_ = ga_chon(ga_get(), items); ga_get = lambda: ga_
         if _miter.miter_profile(items):   # tấm vành elip Ø D x D√2 → ống đầu cắt xiên 45°
             return _miter.build_miter(key, items, sec_docs, ga_get(), out_dir, log=log, note=note)
         cones = cone_notes(items, sec_docs)
@@ -1573,6 +1815,13 @@ def find_accoreconsole():
         hits += glob.glob(os.path.join(root, "Autodesk", "AutoCAD*", "accoreconsole.exe"))
     return sorted(set(hits))[-1] if hits else None
 
+def find_dwg2dxf():
+    """lệnh chạy bộ đọc DWG gắn sẵn (thư mục dwg2dxf trong app); None nếu bản này không có"""
+    goc = [getattr(sys, "_MEIPASS", None), os.path.dirname(sys.executable), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+    for p in [os.environ.get("SQC_DWG2DXF")] + [os.path.join(g, "dwg2dxf", "dwg2dxf.exe") for g in goc if g]:
+        if p and os.path.exists(p): return ["dotnet", p] if p.endswith(".dll") else [p]
+    return None
+
 def dwg_to_dxf(path: str, log=print) -> str:
     """Đổi DWG → DXF bằng AutoCAD cài trên máy (chạy ngầm, không mở cửa sổ). Kết quả ghi nhớ trong ~/.sketchqc/dxf theo ngày sửa file."""
     import hashlib, shutil, subprocess, tempfile
@@ -1580,6 +1829,17 @@ def dwg_to_dxf(path: str, log=print) -> str:
     key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}".encode()).hexdigest()
     out = os.path.join(cache, key + ".dxf")
     if os.path.exists(out) and os.path.getsize(out) > 1000: return out
+    noi = find_dwg2dxf()
+    if noi:      # bộ đọc DWG gắn sẵn: không cần AutoCAD. Có đối tượng hình nào không đọc được thì KHÔNG dùng kết quả (tránh mất nét)
+        tam = out + ".tam"; log(f"Đọc DWG bằng bộ đọc gắn sẵn: {os.path.basename(path)} …")
+        try:
+            r = subprocess.run([*noi, path, tam], capture_output=True, timeout=900, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode == 0 and os.path.exists(tam) and os.path.getsize(tam) > 1000:
+                ezdxf.readfile(tam); os.replace(tam, out); log("  xong, đã ghi nhớ (lần sau không phải đổi lại)"); return out
+            log("  ! bộ đọc gắn sẵn không đọc trọn file (" + ((r.stdout or b"") + (r.stderr or b"")).decode("utf-8", "ignore").strip()[-200:] + ") → chuyển sang AutoCAD")
+        except (OSError, subprocess.TimeoutExpired, ezdxf.DXFError) as ex: log(f"  ! bộ đọc gắn sẵn lỗi ({ex}) → chuyển sang AutoCAD")
+        finally:
+            if os.path.exists(tam): os.remove(tam)
     exe = find_accoreconsole()
     if not exe:
         raise ValueError(f"Chưa đọc được file DWG ({os.path.basename(path)}): máy này không có AutoCAD (accoreconsole.exe). Mở file trong AutoCAD → gõ DXFOUT → chọn lại file .dxf")
@@ -1605,7 +1865,7 @@ def dwg_to_dxf(path: str, log=print) -> str:
     return out
 
 def read_any(path, log=print):
-    """DXF đọc thẳng; DWG tự đổi sang DXF bằng AutoCAD trên máy rồi đọc."""
+    """DXF đọc thẳng; DWG tự đổi sang DXF (bộ đọc gắn sẵn, không được thì AutoCAD trên máy) rồi đọc."""
     if path.lower().endswith(".dwg"): path = dwg_to_dxf(path, log)
     return ezdxf.readfile(path)
 

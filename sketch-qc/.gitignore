@@ -1,0 +1,6 @@
+bin_dwg/
+dwg2dxf/ACadSharp/
+dwg2dxf/out/
+dwg2dxf/bin/
+dwg2dxf/obj/
+__pycache__/

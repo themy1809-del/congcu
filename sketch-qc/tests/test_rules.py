@@ -94,6 +94,37 @@ def test_net_dim_manh_hon_net_cau_kien():
     from sketchqc.core import Sketch
     d = Sketch({}).doc; assert d.layers.get("SKETCH-DIM").dxf.lineweight < d.layers.get("SKETCH-QC").dxf.lineweight
 
+def test_cung_gay_khop_lai_dung_ban_kinh():
+    import math
+    from sketchqc.core import Geo, cung_gay
+    g = Geo(); P = [(3 + 50 * math.cos(math.radians(a)), 7 + 50 * math.sin(math.radians(a))) for a in range(10, 131, 3)]
+    g.segs = [("Part", *a, *b, 256, "P1") for a, b in zip(P, P[1:])] + [("Part", 0, 0, 90, 0, 256, "P1"), ("Part", 90, 0, 90, 90, 256, "P1")]
+    A = cung_gay(g, 50).arcs
+    assert len(A) == 1 and abs(A[0][3] - 50) < 1e-6 and abs(A[0][1] - 3) < 1e-6 and abs(A[0][4] - 10) < 1e-6 and abs(A[0][5] - 130) < 1e-6
+
+def test_ga_xoay_nan_net_thang():
+    from sketchqc.core import Geo, ga_xoay
+    g = Geo(); g.segs = [("Part", 0, 0, 10, 10, 256, "P")]; r = ga_xoay({"view_id": "1", "labels": [], "geo": g, "scale": 100, "tips": {}}, 45)["geo"].segs[0]
+    assert r[1] == r[3] and abs(abs(r[4] - r[2]) - 200 ** 0.5) < 1e-6
+
+def test_ai_tren_may_khong_dung_model_mang():
+    import json, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from sketchqc import ai
+    nhan = []
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def tra(self, d): b = json.dumps(d).encode(); self.send_response(200); self.end_headers(); self.wfile.write(b)
+        def do_GET(self): self.tra({"models": [{"name": "to:120b-cloud", "size": 1}, {"name": "khac:7b", "size": 9}, {"name": "qwen3:8b", "size": 5}, {"name": "nomic-embed-text", "size": 1}]})
+        def do_POST(self): nhan.append(json.loads(self.rfile.read(int(self.headers["content-length"])))); self.tra({"message": {"content": '{"lenh":[]}'}})
+    sv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=sv.serve_forever, daemon=True).start(); cu, ai.MAY_URL = ai.MAY_URL, f"http://127.0.0.1:{sv.server_port}"
+    try:
+        assert ai.may_models() == ["qwen3:8b", "khac:7b"] and ai.hoi_may("qwen3:8b", "s", "c") == '{"lenh":[]}' and nhan[0]["format"] == "json"
+        try: ai.hoi_may("to:120b-cloud", "s", "c"); assert False
+        except ValueError: pass
+    finally: ai.MAY_URL = cu; sv.shutdown()
+    assert cu.startswith("http://127.0.0.1")
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

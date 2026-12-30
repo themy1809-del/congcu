@@ -11,6 +11,14 @@ Nạp **PKL** (xlsx) + **GA** (hình chiếu đứng) + **SECTIONS** (các mặt
 Mọi số đo lấy từ hình học bản vẽ (cung tròn mặt cắt, đường ngang GA), **không nhập tay**. Tool tự kiểm:
 bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với GA — lệch thì ghi cảnh báo lên sketch.
 
+
+## Mới ở bản 0.23
+- **Đọc thẳng file DWG, không cần AutoCAD.** Bộ đọc gắn sẵn (ACadSharp, giấy phép MIT). Có đối tượng hình nào không đọc được thì app bỏ kết quả và chuyển sang AutoCAD nếu máy có.
+- **Suy luận theo giả thuyết** (`suyluan.py`): GA nhiều hình, ống nằm nghiêng, côn không ghi chú, thân có ống nhánh, vỏ vẽ bằng đoạn thẳng. Giả thuyết chỉ được nhận khi số đo khớp nguồn thứ hai.
+- **Công thức chiều cao** tấm + landing bar, khớp trong 3 mm. Mép tấm thấy rõ trên GA thắng công thức.
+- **AI miễn phí chạy trên máy** (Ollama): nút "Sửa sketch bằng lời…" rồi "AI trên máy (miễn phí)". Lần đầu cài Ollama và gõ `ollama pull qwen3:8b`. Chỉ gọi 127.0.0.1, bỏ qua model chạy trên mạng.
+- **Mẫu đã học**: sửa xong một section thì lưu làm mẫu; section cùng kiểu, kể cả dự án khác, tự làm theo. Kho mẫu `~/.sketchqc/mau_hoc.json` không chứa số đo.
+
 ## Quy tắc nhãn (cố định mọi section)
 
 - **A1–A4** ID trong landing bar vành đáy, 4 hướng 0°/45°/90°/135° · **A5–A8** OD vỏ vành đỉnh, 4 hướng

@@ -51,6 +51,8 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     geo = core.walk_view(d, ins, kinds=("Part",))
     radii = sorted({round(x["r"], 2) for x in core.ring_radii(geo, s)})
     r_big = _near(radii, big / 2, big_tol); r_small = _near(radii, small / 2, 3)
+    if r_big is None or r_small is None:      # vỏ có thể bị Tekla xuất thành đoạn thẳng ngắn
+        geo = core.cung_gay(geo, s); radii = sorted({round(x["r"], 2) for x in core.ring_radii(geo, s)}); r_big = _near(radii, big / 2, big_tol); r_small = _near(radii, small / 2, 3)
     if r_big is None or r_small is None: raise ValueError(f"mặt cắt {vt}: không thấy cung Ø{small:g} hoặc Ø{big:g} như ghi chú Tekla (bán kính có: {radii})")
     r_small_in = _near(radii, r_small - thk, 2) or (r_small - thk)
     lb_in = [r for r in radii if r_small_in - 60 <= r < r_small_in - 3]
@@ -61,6 +63,11 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     center = (sum(a[1] for a in bc) / len(bc), sum(a[2] for a in bc) / len(bc))
     r_lb_in, r_lb_out = core.true_r(geo, s, r_lb_in, center), core.true_r(geo, s, r_lb_out, center)
     note("3 mặt cắt", f"mặt cắt {vt} cho cả 2 đầu côn: đầu nhỏ OD {2*r_small:.1f}, đầu lớn OD {2*r_big:.1f}, landing bar ID {2*r_lb_in:.1f} / OD {2*r_lb_out:.1f}")
+    from .tongquat import doc_dim
+    ghi_ = {z[4] for z in doc_dim(d, ins, s)[0]}
+    def theo_ban_ve(r):      # đường kính có ghi dim trên bản vẽ mà cung lệch dưới 1,2 mm → hiện đúng số bản vẽ
+        g = min(ghi_, key=lambda v_: abs(v_ - 2 * r), default=None); return g / 2 if g and abs(g - 2 * r) <= 1.2 and math.floor(2 * r + 0.5) != math.floor(g + 0.5) else r
+    r_big, r_small = theo_ban_ve(r_big), theo_ban_ve(r_small)
     # ---- chiều dài theo trục trên GA: đi theo mũi tên nhãn tới tấm côn, lấy các đường vòng vẽ suốt bề rộng ở 2 phía
     nums = nums or {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
     best = None
@@ -179,8 +186,8 @@ def evidence(m, items):
             "A1–A22 đo như côn 1 đoạn trên cả 2 đoạn; thêm A23 OD mối nối, A24 cao tới mối nối. QC xác nhận cách đo rồi mới dùng")
     return ev
 
-def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None):
-    m = measure(sec_name, items, sec_docs, ga, note) if len(core.cone_notes(items, sec_docs)) == 1 else measure2(sec_name, items, sec_docs, ga, note)
+def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None, cones=None):
+    m = measure(sec_name, items, sec_docs, ga, note, cone=cones[0]) if cones else measure(sec_name, items, sec_docs, ga, note) if len(core.cone_notes(items, sec_docs)) == 1 else measure2(sec_name, items, sec_docs, ga, note)
     r_s, r_b, r_li, r_lo, H, t, thk = m["small"] / 2, m["big"] / 2, m["ID_lb"] / 2, m["OD_lb"] / 2, m["H"], m["t_lb"], m["thk"]
     codes = sorted({core.norm_code(str(i["code"])) for i in items if re.search(r"TED\d", str(i["code"]).upper())})
     sk = Sketch({}); R = r_b; gap = 2 * R + 5200

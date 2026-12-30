@@ -20,11 +20,27 @@ jobs:
           pip install -r sketch-qc/requirements.txt pyinstaller
       - name: Kiểm tra
         run: python sketch-qc/tests/test_rules.py
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Bộ đọc DWG (ACadSharp, MIT)
+        working-directory: sketch-qc/dwg2dxf
+        shell: bash
+        run: |
+          git init -q ACadSharp && cd ACadSharp
+          git remote add origin https://github.com/DomCR/ACadSharp
+          git fetch -q --depth 1 origin 695516a7f097b4688add1011e8e017d461a85ac2 && git checkout -q FETCH_HEAD
+          git submodule update --init --depth 1
+          cd .. && dotnet publish dwg2dxf.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+          mkdir ../bin_dwg && cp out/dwg2dxf.exe ../bin_dwg/ && cp ACadSharp/LICENSE ../bin_dwg/LICENSE-ACadSharp.txt
+      - name: Thử đọc DWG mẫu
+        run: |
+          sketch-qc\bin_dwg\dwg2dxf.exe sketch-qc\dwg2dxf\ACadSharp\samples\sample_AC1032.dwg thu.dxf
+          python -c "import ezdxf; d=ezdxf.readfile('thu.dxf'); n=len(d.modelspace()); print('doi tuong', n); assert n > 10"
       - name: Đóng gói exe
         working-directory: sketch-qc
         run: |
           pyinstaller --noconfirm --onefile --windowed --name SketchQC `
-            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." `
+            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." --add-data "bin_dwg;dwg2dxf" `
             --collect-all ezdxf --collect-submodules matplotlib --hidden-import openpyxl `
             run_app.py
       - uses: actions/upload-artifact@v4

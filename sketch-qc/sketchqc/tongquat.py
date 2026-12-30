@@ -81,7 +81,7 @@ def core_dist(q, p):
 
 def _sap(D): return sorted(D, key=lambda z: (round(z[3]), -z[2][1], z[2][0]))
 
-def ho_so(sec_name, items, sec_docs, yeu_cau="", trang_thai="", trace=()):
+def ho_so(sec_name, items, sec_docs, yeu_cau="", trang_thai="", trace=(), toi_da=60000):
     """hồ sơ dạng CHỮ của section để AI phân tích (không hình, không file)"""
     V, thieu = _hinh(items, sec_docs); o = [f"SECTION: {sec_name}", "CHECKLIST: " + "; ".join(dict.fromkeys(f"{code_core(i['code'])} {i.get('profile') or ''} L={i.get('length') or '?'}" for i in items))]
     if trang_thai: o.append("TÌNH TRẠNG APP: " + trang_thai)
@@ -93,7 +93,7 @@ def ho_so(sec_name, items, sec_docs, yeu_cau="", trang_thai="", trace=()):
         P, c = _phan(v); S = v["S"]; D, _ = doc_dim(v["doc"], v["ins"], S)
         for i, (p, q, b, ang, val) in enumerate(_sap(D)): o.append(f"  D{i + 1} = {val:g} {'ngang' if ang < 1 else 'dung' if abs(ang - 90) < 1 else f'xien {ang:.0f}'} từ ({(p[0] - c[0]) * S:.0f},{(p[1] - c[1]) * S:.0f}) đến ({(q[0] - c[0]) * S:.0f},{(q[1] - c[1]) * S:.0f})")
         for n, (k, b, m) in list(P.items())[:40]: o.append(f"  {n}{' [' + m + ']' if m else ''} rộng {b[2] - b[0]:.0f} cao {b[3] - b[1]:.0f}, x {b[0]:.0f}..{b[2]:.0f}, y {b[1]:.0f}..{b[3]:.0f}")
-    return "HỒ SƠ (mm, gốc = tâm ống trên từng hình)\n" + "\n".join(o)[:60000] + "\n\nYÊU CẦU CỦA QC: " + (yeu_cau or "Phân tích section này và chỉnh để ra bộ điểm đo nghiệm thu đầy đủ, không trùng.")
+    return "HỒ SƠ (mm, gốc = tâm ống trên từng hình)\n" + "\n".join(o)[:toi_da] + "\n\nYÊU CẦU CỦA QC: " + (yeu_cau or "Phân tích section này và chỉnh để ra bộ điểm đo nghiệm thu đầy đủ, không trùng.")
 
 LENH = {"bo_mat_cat", "them_mat_cat", "bo_phan", "bo_dim", "chi_giu_dim", "dat_ten", "them_dim", "tieu_de", "ghi_nho", "hoi"}
 def doc_lenh(chu):
@@ -113,9 +113,35 @@ def doc_lenh(chu):
 
 def tep_lenh(out_dir, sec): return os.path.join(out_dir, f"SKETCH_{sec.replace(' ', '_')}.lenh.json")
 
+# ---- MẪU ĐÃ HỌC: QC sửa một section xong thì section CÙNG KIỂU (cùng loại cấu kiện, cùng bộ hình, cùng thứ tự dim) dùng lại được, kể cả dự án khác.
+KHO_MAU = os.path.join(os.path.expanduser("~"), ".sketchqc", "mau_hoc.json")
+CHUYEN_DUOC = {"bo_mat_cat", "them_mat_cat", "bo_phan", "bo_dim", "chi_giu_dim", "dat_ten", "them_dim"}      # tiêu đề, ghi nhớ, câu hỏi là chuyện riêng của section
+
+def chu_ky(items, sec_docs) -> str:
+    """dấu nhận dạng kiểu section: KHÔNG chứa số đo hay mã cấu kiện → mang sang dự án khác được"""
+    import hashlib
+    V, _ = _hinh(items, sec_docs); o = ["+".join(sorted({re.match(r"[A-Z]+", code_core(i["code"])).group() for i in items if re.match(r"[A-Z]+", code_core(i["code"])) and not code_core(i["code"]).startswith("TJS")}))]
+    for v in V[:10]:
+        D, _l = doc_dim(v["doc"], v["ins"], v["S"]); o.append(f"{v['loai']}:{'phu' if v.get('phu') else 'chinh'}:{'.'.join(str(round(z[3])) for z in _sap(D))}:{len(_phan(v)[0]) // 4}")
+    return hashlib.sha1("|".join(o).encode()).hexdigest()[:16]
+
+def kho_mau() -> dict:
+    try: return json.load(open(KHO_MAU, encoding="utf-8"))
+    except (OSError, ValueError): return {}
+
+def hoc_mau(sec_name, items, sec_docs, lenh) -> bool:
+    L = [c for c in lenh if c.get("l") in CHUYEN_DUOC]
+    if not L: return False
+    k = kho_mau(); k[chu_ky(items, sec_docs)] = {"tu": sec_name, "lenh": L}; os.makedirs(os.path.dirname(KHO_MAU), exist_ok=True)
+    json.dump(k, open(KHO_MAU, "w", encoding="utf-8"), ensure_ascii=False, indent=1); return True
+
 def build(sec_name, items, sec_docs, out_dir, vi_sao, log=print, note=lambda *a: None):
     V, thieu = _hinh(items, sec_docs); LL = []; loi = []
     if os.path.exists(tep_lenh(out_dir, sec_name)): LL = json.load(open(tep_lenh(out_dir, sec_name), encoding="utf-8")).get("lenh", []); note("4 mẫu", f"áp {len(LL)} lệnh chỉnh đã lưu cho section này")
+    mau = None
+    if not LL and kho_mau() and not os.path.exists(tep_lenh(out_dir, sec_name) + ".cu"):
+        mau = kho_mau().get(chu_ky(items, sec_docs))
+        if mau: LL = [dict(c) for c in mau["lenh"]]; note("4 mẫu", f"cùng kiểu với {mau['tu']} đã được QC sửa → áp lại {len(LL)} lệnh, số đo đọc mới từ bản vẽ này")
     cua = lambda t: [c for c in LL if c["l"] == t]; id_ = {v["id"] for v in V}
     bo_h = {c.get("hinh") for c in cua("bo_mat_cat")}; them_h = {c.get("hinh") for c in cua("them_mat_cat")}; loi += [f"không có hình {h}" for h in (bo_h | them_h) - id_]
     V = [v for v in V if (not v.get("phu") or v["id"] in them_h) and v["id"] not in bo_h]
@@ -178,6 +204,7 @@ def build(sec_name, items, sec_docs, out_dir, vi_sao, log=print, note=lambda *a:
     ev = [{"name": "Mẫu tổng quát", "value": f"{tong} dim", "source": "dim Tekla trên " + ", ".join(v["ten"] for v in V), "check": "công thức riêng", "check_value": "chưa có", "ok": False, "note": f"{vi_sao}. App lấy nguyên dim của bản vẽ, chưa có bộ A1~A18; QC chọn các số cần đo và bổ sung"}]
     for iD in (bo_d | giu | set(ten) | bo_p) - biet:
         if iD.split(".")[0] in {v["id"] for v in V}: loi.append(f"không có {iD}")
+    if mau: ev.append({"name": "Áp mẫu đã học", "value": f"{len(LL)} lệnh từ {mau['tu']}", "source": "kho mẫu trên máy", "check": "QC xác nhận", "check_value": "chưa", "ok": False, "note": "cùng kiểu section; QC xem lại điểm đo có hợp không"})
     if loi: ev.append({"name": "Lệnh chỉnh không áp được", "value": "; ".join(dict.fromkeys(loi))[:300], "source": "lệnh AI/QC", "check": "hồ sơ section", "check_value": "không khớp", "ok": False, "note": "các lệnh này đã bỏ qua"})
     if bo_p: ev.append({"name": "Chi tiết đã bỏ khỏi sketch", "value": ", ".join(sorted(bo_p)), "source": "lệnh chỉnh", "check": "QC xác nhận", "check_value": "chưa", "ok": False, "note": "; ".join(str(c.get("ly_do", "")) for c in cua("bo_phan"))[:200]})
     if thieu: ev.append({"name": "Mã chưa thấy trên bản vẽ đã nạp", "value": ", ".join(sorted(thieu)), "source": "checklist", "check": "mark trên các tờ", "check_value": "không có", "ok": False, "note": "nạp thêm tờ có các mã này"})
