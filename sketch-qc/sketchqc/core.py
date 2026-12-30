@@ -1747,9 +1747,12 @@ def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     items = pkl[key]
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
         from . import miter as _miter
-        ga_ = ga_chon(ga_get(), items); ga_get = lambda: ga_
+        ga0 = ga_get(); ga_ = ga_chon(ga0, items); ga_get = lambda: ga_
         if _miter.miter_profile(items):   # tấm vành elip Ø D x D√2 → ống đầu cắt xiên 45°
-            return _miter.build_miter(key, items, sec_docs, ga_get(), out_dir, log=log, note=note)
+            try: return _miter.build_miter(key, items, sec_docs, ga0, out_dir, log=log, note=note)      # co ghép trải qua nhiều hình GA: ưu tiên hình chính (có đoạn dưới và landing bar)
+            except ValueError:
+                if ga_ is ga0: raise
+            return _miter.build_miter(key, items, sec_docs, ga_, out_dir, log=log, note=note)
         cones = cone_notes(items, sec_docs)
         note("4 ghi chú", ("đoạn CÔN: " + "; ".join(f"mặt cắt {t} Ø{a:g}→Ø{b:g} dày {k:g}" for t, a, b, k in cones)) if cones else "không có ghi chú Ø(AxB) → ống thẳng, dùng mẫu thân ống A1–A18")
         if len(cones) in (1, 2):   # 1 đoạn côn đồng tâm (mẫu đã duyệt) hoặc 2 đoạn nối tiếp (suy ra, luôn CẦN SOÁT) → mẫu côn (theo sketch mẫu của người dùng, 29/12)
