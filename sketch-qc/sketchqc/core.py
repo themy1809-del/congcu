@@ -809,11 +809,11 @@ class Sketch:
         a = b2.add_attdef("GOC", (ANG_W/2, 0), "0°", dxfattribs={"height": 100, "style": "ARIAL-BOLD", "color": 4, "prompt": "Góc độ (0°, 90°...)"}); a.set_placement((ANG_W/2, 0), align=TA.MIDDLE_CENTER)
         self.json = {"points": [], "dims": [], "figures": []}
         self.svg = []
-        self.tinh = {"A15", "A16", "A17", "A18"}   # số TÍNH (không có sẵn trên bản vẽ): ghi 1 số lẻ, không làm tròn
+        self.tinh = {"A15", "A16", "A17", "A18"}   # số TÍNH (không có sẵn trên bản vẽ): không dò theo dim Tekla
         self.tekla = []; self.khoa = []            # dim Tekla của các mặt cắt; các số đã khoá theo bản vẽ
     def shown(self, name, v):
-        """(chữ ghi đè dim hoặc None, số hiện). Số có sẵn trên bản vẽ phải hiện ĐÚNG như bản vẽ; số tính ghi 1 số lẻ."""
-        if name in self.tinh: return None, round(v, 1)
+        """(chữ ghi đè dim hoặc None, số hiện). Số có sẵn trên bản vẽ phải hiện ĐÚNG như bản vẽ; mọi số ghi nguyên, làm tròn MỘT lần từ giá trị gốc."""
+        if name in self.tinh: return None, math.floor(v + 0.5)
         m = re.fullmatch(r"A(\d+)", str(name)); n = int(m.group(1)) if m else 0
         if n >= 19 and self.tekla:
             t = min(self.tekla, key=lambda q: abs(q - v))
@@ -855,7 +855,7 @@ class Sketch:
     def dim_al(self, p1, p2, dl, name, text_at=None):
         if p2[0] < p1[0] - 1e-6 or (abs(p2[0] - p1[0]) <= 1e-6 and p2[1] < p1[1]): p1, p2 = p2, p1   # số dim luôn đọc xuôi (không quay ngược)
         d = self.msp.add_aligned_dim(p1=p1, p2=p2, distance=0, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"},
-                                     override={**({"dimtmove": 2} if text_at else {}), **({"dimdec": 1, "dimdsep": 46} if name in self.tinh else {})})
+                                     override={**({"dimtmove": 2} if text_at else {}), })
         if text_at: d.set_location(text_at, leader=False, relative=False)
         d.render()
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(math.dist(p1, p2), 1)})
@@ -864,7 +864,7 @@ class Sketch:
         return d
     def dim_lin(self, p1, p2, dl, angle, name):
         txt, hien = self.shown(name, abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1])))
-        d = self.msp.add_linear_dim(base=dl, p1=p1, p2=p2, angle=angle, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"}, text=txt or "<>", override={"dimdec": 1, "dimdsep": 46} if name in self.tinh else None)
+        d = self.msp.add_linear_dim(base=dl, p1=p1, p2=p2, angle=angle, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"}, text=txt or "<>")
         d.render()
         val = abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1]))
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(val, 1)})
@@ -1030,8 +1030,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         return c[0] if c else float(round(od)) if abs(od - round(od)) <= 0.2 else od
     od9, od10 = ghi(rb, model.OD_bot), ghi(rt, OD)
     C9 = math.pi * od9; C10 = math.pi * od10; model.C9, model.C10 = C9, C10
-    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI BOTTOM (OD {od9:g}) = {C9:.1f} mm", 150)
-    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI TOP (OD {od10:g}) = {C10:.1f} mm", 150)
+    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI BOTTOM (OD {od9:g}) = {C9:.0f} mm", 150)
+    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI TOP (OD {od10:g}) = {C10:.0f} mm", 150)
     sk.json["dims"] += [{"name": "A9", "value": round(C9, 1)}, {"name": "A10", "value": round(C10, 1)}]
     # ---------- 2. hình chiếu đứng từ GA (1:1), đặt phía trên
     ex0 = (Cb[0] + Ct[0]) / 2 - OD / 2;  ey0 = R + 4000   # góc trái đáy hình chiếu
@@ -1169,7 +1169,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     codes = ", ".join(c for r in model.rings for c in r.codes)
     title = (("" if not bad_ev else "CẦN SOÁT (kiểm chứng chéo lệch) | ") + f"{model.name} = MẶT CẮT BOTTOM {rb.view_num} + TOP {rt.view_num} | {codes} | TỈ LỆ 1:1 | "
              f"A1~A4 ID landing bar đáy ({model.ID_bot_lb:.1f}), A5~A8 OD đỉnh ({OD:.1f}), A9/A10 chu vi, "
-             f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.1f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ | Sketch QC v{_ver()}")
+             f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.0f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ | Sketch QC v{_ver()}")
     mt = sk.msp.add_mtext(title, dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 160, "width": 3 * OD + 2 * gap, "style": "ARIAL-BOLD"})
     mt.set_location((Cb[0] - R, yref + R + 1500))
     guide = ("QC VẼ THÊM ĐIỂM ĐO: DIM (style SKETCH-QC đã hiện hành, 1 đơn vị = 1 mm, không đổi DIMSCALE/DIMLFAC) → chèn block NHAN_QC (1 ô) "

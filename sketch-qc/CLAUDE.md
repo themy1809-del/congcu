@@ -17,7 +17,7 @@ Trả lời người dùng bằng **tiếng Việt**. Đọc `README.md` và `GL
 - Tối thiểu 2 mặt cắt ghi rõ BOTTOM và TOP; TOP bỏ landing bar; nozzle/gối tách mặt cắt riêng; PLUMB và LEVEL là 2 vòng riêng.
 - Ống thẳng và côn đồng tâm: 1 hình chiếu đứng. Cổ áo và côn lệch tâm: 2 hình chiếu đứng.
 - ID landing bar: đường kính qua tâm ống theo cặp hướng đối diện. Landing bar là vòng vắt qua vỏ (`core.analyze_ring_view`).
-- Số có ghi trên bản vẽ phải hiện đúng như bản vẽ (`Sketch.shown`); số tính (chéo, chu vi) ghi 1 số lẻ, không làm tròn lên.
+- Số có ghi trên bản vẽ phải hiện đúng như bản vẽ (`Sketch.shown`); mọi số trên sketch là số nguyên, làm tròn một lần từ giá trị gốc (không làm tròn hai lần).
 - Kiểu dim hiện hành luôn là `SKETCH-QC`, hệ số đo 1; không để kiểu dim mặc định của ezdxf trong file.
 - Mỗi hình một tờ A3 có khung tên (`sketchqc/khung.py`): Layout trong DXF và trang PDF dựng từ cùng danh sách tờ.
 - Sổ quy tắc cho QC xem trong app: `rules.SO_QUY_TAC`. Thêm quy tắc hoặc làm được loại mới thì sửa trạng thái ở đó, không ghi 'khoa' khi chưa có mục trong `self_check` hoặc kiểm chứng.

@@ -238,7 +238,7 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
         for i, a in enumerate((0, 45, 90, 135)):
             tp = ang_pt(c, rr * 0.62, a); sk.dim_al(ang_pt(c, rr, a + 180), ang_pt(c, rr, a), c, f"A{i + n0}", tp)
             q = math.radians(a + 90); sk.label((tp[0] - math.sin(q) * 290, tp[1] + math.cos(q) * 290), f"A{i + n0}")
-        sk.text((c[0], -R - 550), tt, 110, 1); sk.text((c[0], -R - 780), f"A{9 if n0 == 1 else 10} – CHU VI (OD {D:g}) = {C:.1f} mm", 100)
+        sk.text((c[0], -R - 550), tt, 110, 1); sk.text((c[0], -R - 780), f"A{9 if n0 == 1 else 10} – CHU VI (OD {D:g}) = {C:.0f} mm", 100)
     sk.json["dims"] += [{"name": "A9", "value": round(C, 1)}, {"name": "A10", "value": round(C, 1)}]
     for c, ti, pts in (((Cs[2], "MIỆNG A (landing bar) – PLUMB P1~P4 / LEVEL L1~L4", [(f"P{i+1} | L{i+1}", i * 90) for i in range(4)]), (Cs[3], "MIỆNG B (ống ngang) – PLUMB P5~P8 / LEVEL L5~L8", [(f"P{i+5} | L{i+5}", i * 90) for i in range(4)])) if seg else
                       ((Cs[2], "PLUMB", [("P1", 0), ("P2", 90), ("P3", 180), ("P4", 270)]), (Cs[3], "LEVEL", [(f"L{i + 1}", i * 45) for i in range(8)]))):

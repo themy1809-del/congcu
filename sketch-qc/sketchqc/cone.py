@@ -203,8 +203,8 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
             sk.dim_al(p1, p2, C, f"A{i+n0}", tp)
             mm = math.radians(a + 90); px, py = -math.sin(mm), math.cos(mm)
             sk.label((tp[0] + px * 300, tp[1] + py * 300), f"A{i+n0}")
-    sk.text((Cb[0], -R - 2000), f"A9 – CHU VI BOTTOM = {m['C9']:.1f} mm, đo cách đáy côn {OFFSET_C9:.0f} mm (OD tại đó = {m['OD9']:.0f})", 130)
-    sk.text((Ct[0], -R - 2000), f"A10 – CHU VI TOP (OD {m['big']:.1f}) = {m['C10']:.1f} mm", 130)
+    sk.text((Cb[0], -R - 2000), f"A9 – CHU VI BOTTOM = {m['C9']:.0f} mm, đo cách đáy côn {OFFSET_C9:.0f} mm (OD tại đó = {m['OD9']:.0f})", 130)
+    sk.text((Ct[0], -R - 2000), f"A10 – CHU VI TOP (OD {m['big']:.1f}) = {m['C10']:.0f} mm", 130)
     sk.json["dims"] += [{"name": "A9", "value": round(m["C9"], 1)}, {"name": "A10", "value": round(m["C10"], 1)}]
     # ---- HÌNH CHIẾU ĐỨNG: dựng từ số đo (đáy = mặt dưới landing bar)
     ex = (Cb[0] + Ct[0]) / 2; y0 = R + 3200; y1 = y0 + t; y2 = y1 + H

@@ -82,7 +82,7 @@ SO_QUY_TAC = [
     ("Số đo", "ID landing bar đo đường kính qua tâm ống theo cặp hướng đối diện, không lấy 2 lần bán kính cung Tekla", "khoa"),
     ("Số đo", "Landing bar là vòng vắt qua vỏ; vòng nhỏ nhất có vòng ngoài đi kèm là mép landing bar, không phải mép vỏ; nhiều vòng giống nhau thì CẦN SOÁT", "khoa"),
     ("Số đo", "Số có ghi trên bản vẽ phải hiện đúng như bản vẽ (không để làm tròn lệch 1 mm)", "khoa"),
-    ("Số đo", "Số tính (chéo, chu vi) ghi 1 số lẻ, không làm tròn lên; chu vi tính theo OD ghi trên bản vẽ", "lam"),
+    ("Số đo", "Số trên sketch là số nguyên, làm tròn một lần từ giá trị gốc; chu vi tính theo OD ghi trên bản vẽ", "lam"),
     ("Số đo", "Mỗi số chính có 2 nguồn; lệch thì gắn CẦN SOÁT; thiếu nguồn thì dừng và nói rõ", "khoa"),
     ("CAD", "Hình 1:1, 1 đơn vị = 1 mm; kiểu dim SKETCH-QC là kiểu hiện hành để đo thêm ra đúng cỡ chữ, đúng số", "khoa"),
     ("CAD", "Mỗi hình một tờ A3 có khung tên, tỷ lệ in chẵn, in màu đen; có sẵn trong Layout của DXF và trong PDF; tờ in không cắt mất mã tấm", "khoa"),

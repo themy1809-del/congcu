@@ -65,7 +65,7 @@ def test_so_hien_dung_nhu_ban_ve():
     sk = Sketch({}); sk.tekla = [2500.0, 1200.0]
     assert sk.shown("A20", 2499.48) == ("2500", 2500)        # bản vẽ ghi 2500, hình đo 2499.48 → hiện 2500
     assert sk.shown("A20", 2498.9) == (None, 2499)           # lệch hơn 0.55 thì không được ép theo
-    assert sk.shown("A15", 5000.46) == (None, 5000.5)        # số tính: 1 số lẻ
+    assert sk.shown("A15", 5000.46) == (None, 5000)        # số nguyên, làm tròn một lần (không thành 5000.5 rồi 5001)
     assert sk.shown("A1", 2499.48) == (None, 2499)
 
 def test_to_in_a3():
