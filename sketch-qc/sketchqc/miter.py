@@ -229,7 +229,7 @@ def evidence(m, items, sec_docs):
 def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None):
     m = measure(sec_name, items, sec_docs, ga, note); D = m["D"]; R = D / 2; t = shell_thk(items, D) or (m["T"] if m.get("seg") else None)
     if not t: raise ValueError(f"{sec_name}: checklist không ghi bề dày ống Ø{D:g}")
-    seg = m.get("seg"); ID = m["ID_lb"] if seg else D - 2 * t; C = math.pi * D; sk = Sketch({}); gap = D + 2600
+    seg = m.get("seg"); ID = m["ID_lb"] if seg else D - 2 * t; C = math.pi * D; sk = Sketch({}); sk.tinh = {"A14", "A15"}; gap = D + 2600
     Cs = [(k * gap, 0.0) for k in range(4)]
     for (c, rr, n0, tt) in ((Cs[0], ID / 2, 1, f"MẶT CẮT BOTTOM (mặt cắt {m['view_bot']}) – ĐO ID LANDING BAR A1~A4 – 1:1" if seg else "MẶT CẮT BOTTOM (đầu ống) – ĐO ID A1~A4 – 1:1"), (Cs[1], R, 5, "MẶT CẮT TOP (miệng ống ngang) – ĐO OD A5~A8 – 1:1")):
         sk.circle(c, R); sk.circle(c, R - t)
@@ -238,8 +238,8 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
         for i, a in enumerate((0, 45, 90, 135)):
             tp = ang_pt(c, rr * 0.62, a); sk.dim_al(ang_pt(c, rr, a + 180), ang_pt(c, rr, a), c, f"A{i + n0}", tp)
             q = math.radians(a + 90); sk.label((tp[0] - math.sin(q) * 290, tp[1] + math.cos(q) * 290), f"A{i + n0}")
-        sk.text((c[0], -R - 550), tt, 110, 1); sk.text((c[0], -R - 780), f"A{9 if n0 == 1 else 10} – CHU VI (OD {D:g}) = {C:.0f} mm", 100)
-    sk.json["dims"] += [{"name": "A9", "value": round(C)}, {"name": "A10", "value": round(C)}]
+        sk.text((c[0], -R - 550), tt, 110, 1); sk.text((c[0], -R - 780), f"A{9 if n0 == 1 else 10} – CHU VI (OD {D:g}) = {C:.1f} mm", 100)
+    sk.json["dims"] += [{"name": "A9", "value": round(C, 1)}, {"name": "A10", "value": round(C, 1)}]
     for c, ti, pts in (((Cs[2], "MIỆNG A (landing bar) – PLUMB P1~P4 / LEVEL L1~L4", [(f"P{i+1} | L{i+1}", i * 90) for i in range(4)]), (Cs[3], "MIỆNG B (ống ngang) – PLUMB P5~P8 / LEVEL L5~L8", [(f"P{i+5} | L{i+5}", i * 90) for i in range(4)])) if seg else
                       ((Cs[2], "PLUMB", [("P1", 0), ("P2", 90), ("P3", 180), ("P4", 270)]), (Cs[3], "LEVEL", [(f"L{i + 1}", i * 45) for i in range(8)]))):
         sk.circle(c, R)
@@ -288,7 +288,7 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
     sk.msp.add_mtext(("CẦN SOÁT | " if bad else "") + f"{sec_name} = ỐNG Ø{D:g} ĐẦU CẮT XIÊN 45° {codes[0]}~{codes[-1][-4:]} dày {t:g} | số đo theo GA đang nạp | 1:1 | " + ", ".join(f"{n} {v:.0f}" for n, _, v in m["rows"]),
                      dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 110, "width": 3 * gap, "style": "ARIAL-BOLD"}).set_location((-R, top + 700))
     rows = [[f"A{i + 1}", f"ID {'landing bar đáy' if seg else 'đầu ống'}, {a}°", round(ID, 1)] for i, a in enumerate((0, 45, 90, 135))] + [[f"A{i + 5}", f"OD miệng ống ngang, {a}°", round(D, 1)] for i, a in enumerate((0, 45, 90, 135))]
-    rows += [["A9", "Chu vi đầu ống", round(C)], ["A10", "Chu vi miệng ống ngang", round(C)]] + [[n, tx, round(v, 1)] for n, tx, v in m["rows"]]
+    rows += [["A9", "Chu vi đầu ống", round(C, 1)], ["A10", "Chu vi miệng ống ngang", round(C, 1)]] + [[n, tx, round(v, 1)] for n, tx, v in m["rows"]]
     if seg:
         h_ = (m.get("saddle") or {}).get("h"); z = lambda a: "" if h_ is None else f" (thiết kế {h_ + R * math.cos(math.radians(a)):.0f} so với mặt dưới đế)"
         rows += [[f"P{i + 1}", f"PLUMB mặt miệng {'A' if i < 4 else 'B'}, {i % 4 * 90}°", ""] for i in range(8)] + [[f"L{i + 1}", f"LEVEL cao độ mép ngoài miệng {'A' if i < 4 else 'B'}, {i % 4 * 90}°{z(i % 4 * 90)}", ""] for i in range(8)]
@@ -297,7 +297,7 @@ def build_miter(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *
     figs = [(f"{sec_name} - MAT CAT BOTTOM - ID A1~A4", *b(Cs[0])), (f"{sec_name} - MAT CAT TOP - OD A5~A8", *b(Cs[1])),
             (f"{sec_name} - {'HINH CHIEU BANG' if seg else 'HINH CHIEU DUNG'} - A11~{'A17' if seg else m['rows'][-1][0]}", -1200 - (700 if seg else 0), oy + lo - 1600, m["far"] + 3300, top), (f"{sec_name} - PLUMB / LEVEL", Cs[2][0] - R - 700, -R - (1300 if seg else 900), Cs[3][0] + R + 700, R + (1000 if seg else 500))]
     figs = figs[:3] + sad + figs[3:]
-    os.makedirs(out_dir, exist_ok=True); base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}"); sk.doc.saveas(base + ".dxf")
+    os.makedirs(out_dir, exist_ok=True); base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}"); core.sheet_layouts(sk.doc, figs, codes, "GA", not bad, log); sk.doc.saveas(base + ".dxf")
     data = {"section": sec_name, "template": "co-vuong-ghep-tam" if seg else "ong-cat-xien", "ID_bot_lb": round(ID, 2) if seg else None, "H": round(m["far"], 1), "OD": D, "ID": ID, "OD_top": D, **{n: round(v, 1) for n, v in val.items()}, "rows": rows, "dims": sk.json["dims"], "evidence": ev,
             "verified": not bad, "warnings": ["Số đo nozzle và gối theo GA đang nạp; kiểm tra revision trước khi nghiệm thu"] + (["Nozzle nhỏ và lỗ trên co ghép tấm chưa đo – QC đo bổ sung"] if seg else [])}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)

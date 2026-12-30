@@ -85,7 +85,7 @@ class App(tk.Tk):
         self.b_base = self._btn(sb, "3 · Chạy bộ đề", self.run_baseline, "side", anchor="w"); self.b_base.pack(fill="x", padx=12, pady=2)
         tk.Label(sb, text="Lựa chọn đã nhớ – bản sau", bg=SIDE, fg="#8494A4", font=(F, 10), anchor="w").pack(fill="x", padx=26, pady=8)
         tk.Label(sb, text="Bản vẽ chỉ đọc, không rời máy.\nTrợ lý AI: tắt cho tới khi anh/chị bấm Hỏi AI.", bg=SIDE, fg="#A9B6C3", font=(F, 8), justify="left", wraplength=214).pack(side="bottom", anchor="w", padx=18, pady=16)
-        for text, cmd in (("Hướng dẫn", self.help), ("Trình xem / chỉnh (web)", self.open_web), ("Mở thư mục kết quả", lambda: self.open_path(self.v_out.get()))):
+        for text, cmd in (("Quy tắc app đã học", self.show_rules), ("Hướng dẫn", self.help), ("Trình xem / chỉnh (web)", self.open_web), ("Mở thư mục kết quả", lambda: self.open_path(self.v_out.get()))):
             self._btn(sb, text, cmd, "side", anchor="w").pack(side="bottom", fill="x", padx=12, pady=1)
 
         main = tk.Frame(self, bg=BG); main.grid(row=0, column=1, sticky="nsew"); main.columnconfigure(0, weight=1); main.rowconfigure(1, weight=1)
@@ -315,6 +315,7 @@ class App(tk.Tk):
             secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]
             os.makedirs(self.v_out.get(), exist_ok=True); tpl = self.v_tpl.get() or None
             core.RULES = rules.load(self.v_out.get())
+            from . import khung; khung.PROJECT = self.v_prj.get().strip()
             if core.RULES.get("_loi"): self.say("! " + core.RULES["_loi"])
             _ga = {}
             def ga_get():
@@ -339,6 +340,19 @@ class App(tk.Tk):
             self.after(0, lambda: (self.prog.stop(), self.btn.configure(state="normal")))
 
     # ------------------------------------------------------------------ quy tắc soi (QC dạy app)
+    def show_rules(self):
+        """sổ quy tắc: cái gì app tự kiểm, cái gì mới tự làm, cái gì chưa làm được"""
+        w = tk.Toplevel(self); w.title(f"Quy tắc app đã học – bản {__version__}"); w.geometry("820x640"); w.configure(bg=CARD)
+        t = tk.Text(w, wrap="word", font=(F, 10), bg=CARD, fg=INK, relief="flat", padx=22, pady=16, spacing3=5); sb = ttk.Scrollbar(w, command=t.yview); t.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y"); t.pack(fill="both", expand=True)
+        for tag, col in (("khoa", GREEN), ("lam", BLUE), ("chua", RED)): t.tag_configure(tag, foreground=col, font=(F, 9, "bold"))
+        t.tag_configure("h", font=(F, 12, "bold"), spacing1=12)
+        word = {"khoa": "TỰ LÀM + TỰ KIỂM", "lam": "TỰ LÀM", "chua": "CHƯA LÀM ĐƯỢC"}; last = None
+        for g, s, st in rules.SO_QUY_TAC:
+            if g != last: t.insert("end", g + "\n", "h"); last = g
+            t.insert("end", word[st] + "  ", st); t.insert("end", s + "\n")
+        t.configure(state="disabled")
+
     def open_rules(self):
         p = rules.ensure_file(self.v_out.get())
         if sys.platform.startswith("win"): os.startfile(p)

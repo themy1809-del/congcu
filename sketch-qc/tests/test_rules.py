@@ -41,6 +41,50 @@ def test_nozzle_tu_dim():
     pad = find_appendages({"op": [-3766.7, -1170, -3640, 1211]}, R); assert pad == []        # tấm ốp ôm vỏ: không đo
     assert ap["-x"]["face"] is None and abs(ap["-x"]["reach"] - 3782.61) < 0.01      # đối chiếu sketch tay: 3879.3 / 4415.8 / 3782.7 / 762
 
+def _geo(rings):
+    """hình giả: [(bán kính, số cung, lệch tâm x)]"""
+    from sketchqc.core import Geo
+    g = Geo()
+    for r, n, dx in rings:
+        for i in range(n): g.arcs.append(("Part", dx, 0.0, r, i * 360 / n, (i + 1) * 360 / n, False, f"p{r}"))
+    return g
+
+def test_khong_nham_mep_landing_bar_voi_mep_vo():
+    # vỏ 1000/982 (dày 18), landing bar 976/1275: mép trong landing bar chỉ cách mép vỏ 6 mm, số cung bằng nhau
+    from sketchqc.core import analyze_ring_view
+    r = analyze_ring_view(_geo([(976, 8, 0), (982, 8, 0), (1000, 8, 0), (1275, 8, 0)]), 1.0, od_hint=2000)
+    assert abs(r["shell_in"] - 982) < 0.1 and abs(r["lb_in"] - 976) < 0.1 and abs(r["lb_out"] - 1275) < 0.1
+    # có thêm tấm ốp ngoài 1016 nhiều cung hơn: vẫn phải lấy landing bar vắt qua vỏ
+    r = analyze_ring_view(_geo([(976, 4, 0), (982, 40, 0), (1000, 60, 0), (1016, 20, 0), (1275, 4, 0)]), 1.0, od_hint=2000)
+    assert abs(r["lb_in"] - 976) < 0.1
+    # không có landing bar thì không được bịa ra
+    assert "lb_in" not in analyze_ring_view(_geo([(982, 8, 0), (1000, 8, 0)]), 1.0, od_hint=2000)
+
+def test_so_hien_dung_nhu_ban_ve():
+    from sketchqc.core import Sketch
+    sk = Sketch({}); sk.tekla = [2500.0, 1200.0]
+    assert sk.shown("A20", 2499.48) == ("2500", 2500)        # bản vẽ ghi 2500, hình đo 2499.48 → hiện 2500
+    assert sk.shown("A20", 2498.9) == (None, 2499)           # lệch hơn 0.55 thì không được ép theo
+    assert sk.shown("A15", 5000.46) == (None, 5000.5)        # số tính: 1 số lẻ
+    assert sk.shown("A1", 2499.48) == (None, 2499)
+
+def test_to_in_a3():
+    from sketchqc import khung
+    from sketchqc.core import Sketch, sheet_layouts
+    s = khung.sheets([("SECTION 1 - MAT CAT BOTTOM (1) - ID", 0, 0, 10000, 10000), ("SECTION 1 - HINH CHIEU DUNG", 0, 0, 3000, 800)])
+    assert s[0]["k"] == 40 and s[1]["k"] == 10 and s[0]["title"] == "MẶT CẮT BOTTOM (1)"
+    sk = Sketch({}); sk.line((0, 0), (100, 100)); sheet_layouts(sk.doc, [("S - MAT CAT TOP", 0, 0, 10000, 10000)], ["TED1", "TED9"])
+    L = [l for l in sk.doc.layouts if l.name != "Model"]; v = [e for e in L[0].query("VIEWPORT") if e.dxf.get("id", 0) != 1][0]
+    assert len(L) == 1 and abs(v.dxf.view_height / v.dxf.height - 40) < 1e-6 and not sk.doc.audit().errors
+    assert sk.doc.header["$DIMSTYLE"] == "SKETCH-QC" and sk.doc.header["$DIMLFAC"] == 1
+
+def test_to_in_khong_cat_mat_ma_tam():
+    from sketchqc import khung
+    from sketchqc.core import Sketch
+    sk = Sketch({}); sk.text((950, 1050), "00TED0001", 60, align="LEFT"); sk.text((9000, 9000), "00TED0002", 60, align="LEFT")
+    f, cut = khung.noi(sk.doc, [("S - MAT CAT TOP", 0, 0, 1000, 1000)])
+    assert not cut and f[0][3] > 1300 and f[0][4] > 1100 and f[0][3] < 3000
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

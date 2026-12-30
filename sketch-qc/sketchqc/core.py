@@ -188,16 +188,14 @@ def true_r(geo, s, r_nom, center):
     end.sort(); return end[len(end) // 2]
 
 def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: float = None) -> dict:
-    """Nhận diện vỏ (cặp bán kính cách 6–40 mm) và landing bar (cặp cách 150–400 mm)."""
-    gs = [g for g in ring_radii(geo, scale) if g["n"] >= 2]
-    pairs = []
-    for i in range(len(gs)):
-        for j in range(i + 1, len(gs)):
-            d = gs[j]["r"] - gs[i]["r"]
-            pairs.append((d, gs[i], gs[j]))
+    """Nhận diện vỏ (cặp bán kính cách 5–40 mm) và landing bar (vòng VẮT QUA vỏ: mép trong nhỏ hơn mép trong vỏ, mép ngoài lớn hơn OD).
+
+    Mép trong landing bar chỉ cách mép trong vỏ khoảng 6–12 mm nên dễ bị nhầm là vỏ: bán kính nào có vòng ngoài đi kèm thì là landing bar, không phải vỏ."""
+    allg = ring_radii(geo, scale); gs = [g for g in allg if g["n"] >= 2]
+    pairs = [(gs[j]["r"] - gs[i]["r"], gs[i], gs[j]) for i in range(len(gs)) for j in range(i + 1, len(gs))]
+    dc = lambda p: math.hypot(p[1]["cx"] - p[2]["cx"], p[1]["cy"] - p[2]["cy"])
     same_c = lambda p: abs(p[1]["cx"] - p[2]["cx"]) < 3 and abs(p[1]["cy"] - p[2]["cy"]) < 3
     shell = [p for p in pairs if 5 <= p[0] <= 40 and same_c(p) and p[1]["n"] >= 3 and p[2]["n"] >= 3]
-    lb = [p for p in pairs if 150 <= p[0] <= 400 and same_c(p)]
     if not shell: raise ValueError("Không nhận ra vỏ (cặp bán kính cách 5–40 mm)")
     if od_hint:
         cand = [p for p in shell if abs(2 * p[2]["r"] - od_hint) <= 2.0]
@@ -206,23 +204,35 @@ def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: f
     if thk_hint:
         cand = [p for p in shell if abs(p[0] - thk_hint) <= 1.0]
         if cand: shell = cand
-    # vỏ là tấm nằm TRONG CÙNG; tấm ốp/gia cường cùng bề dày nằm ngoài 
+    else:   # không biết bề dày: loại cặp có mép trong là mép landing bar (có vòng ngoài cách 150–400 mm, vượt ra ngoài OD)
+        def outer(q): return any(150 <= o["r"] - q["r"] <= 400 and o["r"] > (od_hint / 2 if od_hint else q["r"] + 45) + 50 for o in gs)
+        def is_lb(p): return outer(p[1]) and not any(5 <= p[1]["r"] - q["r"] <= 25 and outer(q) and q["n"] >= 3 for q in gs)   # vòng nhỏ nhất có vòng ngoài đi kèm = mép trong landing bar
+        cand = [p for p in shell if not is_lb(p)]
+        if cand: shell = cand
+    # vỏ là tấm nằm TRONG CÙNG; tấm ốp/gia cường cùng bề dày nằm ngoài
     if thk_hint and all(abs(p[0] - thk_hint) <= 1.0 for p in shell):
         shell.sort(key=lambda p: p[1]["r"])
     else:
         shell.sort(key=lambda p: (-(p[1]["n"] + p[2]["n"]), -p[0]))
-    sh = shell[0]
-    res = {"center": ((sh[1]["cx"] + sh[2]["cx"]) / 2, (sh[1]["cy"] + sh[2]["cy"]) / 2),
-           "shell_in": sh[1]["r"], "shell_out": sh[2]["r"], "thk": sh[0]}
-    if lb:
+    sh = shell[0]; ri, ro = sh[1]["r"], sh[2]["r"]
+    res = {"center": ((sh[1]["cx"] + sh[2]["cx"]) / 2, (sh[1]["cy"] + sh[2]["cy"]) / 2), "shell_in": ri, "shell_out": ro, "thk": sh[0]}
+    c_ = (res["center"][0] / scale, res["center"][1] / scale)
+    def straddle(src, tol):   # vòng vắt qua vỏ; Tekla xuất cung landing bar với tâm lệch tới 17 mm nên nới dung sai tâm
+        return [(b["r"] - a["r"], a, b) for a in src for b in src if 150 <= b["r"] - a["r"] <= 400 and ri - 60 <= a["r"] <= ri - 1.5 and b["r"] >= ro + 50 and dc((0, a, b)) <= tol]
+    lb = straddle(gs, 3) or straddle(gs, 30) or straddle(allg, 30)
+    if not lb:   # landing bar không vắt qua vỏ (đai ngoài…): cách cũ
+        lb = [p for p in pairs if 150 <= p[0] <= 400 and same_c(p)]
         own = [p for p in lb if all(abs(q["r"] - sh[k_]["r"]) > 0.6 for q in (p[1], p[2]) for k_ in (1, 2))]   # ưu tiên cặp không dùng bán kính của vỏ
         if own: lb = own
+    if lb:
         lb.sort(key=lambda p: -(p[1]["n"] + p[2]["n"]))
         res["lb_in"], res["lb_out"] = lb[0][1]["r"], lb[0][2]["r"]
-        c_ = (res["center"][0] / scale, res["center"][1] / scale)
         for k_ in ("lb_in", "lb_out"):   # luôn lấy theo tâm ống (người dùng đồng ý 29/12)
             rt = true_r(geo, scale, res[k_], c_)
             if abs(rt - res[k_]) <= 20: res[k_] = rt
+        top = lb[0][1]["n"] + lb[0][2]["n"]      # còn vòng khác cũng vắt qua vỏ, số cung gần bằng mà ID khác ≥ 1 mm → chưa chắc chọn đúng
+        alt = {round(2 * true_r(geo, scale, p[1]["r"], c_), 1) for p in lb[1:] if p[1]["n"] + p[2]["n"] >= 0.6 * top and abs(p[1]["r"] - lb[0][1]["r"]) >= 1}
+        res["lb_alt"] = sorted(v for v in alt if abs(v - 2 * res["lb_in"]) >= 1)
     return res
 
 # ----------------------------------------------------------------------------- GA
@@ -799,6 +809,16 @@ class Sketch:
         a = b2.add_attdef("GOC", (ANG_W/2, 0), "0°", dxfattribs={"height": 100, "style": "ARIAL-BOLD", "color": 4, "prompt": "Góc độ (0°, 90°...)"}); a.set_placement((ANG_W/2, 0), align=TA.MIDDLE_CENTER)
         self.json = {"points": [], "dims": [], "figures": []}
         self.svg = []
+        self.tinh = {"A15", "A16", "A17", "A18"}   # số TÍNH (không có sẵn trên bản vẽ): ghi 1 số lẻ, không làm tròn
+        self.tekla = []; self.khoa = []            # dim Tekla của các mặt cắt; các số đã khoá theo bản vẽ
+    def shown(self, name, v):
+        """(chữ ghi đè dim hoặc None, số hiện). Số có sẵn trên bản vẽ phải hiện ĐÚNG như bản vẽ; số tính ghi 1 số lẻ."""
+        if name in self.tinh: return None, round(v, 1)
+        m = re.fullmatch(r"A(\d+)", str(name)); n = int(m.group(1)) if m else 0
+        if n >= 19 and self.tekla:
+            t = min(self.tekla, key=lambda q: abs(q - v))
+            if abs(t - v) <= 0.55 and t == int(t) and int(t) != math.floor(v + 0.5): self.khoa.append((name, round(v, 2), int(t))); return str(int(t)), int(t)
+        return None, math.floor(v + 0.5)
     # --- primitives
     R2 = staticmethod(lambda v: round(v, 2))
     def line(self, a, b, layer="SKETCH-QC", color=256):
@@ -835,20 +855,21 @@ class Sketch:
     def dim_al(self, p1, p2, dl, name, text_at=None):
         if p2[0] < p1[0] - 1e-6 or (abs(p2[0] - p1[0]) <= 1e-6 and p2[1] < p1[1]): p1, p2 = p2, p1   # số dim luôn đọc xuôi (không quay ngược)
         d = self.msp.add_aligned_dim(p1=p1, p2=p2, distance=0, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"},
-                                     override={"dimtmove": 2} if text_at else None)
+                                     override={**({"dimtmove": 2} if text_at else {}), **({"dimdec": 1, "dimdsep": 46} if name in self.tinh else {})})
         if text_at: d.set_location(text_at, leader=False, relative=False)
         d.render()
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(math.dist(p1, p2), 1)})
         self.scene.append({"t": "dim", "k": "al", "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
-                           "tp": [self.R2(text_at[0]), self.R2(text_at[1])] if text_at else None, "v": round(math.dist(p1, p2))})
+                           "tp": [self.R2(text_at[0]), self.R2(text_at[1])] if text_at else None, "v": self.shown(name, math.dist(p1, p2))[1]})
         return d
     def dim_lin(self, p1, p2, dl, angle, name):
-        d = self.msp.add_linear_dim(base=dl, p1=p1, p2=p2, angle=angle, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"})
+        txt, hien = self.shown(name, abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1])))
+        d = self.msp.add_linear_dim(base=dl, p1=p1, p2=p2, angle=angle, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"}, text=txt or "<>", override={"dimdec": 1, "dimdsep": 46} if name in self.tinh else None)
         d.render()
         val = abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1]))
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(val, 1)})
         self.scene.append({"t": "dim", "k": "lin", "ang": angle, "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
-                           "dl": [self.R2(dl[0]), self.R2(dl[1])], "v": round(val)})
+                           "dl": [self.R2(dl[0]), self.R2(dl[1])], "v": hien})
         return d
     def copy_geo(self, geo: Geo, scale, src_center, dst_center, layer, color=None, kinds=None, skip_small_mm=None, allowed_codes=None, skip_tops=(), keep_tops=()):
         """Chép hình học view Tekla (tọa độ bản vẽ) sang mm 1:1 quanh tâm mới.
@@ -906,7 +927,7 @@ def load_adjust(model: SectionModel, out_dir: str, tpl_dir: str = None) -> dict:
 
 def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None, tpl_dir: str = None) -> dict:
     if adj is None: adj = load_adjust(model, out_dir, tpl_dir)
-    sk = Sketch(adj); s = model.scale_sec; S = model.scale_ga
+    sk = Sketch(adj); sk.tekla = tekla_dim_values(getattr(model, "sec_docs", []), {r.view_id for r in model.rings}); s = model.scale_sec; S = model.scale_ga
     secn = re.sub(r"\D", "", model.name) or model.name
     OD = model.OD_top; R = OD / 2; H = model.H
     rb, rt = model.rings[0], model.rings[-1]
@@ -948,13 +969,23 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         if id(ring) in done or not ring.apps: continue
         done.add(id(ring))
         ext = max(a["reach"] for a in ring.apps) - R + 1500
+        exv = max([a["reach"] - R + 1500 for a in ring.apps if a["axis"] in ("+y", "-y")] + [1600 * max(1.0, s / 50) * 0.8])   # chiều đứng chỉ nới khi có nozzle 0°/180° → hình in to hơn
         C = (Cl_x + (len(app_figs) + 1) * (OD + gap + 3000), 0.0)
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
         sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Mark"), skip_small_mm=600, allowed_codes=model.codes_all, keep_tops={t for a_ in ring.apps for t in a_["tops"]})
         for a in range(0, 360, 90): sk.text(ang_pt(C, R * 0.9, a + 4), f"{a}°", 125)
         sk.line((C[0] - R - 300, C[1]), (C[0] + R + 300, C[1]), color=8); sk.line((C[0], C[1] - R - 300), (C[0], C[1] + R + 300), color=8)
-        sk.text((C[0], C[1] - R - ext - 500), f"MẶT CẮT NOZZLE/GỐI – VÀNH {ring.view_num} (tách từ mặt cắt {ring.view_num}, đo từ tim) – 1:1", 200, 1)
-        app_figs.append((ring, C, ext))
+        sk.text((C[0], C[1] - R - exv - 300), f"MẶT CẮT NOZZLE/GỐI – VÀNH {ring.view_num} (tách từ mặt cắt {ring.view_num}, đo từ tim) – 1:1", 200, 1)
+        app_figs.append((ring, C, ext, exv))
+        marks = [(o["p"][0] - C[0], o["p"][1] - C[1], len(o["s"]) * o["h"] * 0.75, o["h"] * 1.6) for o in sk.scene if o["t"] == "text" and o.get("al") == "LEFT" and math.hypot(o["p"][0] - C[0], o["p"][1] - C[1]) < 2.5 * R]
+        def vuong(x, y, w, h):   # ô (tâm x,y; w×h, tính từ tim) có đè ô mã tấm hay nhãn đã đặt không
+            return any(abs(x - (mx + mw / 2)) < (w + mw) / 2 + 40 and abs(y - (my + mh * 0.3)) < (h + mh) / 2 + 40 for mx, my, mw, mh in marks)
+        def dat(p, w=LAB_W, h=LAB_H): marks.append((p[0] - C[0] - w / 2, p[1] - C[1] - h * 0.3, w, h))
+        def nhan(p, n):   # đặt nhãn, dời quanh vị trí muốn đặt tới khi không đè ô khác
+            for dx_, dy_ in [(0, 0)] + [(i_ * 190 * u_, j_ * 190 * u_) for u_ in (1, 2, 3, 4) for i_, j_ in ((0, -1), (0, 1), (1, 0), (-1, 0), (1, -1), (1, 1), (-1, -1), (-1, 1))]:
+                q = (p[0] + dx_, p[1] + dy_)
+                if not vuong(q[0] - C[0], q[1] - C[1], LAB_W, LAB_H): break
+            sk.label(q, n); dat(q)
         for ap in ring.apps:
             ax = ap["axis"]; horiz = ax in ("+x", "-x"); ang = 0 if horiz else 90
             P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1])
@@ -972,24 +1003,36 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 v = ap[key]
                 if v is None: continue
                 lv += 1; cdl = cedge + side * (350 + 400 * lv); n = nm_next()
+                for _ in range(12):      # dời đường dim ra xa dần tới khi số dim không đè ô mã
+                    q = ac_xy(ax, v / 2, cdl + side * 90)
+                    if not vuong(q[0], q[1], *((520, 170) if horiz else (170, 520))): break
+                    cdl += side * 200
+                q = P(v / 2, cdl + side * 90); dat(q, *((520, 170) if horiz else (170, 520)))
                 sk.dim_lin(C, P(v, ap["offset"]), P(v / 2, cdl), ang, n)
-                sk.label(P(R * 0.55 + 350 * lv, cdl + side * 230), n)
+                for a_ in [R * 0.55 + 350 * lv] + [R * k_ for k_ in (0.72, 0.36, 0.28, 0.2, 0.12, 0.8)]:
+                    q = ac_xy(ax, a_, cdl + side * 230)
+                    if not vuong(q[0], q[1], LAB_W, LAB_H): break
+                q = P(a_, cdl + side * 230); sk.label(q, n); dat(q)
                 app_rows.append([n, f"{txt} ({kind}, {where})", round(v, 1)])
             if ap["pipe"]:
                 n = nm_next(); adl = ap["reach"] + 450
                 sk.dim_lin(P(ap["a_body"], ap["b0"]), P(ap["a_body"], ap["b1"]), P(adl, 0), 90 - ang, n)
-                sk.label(P(adl + 330, (ap["b0"] + ap["b1"]) / 2 - 250), n)
+                nhan(P(adl + 330, (ap["b0"] + ap["b1"]) / 2 - 250), n)
                 app_rows.append([n, f"Bề rộng (đường kính) thân ({kind}, {where}); tim thân lệch trục {ap['offset']:+.1f}", round(ap["body_w"], 1)])
             if abs(ap["offset"]) >= 50:
                 n = nm_next(); adl = ap["reach"] + 450
                 sk.dim_lin(C, P(ap["reach"], ap["offset"]), P(adl, 0), 90 - ang, n)
-                sk.label(P(adl + 330, ap["offset"] / 2), n)
+                nhan(P(adl + 330, ap["offset"] / 2), n)
                 app_rows.append([n, f"Lệch tim so với trục {ap['angle']}° ({kind}, {where})", round(abs(ap["offset"]), 1)])
     # chu vi
-    C9 = math.pi * model.OD_bot; C10 = math.pi * OD
-    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI BOTTOM (OD {model.OD_bot:.1f}) = {C9:.0f} mm", 150)
-    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI TOP (OD {OD:.1f}) = {C10:.0f} mm", 150)
-    sk.json["dims"] += [{"name": "A9", "value": round(C9, 0)}, {"name": "A10", "value": round(C10, 0)}]
+    def ghi(r, od):   # OD có ghi trên bản vẽ (ghi chú hoặc dim) thì tính theo số ghi; không ghi thì bỏ sai số dây cung dưới 0.2 mm
+        c = [v for v in [r.r.get("od_note")] + list(sk.tekla) if v and abs(v - od) <= 0.55]
+        return c[0] if c else float(round(od)) if abs(od - round(od)) <= 0.2 else od
+    od9, od10 = ghi(rb, model.OD_bot), ghi(rt, OD)
+    C9 = math.pi * od9; C10 = math.pi * od10; model.C9, model.C10 = C9, C10
+    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI BOTTOM (OD {od9:g}) = {C9:.1f} mm", 150)
+    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI TOP (OD {od10:g}) = {C10:.1f} mm", 150)
+    sk.json["dims"] += [{"name": "A9", "value": round(C9, 1)}, {"name": "A10", "value": round(C10, 1)}]
     # ---------- 2. hình chiếu đứng từ GA (1:1), đặt phía trên
     ex0 = (Cb[0] + Ct[0]) / 2 - OD / 2;  ey0 = R + 4000   # góc trái đáy hình chiếu
     xl_ga, xr_ga = model.band_x; yb, yt = model.yb_ga * S, model.yt_ga * S
@@ -1073,7 +1116,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
         for nm, a in pts:
-            sk.line(c, ang_pt(c, R, a))
+            sk.line(c, ang_pt(c, R - 330 - 160, a)); sk.line(ang_pt(c, R - 330 + 160, a), ang_pt(c, R, a))   # chừa chỗ cho chữ P/L
             sk.text(ang_pt(c, R + 420, a), f"{a}°", 130); sk.text(ang_pt(c, R - 330, a), nm, 120, 7)
             sk.json["points"].append({"name": nm, "angle": a, "fig": title})
         sk.text((c[0], c[1] - R - 1100), title, 260, 7); sk.text((c[0], c[1] + R + 1000), sub, 200, 1)
@@ -1094,6 +1137,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     if getattr(model, "side", None):
         fh = model.side.get("front_h"); v_ = model.side["pot_h"]
         ev.append({"name": "Cao tim bình/nozzle 0°/180°", "value": round(v_, 1), "source": f"hình cạnh {model.side['title'][1]}", "check": "GA chính (nhìn chính diện)", "check_value": round(fh, 1) if fh is not None else None, "ok": abs(fh - v_) <= 5 if fh is not None else None, "note": ""})
+    if rb.r.get("lb_alt"):
+        ev.append({"name": "Chọn vòng landing bar đáy", "value": round(model.ID_bot_lb, 1), "source": f"mặt cắt {rb.view_num}", "check": "vòng khác cùng vắt qua vỏ", "check_value": ", ".join(f"{v:g}" for v in rb.r["lb_alt"]),
+                   "ok": False, "note": "có nhiều vòng giống landing bar, QC đo lại ID"})
     if getattr(model, "branch", None):   # section có nhánh riser chưa đo → luôn CẦN SOÁT
         ev.append({"name": "Nhánh riser", "value": ", ".join(model.branch), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
@@ -1102,7 +1148,10 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     ev.append({"name": "Đường chéo A15~A18", "value": round(model.diag, 1), "source": "2 điểm góc trên hình chiếu", "check": "Pythagoras từ ID landing bar, OD, chiều cao",
                "check_value": round(dg, 1), "ok": abs(model.diag - dg) <= 1.0, "note": ""})
     # dim Tekla có sẵn trên các mặt cắt của section: số nào trùng giá trị (±1 mm) thì ghi lại làm nguồn kiểm
-    tk = tekla_dim_values(getattr(model, "sec_docs", []), {r.view_id for r in model.rings})
+    tk = sk.tekla
+    if sk.khoa:
+        ev.append({"name": "Số ghi theo bản vẽ", "value": len(sk.khoa), "source": "dim Tekla", "check": "đo trên hình", "check_value": None, "ok": None,
+                   "note": "; ".join(f"{n}: hình {v:g}, bản vẽ ghi {t}" for n, v, t in dict.fromkeys(sk.khoa))})
     if tk:
         nm = 0; miss = []
         for d_ in sk.json["dims"]:
@@ -1120,7 +1169,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     codes = ", ".join(c for r in model.rings for c in r.codes)
     title = (("" if not bad_ev else "CẦN SOÁT (kiểm chứng chéo lệch) | ") + f"{model.name} = MẶT CẮT BOTTOM {rb.view_num} + TOP {rt.view_num} | {codes} | TỈ LỆ 1:1 | "
              f"A1~A4 ID landing bar đáy ({model.ID_bot_lb:.1f}), A5~A8 OD đỉnh ({OD:.1f}), A9/A10 chu vi, "
-             f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.0f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ | Sketch QC v{_ver()}")
+             f"A11~A14 cao tổng {H:.0f} tại 0/90/180/270°, A15~A18 chéo {model.diag:.1f} | 0° = đỉnh hình, ngược chiều kim đồng hồ | TJS bỏ | Sketch QC v{_ver()}")
     mt = sk.msp.add_mtext(title, dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 160, "width": 3 * OD + 2 * gap, "style": "ARIAL-BOLD"})
     mt.set_location((Cb[0] - R, yref + R + 1500))
     guide = ("QC VẼ THÊM ĐIỂM ĐO: DIM (style SKETCH-QC đã hiện hành, 1 đơn vị = 1 mm, không đổi DIMSCALE/DIMLFAC) → chèn block NHAN_QC (1 ô) "
@@ -1147,19 +1196,20 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - 1300, ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
     if getattr(model, "side", None): figs.insert(3, (f"{model.name} - HINH CHIEU DUNG B (NHIN CANH) - CAO DO", *model.side_fig))
-    for ring, C, ext in app_figs:
-        figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 600, -R - ext - 900, C[0] + R + ext + 600, R + ext + 600))
+    for ring, C, ext, exv in app_figs:
+        figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 300, -R - exv - 600, C[0] + R + ext + 300, R + exv + 100))
     # ---------- tự kiểm: lỗi người dùng đã nhận xét không được lặp lại → không đạt thì KHÔNG xuất
     bad = self_check(sk, model, Cb, Ct, R, xl, xr, y0)
     if bad: raise ValueError("TỰ KIỂM KHÔNG ĐẠT, không xuất sketch: " + "; ".join(dict.fromkeys(bad)))
-    log(f"  tự kiểm 9 nhóm lỗi đã nhận xét: đạt")
+    log(f"  tự kiểm 12 nhóm lỗi đã nhận xét: đạt")
     # ---------- xuất
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{model.name.replace(' ', '_')}")
+    sheet_layouts(sk.doc, figs, [c for r in model.rings for c in r.codes], "Mặt cắt " + ", ".join(dict.fromkeys(str(r.view_num) for r in model.rings)) + " và GA", not bad_ev, log)
     sk.doc.saveas(base + ".dxf")
     data = {"section": model.name, "rings": [{"codes": r.codes, "view": r.view_num} for r in model.rings],
             "H": round(H, 1), "OD_top": round(OD, 2), "OD_bot": round(model.OD_bot, 2), "ID_bot_lb": round(model.ID_bot_lb, 2),
-            "diag": round(model.diag, 1), "circ_bot": round(C9, 0), "circ_top": round(C10, 0),
+            "diag": round(model.diag, 1), "circ_bot": round(C9, 1), "circ_top": round(C10, 1),
             "elevations": n_el, "complex": model.complex, "others": sorted({o["code"] for o in model.others}),
             "scale_sec": s, "scale_ga": S, "warnings": model.warnings,
             "rows": standard_rows(model) + app_rows + extra_rows, "appendage_dims": app_rows, "dims": sk.json["dims"], "signature": signature(model),
@@ -1188,7 +1238,7 @@ def standard_rows(m: SectionModel):
     rows = []
     for i, a in enumerate((0, 45, 90, 135)): rows.append([f"A{i+1}", f"ID landing bar đáy, {a}°", round(m.ID_bot_lb, 1)])
     for i, a in enumerate((0, 45, 90, 135)): rows.append([f"A{i+5}", f"OD vỏ đỉnh, {a}°", round(m.OD_top, 1)])
-    rows.append(["A9", "Chu vi đáy (OD)", round(math.pi * m.OD_bot)]); rows.append(["A10", "Chu vi đỉnh (OD)", round(math.pi * m.OD_top)])
+    rows.append(["A9", "Chu vi đáy (OD)", round(getattr(m, "C9", math.pi * m.OD_bot), 1)]); rows.append(["A10", "Chu vi đỉnh (OD)", round(getattr(m, "C10", math.pi * m.OD_top), 1)])
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+11}", f"Cao tổng tại {a}°", round(m.H, 1)])
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+15}", f"Chéo mép trong LB → đỉnh đối diện, {a}°", round(m.diag, 1)])
     for i in range(4): rows.append([f"P{i+1}", f"PLUMB {i*90}°", ""])
@@ -1209,25 +1259,20 @@ def svg_export(doc, path):
         print("! SVG:", ex)
 
 def pdf_export(doc, path, figs, log=print):
-    """PDF A3 ngang, mỗi hình 1 trang, toàn bộ nét/chữ MÀU ĐEN trên nền trắng (không lấy màu CAD)."""
-    try:
-        import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-        from matplotlib.backends.backend_pdf import PdfPages
-        from ezdxf.addons.drawing import Frontend, RenderContext, config
-        from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
-        fig = plt.figure(figsize=(16.54, 11.69)); ax = fig.add_axes([0.03, 0.03, 0.94, 0.90])
-        cfg = config.Configuration(background_policy=config.BackgroundPolicy.WHITE, color_policy=config.ColorPolicy.BLACK, min_lineweight=0.35)
-        ctx = RenderContext(doc)
-        ctx.set_layer_properties_override(lambda layers: [setattr(l, "is_visible", l.layer != "TEKLA-GOC") for l in layers])
-        Frontend(ctx, MatplotlibBackend(ax), config=cfg).draw_layout(doc.modelspace(), finalize=False)
-        ttl = fig.text(0.5, 0.965, "", ha="center", va="center", fontsize=13, color="black", weight="bold")
-        with PdfPages(path) as pdf:
-            for name, x0, y0, x1, y1 in figs:
-                ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect("equal", adjustable="box", anchor="C"); ax.axis("off")
-                ttl.set_text(name + "  |  TI LE 1:1 (don vi mm)"); pdf.savefig(fig)
-        plt.close(fig)
-    except Exception as ex:
-        log(f"! PDF: {ex}")
+    """PDF A3 ngang, mỗi hình 1 tờ có khung tên, toàn bộ MÀU ĐEN. Danh sách tờ do sheet_layouts() tạo (dùng chung với Layout trong DXF)."""
+    from . import khung
+    try: khung.pdf(doc, path, getattr(doc, "_to_in", None) or khung.sheets(figs))
+    except Exception as ex: log(f"! PDF: {ex}")
+
+def sheet_layouts(doc, figs, codes=(), views="", ok=True, log=print):
+    """gọi TRƯỚC khi lưu DXF: thêm Layout A3 cho từng hình"""
+    from . import khung
+    cs = sorted({norm_code(str(c)) for c in codes}); short = "" if not cs else cs[0] if len(cs) == 1 else f"{cs[0]}~{re.sub(r'[A-Z]+', '', cs[-1])}"
+    figs, cut = khung.noi(doc, figs)
+    if cut: raise ValueError("TỰ KIỂM KHÔNG ĐẠT, không xuất sketch: tờ in cắt mất mã " + ", ".join(sorted(set(cut))))
+    doc._to_in = khung.sheets(figs, short, views, ok)
+    try: khung.layouts(doc, doc._to_in)
+    except Exception as ex: log(f"! Layout: {ex}")
 
 def parse_sections(text: str):
     """'30, 29 31-33' -> ['SECTION 30','SECTION 29','SECTION 31','SECTION 32','SECTION 33']"""
@@ -1348,6 +1393,22 @@ def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:
         for a in r.apps:
             if a["body_w"] > 10 * (a["reach"] - r.r["shell_out"]): err.append("đang dim tấm ốp ôm vỏ")
             if a["face"] is not None and a["reach"] - a["face"] < 10: err.append("dim mặt bích và mút ngoài trùng nhau (< 10 mm)")
+    # 10. kiểu dim: đang dùng đúng SKETCH-QC, hệ số đo 1 (nhận xét 30/12: dim thêm vào ra số gấp 100 lần)
+    if sk.doc.header.get("$DIMSTYLE") != "SKETCH-QC" or any(abs(x.dxf.get("dimlfac", 1) - 1) > 1e-9 for x in sk.doc.dimstyles): err.append("kiểu dim hiện hành sai hoặc hệ số đo khác 1")
+    if any(e.dxf.dimstyle != "SKETCH-QC" for e in sk.msp.query("DIMENSION")): err.append("có dim không dùng kiểu SKETCH-QC")
+    # 12. nhãn A không đè lên nhau và không đè ô mã tấm (nhận xét 28/12 và 30/12)
+    Lb = [o for o in sc if o["t"] == "label"]; Mk = [o for o in txt if re.fullmatch(r"[0X\d]*[A-Z]{2,4}\d{3,5}", o["s"].strip().upper()) and o["l"] == "SKETCH-QC" and abs(o["rot"]) < 1]
+    for i, o in enumerate(Lb):
+        if o["ang"] is not None: continue
+        x, y = o["p"]
+        if any(q["ang"] is None and abs(q["p"][0] - x) < LAB_W * 0.8 and abs(q["p"][1] - y) < LAB_H * 0.8 for q in Lb[i + 1:]): err.append(f"nhãn {o['name']} đè nhãn khác")
+        if any(q["p"][0] - LAB_W * 0.35 < x < q["p"][0] + len(q["s"]) * q["h"] * 0.6 + LAB_W * 0.35 and abs(q["p"][1] + q["h"] / 2 - y) < (LAB_H + q["h"]) * 0.4 for q in Mk): err.append(f"nhãn {o['name']} đè ô mã tấm")
+    # 11. số có sẵn trên bản vẽ phải hiện đúng như bản vẽ (nhận xét 30/12: làm tròn lệch 1 mm so với bản vẽ)
+    for o in sc:
+        if o["t"] != "dim" or o["name"] in sk.tinh or not re.fullmatch(r"A(19|[2-9]\d|\d{3})", str(o["name"])) or not sk.tekla: continue
+        L = math.dist(o["p1"], o["p2"]) if o["k"] == "al" else abs(o["p2"][0] - o["p1"][0]) if o["ang"] == 0 else abs(o["p2"][1] - o["p1"][1])
+        t = min(sk.tekla, key=lambda q: abs(q - L))
+        if abs(t - L) <= 0.55 and t == int(t) and o["v"] != int(t): err.append(f"{o['name']} hiện {o['v']}, bản vẽ ghi {t:g}")
     return err
 
 # ----------------------------------------------------------------------------- chọn mẫu đo theo loại cấu kiện

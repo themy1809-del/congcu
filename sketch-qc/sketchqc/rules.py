@@ -70,3 +70,25 @@ def role(rules: dict, code) -> str:
 
 def add_special(out_dir, key: str, role_: str) -> dict:
     r = load(out_dir); r.setdefault("ma_rieng", {})[key.strip().upper().replace(" ", "")] = role_; save(out_dir, r); return r
+
+
+# ----------------------------------------------------------------------------- SỔ QUY TẮC ĐÃ HỌC
+# (nhóm, quy tắc, trạng thái) – 'khoa': app tự làm và tự kiểm, sai thì không xuất hoặc gắn CẦN SOÁT; 'lam': app tự làm; 'chua': app CHƯA làm được, còn dựng tay
+SO_QUY_TAC = [
+    ("Nhãn đo", "A1–A4 ID trong landing bar đáy; A5–A8 OD đỉnh; A9, A10 chu vi; A11–A14 cao tổng 0/90/180/270°; A15–A18 chéo; phụ kiện từ A19", "khoa"),
+    ("Nhãn đo", "0° ở đỉnh hình, ngược chiều kim đồng hồ; ô nhãn 2 cột chỉ ở hình chiếu đứng; số không quay ngược", "khoa"),
+    ("Hình", "Tối thiểu 2 mặt cắt ghi rõ BOTTOM và TOP; TOP bỏ landing bar; nozzle/gối tách mặt cắt riêng; PLUMB và LEVEL là 2 vòng riêng", "khoa"),
+    ("Hình", "Hình chiếu đứng còn đủ landing bar; không dim trùng; không dim tấm ốp ôm vỏ; nhãn không đè nhau, không đè ô mã tấm", "khoa"),
+    ("Số đo", "ID landing bar đo đường kính qua tâm ống theo cặp hướng đối diện, không lấy 2 lần bán kính cung Tekla", "khoa"),
+    ("Số đo", "Landing bar là vòng vắt qua vỏ; vòng nhỏ nhất có vòng ngoài đi kèm là mép landing bar, không phải mép vỏ; nhiều vòng giống nhau thì CẦN SOÁT", "khoa"),
+    ("Số đo", "Số có ghi trên bản vẽ phải hiện đúng như bản vẽ (không để làm tròn lệch 1 mm)", "khoa"),
+    ("Số đo", "Số tính (chéo, chu vi) ghi 1 số lẻ, không làm tròn lên; chu vi tính theo OD ghi trên bản vẽ", "lam"),
+    ("Số đo", "Mỗi số chính có 2 nguồn; lệch thì gắn CẦN SOÁT; thiếu nguồn thì dừng và nói rõ", "khoa"),
+    ("CAD", "Hình 1:1, 1 đơn vị = 1 mm; kiểu dim SKETCH-QC là kiểu hiện hành để đo thêm ra đúng cỡ chữ, đúng số", "khoa"),
+    ("CAD", "Mỗi hình một tờ A3 có khung tên, tỷ lệ in chẵn, in màu đen; có sẵn trong Layout của DXF và trong PDF; tờ in không cắt mất mã tấm", "khoa"),
+    ("Loại cấu kiện", "Ống thẳng, có hoặc không có nozzle/gối; côn đồng tâm; vành riser; ống đầu cắt xiên 45°; co vuông lắp nằm ngang", "lam"),
+    ("Loại cấu kiện", "Côn lệch tâm; cổ áo (2 hình chiếu đứng)", "chua"),
+    ("Loại cấu kiện", "Ống có bình ngang (flash bell): hình chiếu bằng, đo cung đến nozzle nghiêng, đo tim ống đến 2 mép vành tăng cứng", "chua"),
+    ("Loại cấu kiện", "Section gồm vành hở có tấm khép, thân ống nằm nghiêng 45° trên GA", "chua"),
+    ("Bảng kèm", "Bảng check vật tư nozzle (OD, ID, T theo mm và inch); phiếu kiểm soát kích thước", "chua"),
+]

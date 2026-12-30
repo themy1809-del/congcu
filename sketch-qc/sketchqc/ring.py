@@ -88,9 +88,9 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
             m = math.radians(a + 90); px, py = -math.sin(m), math.cos(m)
             sk.label((tp[0] + px * 300, tp[1] + py * 300), f"A{i+n0}")
     C9 = math.pi * OD
-    sk.text((Cb[0], -R - 1200), f"A9 – CHU VI BOTTOM (OD {OD:.1f}) = {C9:.0f} mm", 130)
-    sk.text((Ct[0], -R - 1200), f"A10 – CHU VI TOP (OD {OD:.1f}) = {C9:.0f} mm", 130)
-    sk.json["dims"] += [{"name": "A9", "value": round(C9)}, {"name": "A10", "value": round(C9)}]
+    sk.text((Cb[0], -R - 1200), f"A9 – CHU VI BOTTOM (OD {OD:.1f}) = {C9:.1f} mm", 130)
+    sk.text((Ct[0], -R - 1200), f"A10 – CHU VI TOP (OD {OD:.1f}) = {C9:.1f} mm", 130)
+    sk.json["dims"] += [{"name": "A9", "value": round(C9, 1)}, {"name": "A10", "value": round(C9, 1)}]
     # hình chiếu đứng (cắt từ mặt cắt n-n, chỉ vành RSD + SLR)
     X0 = (Cb[0] + Ct[0]) / 2 - R; Y0 = R + 2600
     T = lambda x, y: (X0 + (x * se - rb[0]), Y0 + (y * se - rb[1]))
@@ -118,7 +118,7 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
         for nm, a in pts:
-            sk.line(c, ang_pt(c, R, a)); sk.text(ang_pt(c, R + 330, a), f"{a}°", 125); sk.text(ang_pt(c, R - 300, a), nm, 110, 7)
+            sk.line(c, ang_pt(c, R - 300 - 150, a)); sk.line(ang_pt(c, R - 300 + 150, a), ang_pt(c, R, a)); sk.text(ang_pt(c, R + 330, a), f"{a}°", 125); sk.text(ang_pt(c, R - 300, a), nm, 110, 7)
             sk.json["points"].append({"name": nm, "angle": a, "fig": title})
         sk.text((c[0], c[1] - R - 800), title, 220, 7); sk.text((c[0], c[1] + R + 750), sub, 150, 1)
     Cp = (Ct[0] + gap, 0.0); Cl = (Cp[0] + gap, 0.0)
@@ -131,7 +131,7 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
     rows = []
     for i, a in enumerate((0, 45, 90, 135)): rows.append([f"A{i+1}", f"ID vỏ {rsd} (bottom), {a}°", round(2 * r_in, 1)])
     for i, a in enumerate((0, 45, 90, 135)): rows.append([f"A{i+5}", f"OD vỏ {rsd} (top), {a}°", round(OD, 1)])
-    rows += [["A9", "Chu vi bottom (OD)", round(C9)], ["A10", "Chu vi top (OD)", round(C9)]]
+    rows += [["A9", "Chu vi bottom (OD)", round(C9, 1)], ["A10", "Chu vi top (OD)", round(C9, 1)]]
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+11}", f"Cao vỏ tại {a}°", round(H, 1)])
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+15}", f"Chéo mép trong đáy → mép ngoài đỉnh đối diện, {a}°", round(diag, 1)])
     rows += [["A19", "Cao mép dưới SLR từ đáy vỏ", round(slr_lo, 1)], ["A20", "Cao mép trên SLR từ đáy vỏ", round(slr_hi, 1)], ["A21", "OD ngoài SLR", round(OD_slr, 1)]]
@@ -143,9 +143,10 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
             (f"{sec_name} - PLUMB / LEVEL", Cp[0] - R - 2600, -R - 1200, Cl[0] + R + 2600, R + 1100)]
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}")
+    core.sheet_layouts(sk.doc, figs, [i["code"] for i in items], str(plan_name), True, log)
     sk.doc.saveas(base + ".dxf")
     data = {"section": sec_name, "template": "vanh-riser", "views": [plan_name, f"{elev_name}-{elev_name}"], "member": rsd,
-            "ID": round(2 * r_in, 2), "OD": round(OD, 2), "H": round(H, 1), "diag": round(diag, 1), "circ": round(C9),
+            "ID": round(2 * r_in, 2), "OD": round(OD, 2), "H": round(H, 1), "diag": round(diag, 1), "circ": round(C9, 1),
             "slr_lo": round(slr_lo, 1), "slr_hi": round(slr_hi, 1), "OD_slr": round(OD_slr, 1), "rows": rows, "dims": sk.json["dims"]}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"section": sec_name, "units": "mm", "scene": sk.scene, "snap": []}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
