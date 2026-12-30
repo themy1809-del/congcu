@@ -166,14 +166,26 @@ def ring_radii(geo: Geo, scale: float):
     return sorted(groups, key=lambda g: g["r"])
 
 def true_r(geo, s, r_nom, center):
-    """Bán kính thật tính từ TÂM ỐNG tới 2 mút cung (center theo đơn vị bản vẽ). Tekla xuất cung landing bar với tâm lệch 0,2–17 mm nên bán kính ghi trong cung có thể sai."""
-    d = []
+    """Bán kính thật tính từ TÂM ỐNG (center theo đơn vị bản vẽ), đo tại 4 hướng 0/90/180/270° như QC dim trên CAD.
+
+    Tekla xuất cung landing bar với tâm lệch 0,2–17 mm nên bán kính ghi trong cung không dùng được, và mút cung xa tâm hơn giữa cung.
+    Hướng nào không có cung cắt qua thì bỏ; không hướng nào có thì lấy trung vị các mút cung."""
+    end, ray = [], {}
     for a in geo.arcs:
-        if a[0] == "Part" and abs(a[3] * s - r_nom) <= 0.6:
-            for t in (a[4], a[5]):
-                t = math.radians(t); d.append(math.hypot(a[1] + a[3] * math.cos(t) - center[0], a[2] + a[3] * math.sin(t) - center[1]) * s)
-    if not d: return r_nom
-    d.sort(); return d[len(d) // 2]
+        if a[0] != "Part" or abs(a[3] * s - r_nom) > 0.6: continue
+        dx, dy = a[1] - center[0], a[2] - center[1]
+        for t in (a[4], a[5]):
+            t = math.radians(t); end.append(math.hypot(dx + a[3] * math.cos(t), dy + a[3] * math.sin(t)) * s)
+        for h, (ux, uy) in enumerate(((1, 0), (0, 1), (-1, 0), (0, -1))):
+            b = ux * dx + uy * dy; q = b * b - (dx * dx + dy * dy - a[3] ** 2)
+            if q < 0: continue
+            r = b + math.sqrt(q); an = math.degrees(math.atan2(r * uy - dy, r * ux - dx))
+            if a[6] or (an - a[4]) % 360 <= (a[5] - a[4]) % 360 + 1e-6: ray.setdefault(h, []).append(r * s)
+    # ghép 2 hướng đối diện = dim đường kính, sai số tâm tự triệt tiêu; cung nhỏ nhất ở mỗi hướng là mép đo được
+    dia = [(min(ray[h]) + min(ray[h + 2])) / 2 for h in (0, 1) if h in ray and h + 2 in ray]
+    if dia: return sum(dia) / len(dia)
+    if not end: return r_nom
+    end.sort(); return end[len(end) // 2]
 
 def analyze_ring_view(geo: Geo, scale: float, thk_hint: float = None, od_hint: float = None) -> dict:
     """Nhận diện vỏ (cặp bán kính cách 6–40 mm) và landing bar (cặp cách 150–400 mm)."""
