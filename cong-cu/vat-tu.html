@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f1720">
+<title>Vật tư — đọc chữ dập, tra Schedule, so với bản vẽ</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--txt:#111827;--mut:#4b5563;--line:#d3d9e2;--pri:#1746a2;--pri2:#0b3d91;--ok:#166534;--okb:#dcf5e4;--ng:#a81414;--ngb:#fde4e2;--wa:#8a4305;--wab:#fdefd2;--sel:#dbe7ff}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1b212a;--txt:#eef1f5;--mut:#b6bfcc;--line:#37414f;--pri:#2563eb;--pri2:#8ab4ff;--ok:#6ee79a;--okb:#14301f;--ng:#fca5a5;--ngb:#3d1a1a;--wa:#fbcf6b;--wab:#3a2a10;--sel:#1e3358}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--txt)}
+main{max-width:1180px;margin:0 auto;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.wide{grid-column:1/-1}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:16px;color:var(--pri2);margin:0 0 8px}h2~h2{margin-top:18px}
+p{margin:0 0 10px}.note{font-size:14px;color:var(--mut)}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--txt);font:inherit}
+input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--pri)}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:400;margin:0}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}@media(max-width:420px){.f2{grid-template-columns:1fr}}.f{margin-bottom:10px}
+.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-weight:600;cursor:pointer}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.btn:hover{border-color:var(--pri)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+dl.gn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;margin:0;font-size:15px}dl.gn>*{padding:6px 0;border-top:1px solid var(--line)}dl.gn dt{font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:150px}dl.gn dd{margin:0}
+#kq{border-left:8px solid var(--line)}#kq[data-s=ok]{border-color:var(--ok);background:var(--okb)}#kq[data-s=ng]{border-color:var(--ng);background:var(--ngb)}#kq[data-s=wa]{border-color:var(--wa);background:var(--wab)}
+#kqT{font-size:24px;font-weight:800;line-height:1.25}#kq[data-s=ok] #kqT{color:var(--ok)}#kq[data-s=ng] #kqT{color:var(--ng)}#kq[data-s=wa] #kqT{color:var(--wa)}
+#kq ul{margin:8px 0;padding-left:20px}#kq li{margin:4px 0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600;white-space:nowrap}
+#ss td:first-child{font-weight:600}.so td:not(:first-child),.so th:not(:first-child){text-align:right}tr.hit{background:var(--sel);font-weight:700}
+.st{font-weight:700;white-space:nowrap}.st.ok{color:var(--ok)}.st.ng{color:var(--ng)}.st.wa{color:var(--wa)}
+#mac td:first-child{white-space:nowrap;font-weight:700}
+#msg{min-height:22px;font-weight:600}
+@media print{#qcxbar-el,.np{display:none!important}main{display:block}.card{border:0;break-inside:avoid;padding:6px 0}body{background:#fff}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style><style id="qcxbar">
+#qcxbar-el{flex:0 0 auto;display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;background:#0f1720;border-bottom:4px solid #E2231A;color:#fff;font:14px/1.3 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;box-sizing:border-box;overflow:hidden}
+#qcxbar-el .qx-logo{flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:#E2231A;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#qcxbar-el .qx-logo svg{width:20px;height:20px;display:block}
+#qcxbar-el .qx-name{font-weight:700;font-size:16px;color:#fff;white-space:nowrap}
+#qcxbar-el .qx-ver{font-size:11px;font-weight:600;color:#cbd5e1;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:2px 8px;white-space:nowrap}
+#qcxbar-el .qx-sub{flex:1 1 0;min-width:0;font-size:13px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#qcxbar-el .qx-sp{flex:1 1 0}
+#qcxbar-el .qx-home{flex:0 0 auto;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;color:#fff;font-weight:600;font-size:14px;text-decoration:none;border:1px solid #334155;border-radius:9px;white-space:nowrap}
+#qcxbar-el .qx-home:hover{background:#1e293b;border-color:#64748b}
+:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+@media(max-width:900px){#qcxbar-el .qx-sub{visibility:hidden}}
+@media(max-width:639px){#qcxbar-el .qx-home{display:none}}
+@media print{#qcxbar-el{display:none!important}}
+</style>
+</head><body>
+<header id="qcxbar-el"><a class="qx-logo" href="../index.html" aria-label="Về trang chủ bộ công cụ"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></a><span class="qx-name">Vật tư</span><span class="qx-ver" title="Phiên bản 1.0 — 30/12/2026">v1.0</span><span class="qx-sub">Đọc chữ dập · số đo ra Schedule · so với bản vẽ — chạy ngay trên máy, không gửi dữ liệu đi đâu</span><a class="qx-home" href="../index.html">Trang chủ</a></header>
+<main>
+<section class="card wide np"><h1>Kiểm vật tư có đúng bản vẽ không</h1>
+<p class="note">Gõ những gì có, thiếu ô nào thì bỏ trống. Kết quả đổi ngay khi gõ.</p>
+<div class="row" role="group" aria-label="Ví dụ"><span class="note">Ví dụ:</span><button class="btn" data-vd="0" type="button">Cap 10" XS thay STD</button><button class="btn" data-vd="1" type="button">Ống 273.1 đúng</button><button class="btn" data-vd="2" type="button">Đo ra Schedule</button><button class="btn" id="xoa" type="button">Xoá hết</button></div></section>
+
+<section class="card"><h2>1. Vật tư thực tế</h2>
+<div class="f"><label for="dap">Chữ dập / chữ in trên ống, phụ kiện</label><input id="dap" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="10 XS B16.9 A234 WPB S564244"></div>
+<div class="f2"><div><label for="od">Đường kính ngoài (mm)</label><input id="od" type="text" inputmode="decimal" autocomplete="off" placeholder="273"></div>
+<div><label for="cv">hoặc chu vi (mm)</label><input id="cv" type="text" inputmode="decimal" autocomplete="off" placeholder="858"></div></div>
+<div class="f"><label for="t">Chiều dày đo được (mm)</label><input id="t" type="text" inputmode="text" autocomplete="off" placeholder="9.4 9.2 9.3" aria-describedby="tH"><div class="note" id="tH">Đo nhiều điểm thì cách nhau dấu cách. App lấy điểm mỏng nhất để xét.</div></div>
+<div class="f2"><div><label for="sm">Có mối hàn dọc không?</label><select id="sm"><option value="">Chưa kiểm</option><option value="k">Không có (ống đúc)</option><option value="c">Có mối hàn dọc</option></select></div>
+<div><label for="mtc">Số heat trên MTC</label><input id="mtc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="S564244"></div></div>
+</section>
+
+<section class="card"><h2>2. Bản vẽ / bảng vật tư yêu cầu</h2>
+<div class="f"><label for="bv">Chép dòng vật tư trên bản vẽ</label><input id="bv" type="text" autocomplete="off" spellcheck="false" placeholder='CAP 10" STD A234 WPB'></div>
+<label class="ck"><input type="checkbox" id="yd"> Bản vẽ yêu cầu ống đúc (seamless, longseam less)</label>
+<h2>App đọc được</h2>
+<div id="gn"><p class="note">Chưa có chữ dập hay dòng bản vẽ.</p></div>
+</section>
+
+<section class="card wide" id="kq" aria-live="polite"><div id="kqT">Chưa đủ dữ liệu</div><div id="kqN" class="note">Nhập chữ dập hoặc số đo ở ô 1, và dòng vật tư ở ô 2.</div>
+<div class="tw"><table id="ss" hidden><thead><tr><th scope="col">Mục</th><th scope="col">Bản vẽ</th><th scope="col">Thực tế</th><th scope="col">Kết quả</th></tr></thead><tbody></tbody></table></div>
+<div class="row np" style="margin-top:10px"><button class="btn pri" id="cp" type="button">Chép kết quả</button><button class="btn" id="in" type="button">In / lưu PDF</button><span id="msg" role="status"></span></div></section>
+
+<section class="card np"><h2>Bảng Schedule theo cỡ ống</h2>
+<div class="f"><label for="nps">Cỡ ống (NPS)</label><select id="nps"></select></div>
+<p id="npsN" class="note"></p>
+<div class="tw"><table class="so" id="sch"><thead><tr><th scope="col">Schedule</th><th scope="col">Dày (mm)</th><th scope="col">Mỏng nhất cho phép</th><th scope="col">Lòng ống</th><th scope="col">kg/m</th></tr></thead><tbody></tbody></table></div>
+<p class="note" style="margin-top:8px">Đường kính và chiều dày theo ASME B36.10M / B36.19M, lấy từ thư viện mở <i>fluids</i> và đã so khớp với bảng của Tính toán xưởng; chưa đối chiếu bản gốc tiêu chuẩn. "Mỏng nhất cho phép" là danh nghĩa trừ 12,5 %, dùng cho ống đúc và phụ kiện hàn đối đầu. Ống cuốn từ tôn có dung sai khác.</p></section>
+
+<section class="card np"><h2>Mác vật liệu hay gặp</h2><div class="tw"><table id="mac"><tbody></tbody></table></div>
+<p class="note" style="margin-top:8px">Tóm tắt để tra nhanh, chưa đối chiếu bản gốc. Khi nghiệm thu phải theo bản vẽ, MTC và tiêu chuẩn dự án.</p></section>
+</main>
+<script>
+"use strict";
+(()=>{
+const B=[["1/8",10.3,{"10S":1.24,"40S":1.73,"80S":2.41,"10":1.24,"30":1.45,"STD":1.73,"40":1.73,"XS":2.41,"80":2.41}],["1/4",13.7,{"10S":1.65,"40S":2.24,"80S":3.02,"10":1.65,"30":1.85,"STD":2.24,"40":2.24,"XS":3.02,"80":3.02}],["3/8",17.1,{"10S":1.65,"40S":2.31,"80S":3.2,"10":1.65,"30":1.85,"STD":2.31,"40":2.31,"XS":3.2,"80":3.2}],["1/2",21.3,{"5S":1.65,"10S":2.11,"40S":2.77,"80S":3.73,"5":1.65,"10":2.11,"30":2.41,"STD":2.77,"40":2.77,"XS":3.73,"80":3.73,"160":4.78,"XXS":7.47}],["3/4",26.7,{"5S":1.65,"10S":2.11,"40S":2.87,"80S":3.91,"5":1.65,"10":2.11,"30":2.41,"STD":2.87,"40":2.87,"XS":3.91,"80":3.91,"160":5.56,"XXS":7.82}],["1",33.4,{"5S":1.65,"10S":2.77,"40S":3.38,"80S":4.55,"5":1.65,"10":2.77,"30":2.9,"STD":3.38,"40":3.38,"XS":4.55,"80":4.55,"160":6.35,"XXS":9.09}],["1 1/4",42.2,{"5S":1.65,"10S":2.77,"40S":3.56,"80S":4.85,"5":1.65,"10":2.77,"30":2.97,"STD":3.56,"40":3.56,"XS":4.85,"80":4.85,"160":6.35,"XXS":9.7}],["1 1/2",48.3,{"5S":1.65,"10S":2.77,"40S":3.68,"80S":5.08,"5":1.65,"10":2.77,"30":3.18,"STD":3.68,"40":3.68,"XS":5.08,"80":5.08,"160":7.14,"XXS":10.15}],["2",60.3,{"5S":1.65,"10S":2.77,"40S":3.91,"80S":5.54,"5":1.65,"10":2.77,"30":3.18,"STD":3.91,"40":3.91,"XS":5.54,"80":5.54,"160":8.74,"XXS":11.07}],["2 1/2",73,{"5S":2.11,"10S":3.05,"40S":5.16,"80S":7.01,"5":2.11,"10":3.05,"30":4.78,"STD":5.16,"40":5.16,"XS":7.01,"80":7.01,"160":9.53,"XXS":14.02}],["3",88.9,{"5S":2.11,"10S":3.05,"40S":5.49,"80S":7.62,"5":2.11,"10":3.05,"30":4.78,"STD":5.49,"40":5.49,"XS":7.62,"80":7.62,"160":11.13,"XXS":15.24}],["3 1/2",101.6,{"5S":2.11,"10S":3.05,"40S":5.74,"80S":8.08,"5":2.11,"10":3.05,"30":4.78,"STD":5.74,"40":5.74,"XS":8.08,"80":8.08}],["4",114.3,{"5S":2.11,"10S":3.05,"40S":6.02,"80S":8.56,"5":2.11,"10":3.05,"30":4.78,"STD":6.02,"40":6.02,"XS":8.56,"80":8.56,"120":11.13,"160":13.49,"XXS":17.12}],["5",141.3,{"5S":2.77,"10S":3.4,"40S":6.55,"80S":9.53,"5":2.77,"10":3.4,"STD":6.55,"40":6.55,"XS":9.53,"80":9.53,"120":12.7,"160":15.88,"XXS":19.05}],["6",168.3,{"5S":2.77,"10S":3.4,"40S":7.11,"80S":10.97,"5":2.77,"10":3.4,"STD":7.11,"40":7.11,"XS":10.97,"80":10.97,"120":14.27,"160":18.26,"XXS":21.95}],["8",219.1,{"5S":2.77,"10S":3.76,"40S":8.18,"80S":12.7,"5":2.77,"10":3.76,"20":6.35,"30":7.04,"STD":8.18,"40":8.18,"60":10.31,"XS":12.7,"80":12.7,"100":15.09,"120":18.26,"140":20.62,"160":23.01,"XXS":22.23}],["10",273.1,{"5S":3.4,"10S":4.19,"40S":9.27,"80S":12.7,"5":3.4,"10":4.19,"20":6.35,"30":7.8,"STD":9.27,"40":9.27,"60":12.7,"XS":12.7,"80":15.09,"100":18.26,"120":21.44,"140":25.4,"160":28.58,"XXS":25.4}],["12",323.9,{"5S":3.96,"10S":4.57,"40S":9.53,"80S":12.7,"5":3.96,"10":4.57,"20":6.35,"30":8.38,"STD":9.53,"40":10.31,"60":14.27,"XS":12.7,"80":17.48,"100":21.44,"120":25.4,"140":28.58,"160":33.32,"XXS":25.4}],["14",355.6,{"5S":3.96,"10S":4.78,"40S":9.53,"80S":12.7,"5":3.96,"10":6.35,"20":7.92,"30":9.53,"STD":9.53,"40":11.13,"60":15.09,"XS":12.7,"80":19.05,"100":23.83,"120":27.79,"140":31.75,"160":35.71}],["16",406.4,{"5S":4.19,"10S":4.78,"40S":9.53,"80S":12.7,"5":4.19,"10":6.35,"20":7.92,"30":9.53,"STD":9.53,"40":12.7,"60":16.66,"XS":12.7,"80":21.44,"100":26.19,"120":30.96,"140":36.53,"160":40.49}],["18",457,{"5S":4.19,"10S":4.78,"40S":9.53,"80S":12.7,"5":4.19,"10":6.35,"20":7.92,"30":11.13,"STD":9.53,"40":14.27,"60":19.05,"XS":12.7,"80":23.83,"100":29.36,"120":34.93,"140":39.67,"160":45.24}],["20",508,{"5S":4.78,"10S":5.54,"40S":9.53,"80S":12.7,"5":4.78,"10":6.35,"20":9.53,"30":12.7,"STD":9.53,"40":15.09,"60":20.62,"XS":12.7,"80":26.19,"100":32.54,"120":38.1,"140":44.45,"160":50.01}],["22",559,{"5S":4.78,"10S":5.54,"5":4.78,"10":6.35,"20":9.53,"30":12.7,"STD":9.53,"60":22.23,"XS":12.7,"80":28.58,"100":34.93,"120":41.28,"140":47.63,"160":53.98}],["24",610,{"5S":5.54,"10S":6.35,"40S":9.53,"80S":12.7,"5":5.54,"10":6.35,"20":9.53,"30":14.27,"STD":9.53,"40":17.48,"60":24.61,"XS":12.7,"80":30.96,"100":38.89,"120":46.02,"140":52.37,"160":59.54}],["26",660,{"10":7.92,"20":12.7,"STD":9.53,"XS":12.7}],["28",711,{"10":7.92,"20":12.7,"30":15.88,"STD":9.53,"XS":12.7}],["30",762,{"5S":6.35,"10S":7.92,"5":6.35,"10":7.92,"20":12.7,"30":15.88,"STD":9.53,"XS":12.7}],["32",813,{"10":7.92,"20":12.7,"30":15.88,"STD":9.53,"40":17.48,"XS":12.7}],["34",864,{"10":7.92,"20":12.7,"30":15.88,"STD":9.53,"40":17.48,"XS":12.7}],["36",914,{"10":7.92,"20":12.7,"30":15.88,"STD":9.53,"40":19.05,"XS":12.7}],["38",965,{"STD":9.53,"XS":12.7}],["40",1016,{"STD":9.53,"XS":12.7}],["42",1067,{"STD":9.53,"XS":12.7}],["44",1118,{"STD":9.53,"XS":12.7}],["46",1168,{"STD":9.53,"XS":12.7}],["48",1219,{"STD":9.53,"XS":12.7}]];
+const R=n=>B.find(r=>r[0]===n), $=id=>document.getElementById(id), f2=x=>(Math.round(x*100)/100).toFixed(2).replace('.',','), f1=x=>(Math.round(x*10)/10).toString().replace('.',',');
+const DN={6:'1/8',8:'1/4',10:'3/8',15:'1/2',20:'3/4',25:'1',32:'1 1/4',40:'1 1/2',50:'2',65:'2 1/2',80:'3',90:'3 1/2',100:'4',125:'5',150:'6'}; for(const r of B){ const n=+r[0]; if(n>=8) DN[n*25]=r[0]; }
+// spec: [ten, loai (P ong, F phu kien, G phu kien ren, B bich/ren, S thep tam/hinh, L bu long), nhom (C cacbon, T cacbon nhiet do thap, A hop kim, I inox), giai nghia, duc theo tieu chuan]
+const MAC={
+ A106:['P','C','Ống thép cacbon ĐÚC, chịu nhiệt độ cao. Theo tiêu chuẩn này chỉ có ống đúc',1], A53:['P','C','Ống thép cacbon. Type S = đúc, Type E = hàn điện trở (ERW), Type F = hàn lò'],
+ A333:['P','T','Ống thép cacbon / hợp kim thấp chịu nhiệt độ thấp (Gr.6 hay gặp nhất). Đúc hoặc hàn'], A335:['P','A','Ống thép hợp kim ĐÚC (P11, P22, P91…)',1], A312:['P','I','Ống inox (TP304, TP316…). Đúc hoặc hàn'],
+ A500:['P','C','Ống kết cấu tròn, vuông, chữ nhật (HSS), định hình nguội'], A501:['P','C','Ống kết cấu định hình nóng'], A671:['P','C','Ống cuốn từ tôn, hàn dọc'], A672:['P','C','Ống cuốn từ tôn, hàn dọc'], A139:['P','C','Ống hàn hồ quang, cỡ lớn'], API5L:['P','C','Ống dẫn dầu khí (Gr.B, X42…). Đúc hoặc hàn'],
+ A234:['F','C','Phụ kiện hàn đối đầu thép cacbon: cút, tê, côn, cap (WPB hay gặp nhất, đi với ống A106-B)'], A420:['F','T','Phụ kiện hàn đối đầu chịu nhiệt độ thấp (WPL6)'], A403:['F','I','Phụ kiện hàn đối đầu inox (WP304, WP316…)'],
+ A105:['B','C','Thép cacbon RÈN: mặt bích, phụ kiện hàn lồng / ren'], A350:['B','T','Thép rèn chịu nhiệt độ thấp (LF2)'], A182:['B','I','Thép rèn hợp kim / inox (F304, F316, F11…)'], A181:['B','C','Thép cacbon rèn thông dụng'],
+ A36:['S','C','Thép tấm, thép hình kết cấu, giới hạn chảy 250 MPa'], A572:['S','C','Thép kết cấu cường độ cao (Gr.50 = 345 MPa)'], A992:['S','C','Thép hình chữ H / I, 345 MPa'], A516:['S','C','Thép tấm bồn áp lực (Gr.60, Gr.70)'], A240:['S','I','Tấm inox'], A283:['S','C','Thép tấm cacbon thường'],
+ A193:['L','A','Gu-giông / bu lông (B7 thép hợp kim, B8 inox)'], A194:['L','A','Đai ốc (2H đi với B7)'], A307:['L','C','Bu lông thép cacbon thường'], A325:['L','C','Bu lông kết cấu cường độ cao'], A320:['L','A','Gu-giông nhiệt độ thấp (L7)'] };
+const LN={P:'ống',F:'phụ kiện hàn đối đầu',B:'mặt bích / phụ kiện rèn',S:'thép tấm / hình',L:'bu lông, đai ốc'};
+const TC={'B16.9':'Phụ kiện hàn đối đầu (cút, tê, côn, cap)','B16.11':'Phụ kiện rèn hàn lồng / ren','B16.5':'Mặt bích NPS 1/2 đến 24','B16.47':'Mặt bích NPS 26 đến 60','B16.28':'Cút bán kính ngắn (đã gộp vào B16.9)','B16.25':'Vát mép hàn đối đầu','B16.20':'Gioăng kim loại','B16.21':'Gioăng phẳng','B36.10':'Kích thước ống thép cacbon','B36.19':'Kích thước ống inox'};
+const SP=[['CAP','Chụp bịt đầu ống (cap)','CAP'],['ELBOW|ELL|CUT|CO','Cút (elbow)','ELBOW'],['TEE','Tê','TEE'],['CON(?:C|CENTRIC)?\\.? ?RED(?:UCER)?|ECC(?:ENTRIC)?\\.? ?RED(?:UCER)?|RED(?:UCER)?','Côn thu (reducer)','RED'],['BLIND','Mặt bích mù','FLANGE'],['FLANGE|FLG|WNRF|WN|SORF|SO','Mặt bích','FLANGE'],['COUPLING|CPLG','Măng sông','CPL'],['PIPE|ONG','Ống','PIPE'],['PLATE|TAM','Thép tấm','PLATE']];
+const npsOf=s=>{ s=s.trim().replace(/[- ]+/,' '); return R(s)?s:null; };
+const NP='\\d{1,2}[- ]\\d/\\d|\\d/\\d|\\d{1,2}(?:\\.\\d)?';
+
+// ---- doc chu dap / dong ban ve ----
+function decode(txt){ const o={gn:[],la:[]}; let s=' '+String(txt||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'D').toUpperCase().replace(/[“”″]|''/g,'"').replace(/[×✕]/g,'X').replace(/(\d),(\d)/g,'$1.$2').replace(/[;,|]+/g,' ').replace(/\b(CAP|PIPE|ELBOW|ELL|TEE|FLANGE|FLG|REDUCER|ONG|CUT)(?=\d)/g,'$1 ').replace(/\s+/g,' ')+' ';
+  if(!s.trim()) return o;
+  const take=(re,fn)=>{ const m=re.exec(s); if(!m) return null; const g=fn(m); if(!g) return null; s=s.slice(0,m.index)+' ~ '+s.slice(m.index+m[0].length); o.gn.push([m[0].trim(),g]); return m; };
+  // mac vat lieu
+  let any=true; o.mac=[]; while(any){ any=!!take(/\bAPI[- ]?5L(?:[- ]*(?:GR(?:ADE)?\.? ?)?(B|X ?\d{2})\b)?/,m=>{ o.mac.push({sp:'API5L',gr:(m[1]||'').replace(' ','')}); return MAC.API5L[2]; })
+    ||!!take(/\b(?:ASTM |ASME )?S?A[- ]?(\d{2,3})(?:M\b|\/A?\d*M\b)?(?:[- ]*(?:(?:GR(?:ADE)?\.? ?|CL\.? ?)([A-Z]{0,3}\d{0,3}[A-Z]{0,2})\b|(WP[A-Z]*\d*[A-Z]*(?:-[SWXU]+)?|TP ?\d{3}[A-Z]*|LF\d|P\d{1,2}|F\d+[A-Z]*|B7M?|B8M?|L7|2HM?|[ABCN])(?![\w.])|((?:6|50|55|60|65|70)(?![\w."\/]))))?/,m=>{ const sp='A'+m[1]; if(!MAC[sp]) return null; const gr=(m[2]||m[3]||m[4]||'').replace(' ',''); o.mac.push({sp,gr}); return MAC[sp][2]+(gr?'. Cấp: '+gr:'')+(/-?W$/.test(gr)&&sp==='A234'&&gr!=='W'?' (W = có mối hàn)':''); }); if(o.mac.length>4) break; }
+  if(!o.mac.length) take(/\bWPB(?:-[SW])?\b/,m=>{ o.mac.push({sp:'A234',gr:m[0]}); return MAC.A234[2]; });
+  if(!o.mac.length) take(/\bWPL6\b/,m=>{ o.mac.push({sp:'A420',gr:'WPL6'}); return MAC.A420[2]; });
+  // tieu chuan kich thuoc
+  while(take(/\b(?:ASME |ANSI )*(B(?:16|36)\.\d{1,2})M?(?:-\d{4})?\b/,m=>{ o.tc=(o.tc||[]).concat(m[1]); return TC[m[1]]||'Tiêu chuẩn kích thước ASME '+m[1]; }));
+  take(/\bMSS[- ]?SP[- ]?(\d+)\b/,m=>'Tiêu chuẩn MSS SP-'+m[1]);
+  // moi han doc
+  take(/\b(?:LONG(?:ITUDINAL)? ?SEAM[- ]?LESS|SEAMLESS|SMLS|SML|ONG DUC)\b/,()=>{ o.sm='k'; return 'Ống / phụ kiện đúc, không có mối hàn dọc'; })||take(/\b(?:ERW|EFW|SAW|LSAW|WELDED|LONG(?:ITUDINAL)? ?SEAM)\b/,()=>{ o.sm='c'; return 'Có mối hàn dọc'; });
+  // cap ap luc
+  take(/\b(?:CL(?:ASS)?\.? ?|PN ?)?(\d{3,4}) ?(?:#|LBS?\b)|\bCL(?:ASS)?\.? ?(\d{3,4})\b/,m=>{ o.cl=m[1]||m[2]; return 'Cấp áp lực Class '+o.cl; })||take(/\b(3000|6000|9000)\b(?! ?X)/,m=>{ o.cl=m[1]; return 'Cấp áp lực Class '+m[1]; });
+  // kich thuoc mm: PD273.1x9.27
+  take(/(?:\b(?:PD|OD|D|PIPE|PHI) ?|[ØΦ⌀] ?)?(\d{2,4}(?:\.\d+)?) ?(?:MM )?X ?(\d{1,2}(?:\.\d+)?)(?: ?MM| ?THK| ?T\b)?(?![\w."\/])/,m=>{ const a=+m[1],b=+m[2], ro=/[A-Z]D|D|PHI|[ØΦ⌀]|\./.test(m[0].replace(/X/g,'')); if(!ro&&R(m[1])&&R(m[2])) return null; if(a<10||b>=a/2) return null; o.od=a; o.t=b; return 'Đường kính ngoài '+f1(a)+' mm, dày '+f2(b)+' mm'; });
+  // schedule
+  const S=(k,t)=>{ o.sch=(o.sch||[]); if(!o.sch.includes(k)) o.sch.push(k); return t; };
+  take(/\bXXS\b|\bXXH\b|\bDOUBLE EXTRA (?:STRONG|HEAVY)\b/,()=>S('XXS','Thành dày gấp đôi loại XS (Double Extra Strong)'))||take(/\bXS\b|\bXH\b|\bEXTRA (?:STRONG|HEAVY)\b/,()=>S('XS','Extra Strong, thành dày'));
+  take(/\bSTD(?: ?WT| ?WALL)?\b|\bSTANDARD(?: WEIGHT| WALL)?\b/,()=>S('STD','Standard, thành tiêu chuẩn'));
+  while(take(/\b(?:SCH(?:EDULE)?|S)[-. ]*(5S|10S|40S|80S|5|10|20|30|40|60|80|100|120|140|160)\b|\b(5S|10S|40S|80S)\b/,m=>{ const k=m[1]||m[2]; return S(k,'Chiều dày Schedule '+k); }));
+  take(/\bSCH(?:EDULE)?\b\.?/,()=>'Schedule (chưa ghi số)');
+  // san pham
+  for(const [re,g,k] of SP) if(take(new RegExp('\\b(?:'+re+')\\b'),()=>{ o.sp=k; return g; })) break;
+  // co ong
+  take(/\bDN ?(\d{1,4})\b/,m=>{ if(!DN[+m[1]]) return null; o.nps=DN[+m[1]]; return 'Cỡ ống NPS '+o.nps; });
+  const C=m=>{ const a=npsOf(m[1]); if(!a) return null; const b=m[2]&&npsOf(m[2]); if(!o.nps){ o.nps=a; if(b) o.nps2=b; } const r=R(a); return 'Cỡ ống NPS '+a+(b?' thu NPS '+b:'')+' = đường kính ngoài '+f1(r[1])+' mm'; };
+  if(!o.nps) take(new RegExp('\\b(?:NPS ?)?('+NP+') ?(?:"|IN(?:CH)?\\b)? ?X ?('+NP+')(?![\\w.\\/])(?: ?(?:"|IN(?:CH)?\\b))?'),C);
+  if(!o.nps) take(new RegExp('\\b(?:NPS ?)?('+NP+') ?(?:"|IN(?:CH)?\\b)'),C);
+  if(!o.nps) take(new RegExp('\\bNPS ?('+NP+')(?![\\w.\\/])'),C);
+  if(!o.nps&&!o.od&&o.sp!=='PLATE') take(new RegExp('(?:^|[ ~])('+NP+')(?![\\w.\\/])'),C);
+  // so heat
+  take(/\b(?:HEAT|HN|HT)(?: ?(?:NO|NUMBER|#))?[.:# ]*([A-Z0-9-]{3,})\b/,m=>{ o.heat=m[1]; return 'Số heat (mẻ luyện), phải trùng với MTC'; })||take(/\b(?=[A-Z0-9-]*\d[A-Z0-9-]*\d[A-Z0-9-]*\d)[A-Z0-9-]{4,}\b/,m=>{ o.heat=m[0]; return 'Có thể là số heat (mẻ luyện), so lại với MTC'; });
+  o.la=s.replace(/~/g,' ').replace(/["'()\[\]\/:-]/g,' ').split(' ').filter(x=>x&&!/^(GR|GRADE|ASTM|ASME|ANSI|NPS|X|MM|THK|AND|FOR|OF)\.?$/.test(x));
+  if(o.la.length) o.gn.push([o.la.join(' '),'Chưa nhận ra; có thể là tên hãng hoặc mã riêng']);
+  if(o.od&&!o.nps){ const n=npsByOD(o.od); if(n) o.nps=n[0]; }
+  return o; }
+
+function npsByOD(d){ let b=null; for(const r of B) if(!b||Math.abs(r[1]-d)<Math.abs(b[1]-d)) b=r; const lim=Math.max(0.9,b[1]*0.011); return Math.abs(b[1]-d)<=lim?b:null; }
+// cac schedule cung chieu day danh nghia gop thanh 1 nhom
+function groups(n){ const r=R(n), g={}; if(!r) return []; for(const k in r[2]) (g[r[2][k]]=g[r[2][k]]||[]).push(k); const od=['STD','40','XS','80','XXS'], w=k=>{ const i=od.indexOf(k); return i<0?9:i; };
+  return Object.keys(g).map(Number).sort((a,b)=>a-b).map(t=>({t,k:g[t].sort((a,b)=>w(a)-w(b)||parseInt(a)-parseInt(b))})); }
+const ten=k=>/^\d/.test(k)?'SCH'+k:k, tenG=g=>g.k.map(ten).join(' = ');
+const near=(n,t)=>groups(n).reduce((a,g)=>!a||Math.abs(g.t-t)<Math.abs(a.t-t)?g:a,null);
+const wall=o=>{ if(!o.nps) return null; const r=R(o.nps); if(o.sch) for(const k of o.sch) if(r[2][k]!=null) return {t:r[2][k],k,g:groups(o.nps).find(g=>g.k.includes(k))}; if(o.t) return {t:o.t,g:groups(o.nps).find(g=>Math.abs(g.t-o.t)<=0.06)}; return null; };
+const num=s=>{ const x=parseFloat(String(s).replace(',','.')); return x>0?x:null; };
+const macT=m=>m.sp+(m.gr?' '+m.gr:''), chuan=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+// ---- so sanh ----
+function compare(v){ const A=decode(v.dap), D=decode(v.bv), rows=[], ly=[], ad=(m,b,t,s,l)=>{ rows.push([m,b,t,s]); if(l) ly.push([s,l]); };
+  let od=num(v.od); const cv=num(v.cv); if(!od&&cv) od=cv/Math.PI; const ts=String(v.t||'').replace(/(\d),(\d)/g,'$1.$2').split(/[^\d.]+/).map(num).filter(Boolean), t=ts.length?Math.min(...ts):null, od0=od||A.od||null, ro=od0?npsByOD(od0):null, sm=v.sm||A.sm||'';
+  const nA=A.nps||(ro&&ro[0])||null, lines=[];
+  if(od&&!ro) ad('Cỡ ống','—',f1(od)+' mm','wa','Đường kính '+f1(od)+' mm không khớp cỡ ống tiêu chuẩn nào. Đo lại, hoặc đây là ống cuốn theo kích thước riêng.');
+  if(od&&ro&&A.nps&&ro[0]!==A.nps) ad('Chữ dập và số đo','NPS '+A.nps,'NPS '+ro[0]+' ('+f1(od)+' mm)','ng','Chữ dập ghi NPS '+A.nps+' nhưng đo ra NPS '+ro[0]+'. Kiểm lại chữ dập và cách đo.');
+  // co ong
+  if(D.nps&&nA) ad('Cỡ ống','NPS '+D.nps,'NPS '+nA+(od?' (đo '+f1(od)+' mm)':''),D.nps===nA?'ok':'ng',D.nps===nA?'':'Sai cỡ: bản vẽ cần NPS '+D.nps+', thực tế NPS '+nA+'.'); else if(D.nps) ad('Cỡ ống','NPS '+D.nps,'chưa có','wa','Chưa biết cỡ ống thực tế.');
+  if(D.nps2) ad('Đầu nhỏ','NPS '+D.nps2,A.nps2?'NPS '+A.nps2:'chưa có',!A.nps2?'wa':A.nps2===D.nps2?'ok':'ng',!A.nps2?'Chưa biết cỡ đầu nhỏ.':A.nps2===D.nps2?'':'Sai cỡ đầu nhỏ.');
+  // chieu day
+  const W=wall(D), wA=nA?wall(Object.assign({},A,{nps:nA})):null, dG=w=>(w.g?tenG(w.g)+', ':'')+f2(w.t)+' mm', fit=A.sp&&A.sp!=='PIPE'||D.sp&&D.sp!=='PIPE'||A.mac&&A.mac.some(m=>MAC[m.sp][0]!=='P');
+  if(W&&wA){ const same=Math.abs(W.t-wA.t)<=0.06; ad('Chiều dày theo chữ dập',dG(W),dG(wA),same?'ok':'ng',same?'':'Sai chiều dày: bản vẽ cần '+dG(W)+', vật tư dập '+dG(wA)+' ('+(wA.t>W.t?'dày':'mỏng')+' hơn '+f2(Math.abs(wA.t-W.t))+' mm).');
+    if(!same&&wA.t>W.t) lines.push('Dày hơn thì không yếu đi, nhưng lòng trong nhỏ lại: mép trong hai đầu hàn lệch khoảng '+f2((t&&t>wA.t*0.875?t:wA.t)-W.t)+' mm. Muốn dùng phải có thiết kế chấp thuận và vát chuyển tiếp mép trong.'); }
+  if(W&&t){ const mn=W.t*0.875, n=near(D.nps,t); if(t<mn-0.005) ad('Chiều dày đo',f2(W.t)+' mm, tối thiểu '+f2(mn),f2(t)+' mm','ng','Quá mỏng: đo '+f2(t)+' mm, tối thiểu '+f2(mn)+' mm (danh nghĩa trừ 12,5 %).');
+    else if(t<=W.t*1.125||!n||Math.abs(n.t-W.t)<=0.06) ad('Chiều dày đo',f2(W.t)+' mm, tối thiểu '+f2(mn),f2(t)+' mm','ok');
+    else if(wA&&Math.abs(W.t-wA.t)<=0.06&&fit) ad('Chiều dày đo',f2(W.t)+' mm, tối thiểu '+f2(mn),f2(t)+' mm','ok','Đo dày hơn danh nghĩa; thân phụ kiện thường như vậy, đo thêm ở mép vát.');
+    else ad('Chiều dày đo',f2(W.t)+' mm, tối thiểu '+f2(mn),f2(t)+' mm, gần '+tenG(n)+' ('+f2(n.t)+')','wa',wA&&Math.abs(W.t-wA.t)>0.06?'':'Dày hơn bản vẽ nhiều, có thể là loại khác. Tìm chữ dập và MTC để xác định.'); }
+  if(!W&&D.nps&&!D.sch&&!D.t&&(wA||t)) ad('Chiều dày','không ghi',wA?dG(wA):f2(t)+' mm','wa','Dòng bản vẽ chưa ghi chiều dày (STD, XS, SCH…).');
+  if(!W&&D.sch&&D.nps) ad('Chiều dày',D.sch.map(ten).join(' / '),'—','wa','Cỡ NPS '+D.nps+' không có '+D.sch.map(ten).join(' / ')+' trong bảng.');
+  if(W&&!wA&&!t) ad('Chiều dày',dG(W),'chưa có','wa','Chưa có chiều dày: đọc chữ dập hoặc đo thêm.');
+  if(!W&&!D.nps&&wA&&t&&t<wA.t*0.875-0.005||W&&wA&&t&&Math.abs(W.t-wA.t)>0.06&&t<wA.t*0.875-0.005) ad('Số đo và chữ dập',dG(wA),f2(t)+' mm','ng','Đo '+f2(t)+' mm mỏng hơn mức cho phép của chính loại dập trên vật tư ('+f2(wA.t*0.875)+' mm).');
+  // vat lieu
+  if(D.mac&&D.mac.length){ const L=A.mac||[], txt=D.mac.map(macT).join(' / '); if(!L.length) ad('Vật liệu',txt,'chưa có','wa','Chưa biết mác vật liệu thực tế: đọc chữ dập hoặc MTC.');
+    else { const g=x=>chuan(x.gr).replace(/^WPB[SW]?$/,'WPB'), hit=L.some(a=>D.mac.some(d=>a.sp===d.sp&&(!d.gr||g(a)===g(d)))), half=L.some(a=>D.mac.some(d=>a.sp===d.sp&&d.gr&&!a.gr)), nh=x=>MAC[x.sp][1], cung=L.some(a=>D.mac.some(d=>nh(a)===nh(d)&&a.sp!==d.sp)), at=L.map(macT).join(' / ');
+      ad('Vật liệu',txt,at,hit?'ok':half||cung?'wa':'ng',hit?'':half?'Thực tế chưa rõ cấp (grade), tra MTC.':cung?'Khác mác: bản vẽ cần '+txt+', thực tế '+at+'. Cần thiết kế chấp thuận mới được thay.':'Sai vật liệu: bản vẽ cần '+txt+', thực tế '+at+'.'); } }
+  if(D.sp&&A.sp) ad('Loại hàng',D.sp,A.sp,D.sp===A.sp?'ok':'ng',D.sp===A.sp?'':'Khác loại hàng.');
+  if(D.cl) ad('Cấp áp lực','Class '+D.cl,A.cl?'Class '+A.cl:'chưa có',!A.cl?'wa':A.cl===D.cl?'ok':'ng',!A.cl?'Chưa thấy cấp áp lực trên vật tư.':A.cl===D.cl?'':'Sai cấp áp lực.');
+  const tam=D.sp==='PLATE'||(D.mac||[]).some(m=>/[SL]/.test(MAC[m.sp][0]))&&!D.nps, cb0=String(v.bv||'').trim()&&(v.dap||od||t);
+  if(cb0&&tam) ad('Kích thước','xem bản vẽ','app chưa so','wa','App chỉ so kích thước ống và phụ kiện ống; thép tấm, thép hình, bu lông phải tự so kích thước.');
+  else if(cb0){ if(!D.nps) ad('Cỡ ống','chưa đọc được',nA?'NPS '+nA:'chưa có','wa','Chưa đọc ra cỡ ống ở dòng bản vẽ. Ghi dạng 10", DN250 hoặc PD273.1x9.27.');
+    if(D.nps&&!W&&!rows.some(x=>x[0]==='Chiều dày')&&!D.cl) ad('Chiều dày','không ghi','chưa có','wa','Dòng bản vẽ chưa ghi chiều dày (STD, XS, SCH…).');
+    if(!(D.mac&&D.mac.length)) ad('Vật liệu','không ghi',(A.mac||[]).map(macT).join(' / ')||'chưa có','wa','Dòng bản vẽ chưa ghi mác vật liệu.'); }
+  // ong duc
+  const yd=v.yd||D.sm==='k', only=(A.mac||[]).find(m=>MAC[m.sp][3]);
+  if(only&&sm==='c') ad('Mối hàn dọc',only.sp+' là ống đúc','có mối hàn dọc','ng','Ống dập '+only.sp+' mà có mối hàn dọc là không đúng tiêu chuẩn này. Giữ lại, kiểm MTC.');
+  else if(yd) ad('Ống đúc','bắt buộc',sm==='k'?'không có mối hàn dọc':sm==='c'?'có mối hàn dọc':only?'theo mác '+only.sp:'chưa kiểm',sm==='c'?'ng':sm==='k'||only?'ok':'wa',sm==='c'?'Bản vẽ yêu cầu ống đúc nhưng vật tư có mối hàn dọc.':sm==='k'||only?'':'Chưa kiểm mối hàn dọc: nhìn mép trong, mài sáng hoặc xem MTC.');
+  // heat
+  if(v.mtc){ const h=chuan(A.heat), m=chuan(v.mtc); ad('Số heat','MTC: '+v.mtc.trim().toUpperCase(),A.heat||'chưa đọc được',!h?'wa':h===m?'ok':'ng',!h?'Chưa đọc được số heat trên vật tư.':h===m?'':'Số heat trên vật tư khác MTC: chứng chỉ này không phải của vật tư này.'); }
+  // ket luan
+  const co=!!(v.dap||od||t), cb=!!String(v.bv||'').trim(), S=x=>rows.some(r=>r[3]===x); let s='', T='Chưa đủ dữ liệu', N='';
+  const doRa=()=>{ const n=nA||D.nps; if(!n) return t&&!od0?'Có chiều dày nhưng thiếu cỡ ống: đo thêm đường kính ngoài hoặc chu vi.':''; const r=R(n); let q='NPS '+n+', đường kính ngoài '+f1(r[1])+' mm.'; if(t){ const u=near(n,t), ok=groups(n).filter(g=>t>=g.t*0.875-0.005&&t<=g.t*1.125), k=ok.filter(g=>g.t!==u.t); q+=' Dày '+f2(t)+' mm gần nhất với '+tenG(u)+' ('+f2(u.t)+' mm).'+(k.length?' Trong dung sai cũng có thể là '+k.map(tenG).join(', ')+', nên phải xem thêm chữ dập hoặc MTC.':''); } return q; };
+  if(!co&&!cb) N='Nhập chữ dập hoặc số đo ở ô 1, và dòng vật tư ở ô 2.';
+  else if(!cb){ N=doRa(); T=N&&(nA)?'Vật tư này là '+(wA?'NPS '+nA+' '+dG(wA):t&&nA?'NPS '+nA+' '+tenG(near(nA,t)):'NPS '+nA):T; if(S('ng')){ s='ng'; T='SỐ LIỆU MÂU THUẪN'; } N=(N?N+' ':'')+'Nhập dòng bản vẽ ở ô 2 để so đúng sai.'; }
+  else if(!co) N='Nhập chữ dập hoặc số đo của vật tư ở ô 1.';
+  else if(!rows.length) N='Chưa có mục nào so được giữa bản vẽ và vật tư.';
+  else if(S('ng')){ s='ng'; T='KHÔNG ĐÚNG BẢN VẼ — KHÔNG LẮP'; N='Để riêng vật tư, báo kho và người phụ trách.'; }
+  else if(S('wa')){ s='wa'; T='CHỜ XỬ LÝ — CHƯA ĐỦ KẾT LUẬN'; N='Các mục đã so đều chưa thấy sai, nhưng còn mục cần bổ sung.'; if(rows.some(r=>r[3]==='wa'&&r[2]!=='chưa có')) N='Còn mục cần làm rõ trước khi lắp.'; }
+  else { s='ok'; T='ĐÚNG BẢN VẼ Ở CÁC MỤC ĐÃ SO'; N=v.mtc?'':'Chưa so số heat với MTC.'; }
+  return {s,T,N,rows,ly:ly.filter(x=>x[1]).map(x=>x[1]).concat(lines),A,D,od:od0,t,nps:nA||D.nps||null,min:t}; }
+
+// ---- giao dien ----
+const IN=['dap','od','cv','t','sm','mtc','bv'], ST={ok:'Đúng',ng:'SAI',wa:'Chờ'};
+const el=(t,x,c)=>{ const e=document.createElement(t); if(x!=null) e.textContent=x; if(c) e.className=c; return e; };
+const val=()=>{ const v={yd:$('yd').checked}; IN.forEach(k=>v[k]=$(k).value); return v; };
+let last=null;
+function show(){ const r=last=compare(val()); $('kq').dataset.s=r.s; $('kqT').textContent=r.T; const n=$('kqN'); n.textContent=r.N; if(r.ly.length){ const u=el('ul'); r.ly.forEach(x=>u.appendChild(el('li',x))); n.appendChild(u); }
+  const tb=$('ss'); tb.hidden=!r.rows.length; tb.tBodies[0].replaceChildren(...r.rows.map(x=>{ const tr=el('tr'); x.slice(0,3).forEach(c=>tr.appendChild(el('td',c))); tr.appendChild(el('td',ST[x[3]],'st '+x[3])); return tr; }));
+  const g=$('gn'), P=[]; [['Chữ dập',r.A],['Bản vẽ',r.D]].forEach(([h,o])=>{ if(!o.gn.length) return; const p=el('p',h); p.style.cssText='font-weight:700;margin:6px 0 2px'; const d=el('dl',null,'gn'); o.gn.forEach(([a,b])=>d.append(el('dt',a),el('dd',b))); P.push(p,d); }); g.replaceChildren(...(P.length?P:[el('p','Chưa có chữ dập hay dòng bản vẽ.','note')]));
+  if(r.nps&&$('nps').value!==r.nps) $('nps').value=r.nps; tab(r.t); $('msg').textContent=''; }
+function tab(t){ const n=$('nps').value, r=R(n), u=t?near(n,t):null; $('npsN').textContent='Đường kính ngoài '+f1(r[1])+' mm, chu vi '+f1(r[1]*Math.PI)+' mm'+(u?'. Hàng tô màu gần nhất với số đo '+f2(t)+' mm.':'.');
+  $('sch').tBodies[0].replaceChildren(...groups(n).map(g=>{ const tr=el('tr'); if(u&&g.t===u.t) tr.className='hit'; [tenG(g),f2(g.t),f2(g.t*0.875),f2(r[1]-2*g.t),f2((r[1]-g.t)*g.t*0.0246615)].forEach(x=>tr.appendChild(el('td',x))); return tr; })); }
+function chu(){ const r=last, v=val(), L=['KIỂM VẬT TƯ — '+r.T]; if(v.dap) L.push('Chữ dập: '+v.dap); if(v.bv) L.push('Bản vẽ: '+v.bv); r.rows.forEach(x=>L.push('- '+x[0]+': bản vẽ '+x[1]+' | thực tế '+x[2]+' | '+ST[x[3]])); if(!r.rows.length&&r.N) L.push(r.N); r.ly.forEach(x=>L.push('* '+x)); return L.join('\n'); }
+B.forEach(r=>$('nps').appendChild(new Option('NPS '+r[0]+' — '+f1(r[1])+' mm',r[0]))); $('nps').value='10';
+$('mac').tBodies[0].replaceChildren(...Object.keys(MAC).map(k=>{ const tr=el('tr'); tr.append(el('td',k==='API5L'?'API 5L':k),el('td',MAC[k][2]),el('td',LN[MAC[k][0]])); return tr; }));
+IN.forEach(k=>$(k).addEventListener('input',()=>{ if(k==='od'&&$('od').value) $('cv').value=''; if(k==='cv'&&$('cv').value) $('od').value=''; show(); })); $('yd').addEventListener('change',show); $('nps').addEventListener('change',()=>tab(last&&last.nps===$('nps').value?last.t:null));
+const VD=[{dap:'DMF 10 XS B16.9 A234 WPB S564244',t:'15.54',bv:'CAP 10" STD A234 WPB'},{dap:'10" SCH40 ASTM A106 GR.B SMLS HEAT 4K2231',od:'273',t:'9.4 9.2 9.3',mtc:'4K2231',bv:'PD273.1x9.27 A106-B',yd:1},{cv:'530',t:'7.0'}];
+const dat=v=>{ IN.forEach(k=>$(k).value=v[k]||''); $('yd').checked=!!v.yd; show(); };
+document.querySelectorAll('[data-vd]').forEach(b=>b.onclick=()=>dat(VD[+b.dataset.vd])); $('xoa').onclick=()=>dat({});
+$('cp').onclick=async()=>{ const s=chu(); let ok=false; try{ await navigator.clipboard.writeText(s); ok=true; }catch(e){ const a=el('textarea'); a.value=s; document.body.appendChild(a); a.select(); try{ ok=document.execCommand('copy'); }catch(_){ } a.remove(); } $('msg').textContent=ok?'Đã chép, dán vào Zalo được.':'Trình duyệt không cho chép.'; };
+$('in').onclick=()=>window.print();
+show(); window.__vt={decode,compare,groups,npsByOD,dat,chu};
+})();
+</script>
+</body></html>
