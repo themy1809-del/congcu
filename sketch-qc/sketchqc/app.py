@@ -45,6 +45,7 @@ class App(tk.Tk):
         self.v_prj = tk.StringVar(value=self.store.get("last", "")); self.v_secs = tk.StringVar()
         self.v_pkl = tk.StringVar(value=cfg.get("pkl", "")); self.v_ga = tk.StringVar(value=cfg.get("ga", ""))
         self.v_sec = tk.StringVar(value=cfg.get("sections", "")); self.v_out = tk.StringVar(value=cfg.get("out", os.path.join(os.getcwd(), "out")))
+        self.v_noz = tk.StringVar(value=cfg.get("nozzles", ""))
         self.v_tpl = tk.StringVar(value=cfg.get("templates", os.path.join(os.getcwd(), "templates")))
         self._style(); self._ui()
         for v in (self.v_pkl, self.v_ga, self.v_sec): v.trace_add("write", lambda *a: self._chips())
@@ -118,6 +119,7 @@ class App(tk.Tk):
         rows = (("PKL / checklist (xlsx)", self.v_pkl, lambda: self.pick(self.v_pkl, [("Excel", "*.xlsx")], after=self.load_pkl), "Danh sách cấu kiện theo section"),
                 ("GA – hình chiếu đứng (DXF/DWG)", self.v_ga, lambda: self.pick(self.v_ga, [("DXF/DWG", "*.dxf *.dwg")]), "Cần cho section thân ống; vành riser không cần"),
                 ("SECTIONS – mặt cắt (1 hay nhiều tờ)", self.v_sec, lambda: self.pick(self.v_sec, [("DXF/DWG", "*.dxf *.dwg")], multi=True), "Chọn tất cả các tờ mặt cắt một lần"),
+                ("Nozzle schedule (xlsx)", self.v_noz, lambda: self.pick(self.v_noz, [("Excel", "*.xlsx")]), "Không bắt buộc; có thì bảng vật tư tự điền OD, ID, T, vật liệu"),
                 ("Thư mục kết quả", self.v_out, lambda: self.pickdir(self.v_out), "Nơi lưu DXF, PDF, JSON của từng section"),
                 ("Thư mục mẫu (templates)", self.v_tpl, lambda: self.pickdir(self.v_tpl), "Không bắt buộc"))
         for r, (label, var, cmd, hint) in enumerate(rows):
@@ -125,7 +127,7 @@ class App(tk.Tk):
             tk.Label(c, text=hint, bg=CARD, fg=MUTE, font=(F, 9)).grid(row=2 * r + 1, column=0, sticky="w", padx=16)
             tk.Entry(c, textvariable=var, font=(F, 10), relief="flat", highlightthickness=1, highlightbackground="#B9C3CF", highlightcolor=BLUE).grid(row=2 * r, column=1, rowspan=2, sticky="ew", padx=8, pady=(14, 0), ipady=5)
             self._btn(c, "Chọn…", cmd).grid(row=2 * r, column=2, rowspan=2, padx=(0, 16), pady=(14, 0))
-        tk.Frame(c, bg=CARD, height=16).grid(row=10, column=0)
+        tk.Frame(c, bg=CARD, height=16).grid(row=2 * len(rows), column=0)
         bar = tk.Frame(pg, bg=BG); bar.grid(row=1, column=0, sticky="w", pady=14)
         self._btn(bar, "Lưu dự án", self.save_cfg, "primary").pack(side="left")
         self._btn(bar, "Sang bước 2 · Dựng sketch", lambda: self.show("run")).pack(side="left", padx=8)
@@ -168,12 +170,14 @@ class App(tk.Tk):
         db = tk.Frame(dc, bg=CARD); db.grid(row=2, column=0, sticky="ew", padx=12, pady=8); db.columnconfigure(0, weight=1); db.columnconfigure(1, weight=1)
         self._btn(db, "Mở PDF", lambda: self.open_result(".pdf")).grid(row=0, column=0, sticky="ew", padx=4, pady=3)
         self._btn(db, "Mở trong AutoCAD", lambda: self.open_result(".dxf")).grid(row=0, column=1, sticky="ew", padx=4, pady=3)
-        self.b_ok = self._btn(db, "Duyệt section này vào bộ đề", self.approve, "ok"); self.b_ok.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Dạy app: mã này là…", self.teach).grid(row=2, column=0, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Mở file quy tắc", self.open_rules).grid(row=2, column=1, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=4, column=0, sticky="ew", padx=4, pady=3)
-        self._btn(db, "Sửa sketch bằng lời…", self.sua_bang_loi).grid(row=4, column=1, sticky="ew", padx=4, pady=3)
-        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=5, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Phiếu kiểm soát (PDF)", lambda: self.open_result(".pdf", "QC_KICH_THUOC")).grid(row=1, column=0, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Phiếu ghi số đo (Excel)", lambda: self.open_result(".xlsx", "QC_KICH_THUOC")).grid(row=1, column=1, sticky="ew", padx=4, pady=3)
+        self.b_ok = self._btn(db, "Duyệt section này vào bộ đề", self.approve, "ok"); self.b_ok.grid(row=2, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Dạy app: mã này là…", self.teach).grid(row=3, column=0, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Mở file quy tắc", self.open_rules).grid(row=3, column=1, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Hỏi AI về kết quả…", self.ask_ai).grid(row=5, column=0, sticky="ew", padx=4, pady=3)
+        self._btn(db, "Sửa sketch bằng lời…", self.sua_bang_loi).grid(row=5, column=1, sticky="ew", padx=4, pady=3)
+        self.b_log = self._btn(db, "▸ Nhật ký chi tiết", self.toggle_log); self.b_log.grid(row=6, column=0, columnspan=2, sticky="ew", padx=4, pady=3)
 
         self.logbox = tk.Frame(pg, bg=BG); self.logbox.columnconfigure(0, weight=1)
         self.log = tk.Text(self.logbox, wrap="word", state="disabled", font=("Consolas", 9), height=9, bg="#FFFFFF", fg=MUTE, relief="flat", highlightthickness=1, highlightbackground=LINE, padx=10, pady=6)
@@ -196,8 +200,8 @@ class App(tk.Tk):
         c = {s: sum(1 for r in self.rows.values() if r["status"] == s) for s in (ST_OK, ST_WARN, ST_STOP, ST_NONE)}
         self.count.configure(text=f"{len(self.rows)} section · {c[ST_OK]} đạt · {c[ST_WARN]} cần soát · {c[ST_STOP]} dừng · {c[ST_NONE]} chưa dựng")
 
-    def _result_file(self, k, ext):
-        return os.path.join(self.v_out.get(), f"SKETCH_{k.replace(' ', '_')}{ext}")
+    def _result_file(self, k, ext, dau="SKETCH"):
+        return os.path.join(self.v_out.get(), f"{dau}_{k.replace(' ', '_')}{ext}")
 
     def _detail(self):
         sel = self.tree.selection()
@@ -225,10 +229,10 @@ class App(tk.Tk):
             for line in info["trace"]: t.insert("end", line + "\n", "bad" if line.startswith("7 dừng") else "ok")
         t.configure(state="disabled")
 
-    def open_result(self, ext):
+    def open_result(self, ext, dau="SKETCH"):
         sel = self.tree.selection()
         if not sel: return messagebox.showinfo(APP, "Chọn một section trong bảng trước.")
-        p = self._result_file(sel[0], ext)
+        p = self._result_file(sel[0], ext, dau)
         if not os.path.exists(p): return messagebox.showinfo(APP, f"{sel[0].title()} chưa có file {ext}. Dựng sketch trước.")
         if sys.platform.startswith("win"): os.startfile(p)
         else: subprocess.Popen(["xdg-open", p])
@@ -253,14 +257,14 @@ class App(tk.Tk):
     def save_cfg(self):
         name = self.v_prj.get().strip() or os.path.splitext(os.path.basename(self.v_pkl.get()))[0] or "Du an"
         self.v_prj.set(name)
-        self.store["projects"][name] = {"pkl": self.v_pkl.get(), "ga": self.v_ga.get(), "sections": self.v_sec.get(), "out": self.v_out.get(), "templates": self.v_tpl.get()}
+        self.store["projects"][name] = {"pkl": self.v_pkl.get(), "ga": self.v_ga.get(), "sections": self.v_sec.get(), "out": self.v_out.get(), "templates": self.v_tpl.get(), "nozzles": self.v_noz.get()}
         self.store["last"] = name
         json.dump(self.store, open(CFG, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         self.cb.configure(values=sorted(self.store["projects"])); self.say(f"Đã ghi nhớ dự án '{name}' – lần sau chỉ cần gõ số section.")
     def load_project(self):
         c = self.store["projects"].get(self.v_prj.get())
         if not c: return
-        self.v_pkl.set(c.get("pkl", "")); self.v_ga.set(c.get("ga", "")); self.v_sec.set(c.get("sections", "")); self.v_out.set(c.get("out", "")); self.v_tpl.set(c.get("templates", ""))
+        self.v_pkl.set(c.get("pkl", "")); self.v_ga.set(c.get("ga", "")); self.v_sec.set(c.get("sections", "")); self.v_out.set(c.get("out", "")); self.v_tpl.set(c.get("templates", "")); self.v_noz.set(c.get("nozzles", ""))
         self.store["last"] = self.v_prj.get(); self.cache.clear()
         if self.v_pkl.get(): self.load_pkl()
 
@@ -316,6 +320,10 @@ class App(tk.Tk):
             secs = [self.docs(p) for p in self.v_sec.get().split(";") if p.strip()]
             os.makedirs(self.v_out.get(), exist_ok=True); tpl = self.v_tpl.get() or None
             core.RULES = rules.load(self.v_out.get())
+            from . import phieu; core.NOZ = None
+            if self.v_noz.get():
+                try: core.NOZ = phieu.doc_nozzle(self.v_noz.get()); self.say(f"Nozzle schedule: {len(core.NOZ)} nozzle")
+                except Exception as ex: self.say(f"! Không đọc được nozzle schedule: {ex}")
             from . import khung; khung.PROJECT = self.v_prj.get().strip()
             if core.RULES.get("_loi"): self.say("! " + core.RULES["_loi"])
             _ga = {}

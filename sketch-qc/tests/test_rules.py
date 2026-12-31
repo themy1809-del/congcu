@@ -157,6 +157,25 @@ def test_nozzle_cung_va_nhan():
     c = {q[3]: (q[2], q[4]) for q in N.chuoi_cung(ds, R)}; k = math.pi / 180 * R
     assert "N4" not in c and c["N1"][0] == "270°" and abs(c["N1"][1] - 2 * k) < 1e-6 and abs(c["N2"][1] - 5 * k) < 1e-6 and c["N3"][0] == "N2" and abs(c["N3"][1] - 5 * k) < 1e-6
 
+def test_phieu_kiem_soat():
+    """số trên phiếu = số đang hiện trên sketch; dung sai theo bảng ISO 13920; không làm tròn hai lần; nozzle schedule lệch OD phải báo"""
+    import tempfile, openpyxl
+    from sketchqc import phieu as F
+    assert [F.iso_b(v) for v in (30, 31, 400, 401, 1000, 2000, 4000, 7300, 8301, 22934)] == [1, 2, 2, 3, 3, 4, 6, 8, 10, 16] and F.iso_g(4000) == 11 and F.iso_g(7300) == 16
+    d = {"H": 2000.0, "OD_top": 3000.0, "rows": [["A1", "ID landing bar đáy, 0°", 2900.0], ["A9", "Chu vi đáy (OD)", 9424.8], ["A11", "Cao tổng tại 0°", 2000.0], ["A12", "Cao tổng tại 90°", 2000.0], ["A19", "tim → mặt ngoài cùng (…)", 1879.4], ["A20", "Bề rộng (đường kính) thân", 503.5], ["A21", "N1: cung trên mặt ngoài vỏ từ đường 0° đến tim N1", 254.8], ["N1", "N1: cao tim từ đáy landing bar", 900], ["P1", "PLUMB 0°", ""], ["L1", "LEVEL 0°", ""]],
+         "rings": [{"codes": ["TED1"]}], "warnings": [], "evidence": [{"name": "OD", "source": "a", "value": 1, "check": "b", "check_value": 5, "ok": False}],
+         "nozzles": [{"ten": "N1", "goc": 10, "od": 44.0, "rong": [44.0]}, {"ten": "N2", "goc": 90, "od": 273.0, "rong": [273.0, 526.0]}, {"ten": "N3", "goc": 90, "od": 500.0, "rong": [500.0]}]}
+    sc = [{"t": "dim", "name": "A1", "v": 2900}, {"t": "dim", "name": "A11", "v": 2000}, {"t": "dim", "name": "A19", "v": 1880}, {"t": "text", "s": "A9 – CIRCUMFERENCE (BOTTOM OD 3000) = 9425 mm"}, {"t": "text", "s": "N1  10°  OD 44  EL 900  ARC 0°-N1 = 255"}]
+    D = {q[0]: q for q in F.diem_do(d, sc)}
+    assert [D[k][2] for k in ("A1", "A9", "A11", "A12", "A19", "A20", "A21", "N1")] == [2900, 9425, 2000, 2000, 1880, 503.5, 255, 900]
+    assert [D[k][5] for k in ("A1", "A9", "A12", "A19", "A20", "A21", "N1", "P1", "L1")] == ["ID", "CHU_VI", "CAO", "TIM", "RONG", "CUNG", "CAO_DO", "PLUMB", "LEVEL"] and D["P1"][3] == 9 and D["P1"][4] == "max"
+    assert F._gon(["A1", "A2", "A3", "A5", "N1"]) == "A1~A3, A5, N1"
+    g = tempfile.mkdtemp(); assert F.doc_dung_sai(g) == {}; p = os.path.join(g, "DUNG_SAI_DU_AN.xlsx"); wb = openpyxl.load_workbook(p); wb.active["C2"] = "±5"; wb.save(p); assert F.doc_dung_sai(g) == {"ID": 5.0} and F.diem_do(d, sc, {"ID": 5.0})[0][3::3] == (5.0, "dự án")
+    q = os.path.join(g, "noz.xlsx"); wb = openpyxl.Workbook(); ws = wb.active; ws.append(["TED"]); ws.append(["NOZ. NO.", "DESCRIPTION", "SIZE & RATING", "MATERIAL", "CON", "OD (mm)", "CHIỀU DÀY DANH NGHĨA (mm)"])
+    for r in (["N1", "TE", '1" 3000# B16.11', "A105", "SW", 33.4, 5.69], ["N2", "VB", '10" STD', "A106", "BE", 273.1, 9.27], ["N3", "X", '24" STD', "A106", "BE", 610, 9.53]): ws.append(r)
+    wb.save(q); V = {r[0]: r for r in F.vat_tu(d, [{"code": "TED1", "profile": "PL16X100", "length": 10}, {"code": "XXTJS1", "profile": "PL1X1", "length": 1}], F.doc_nozzle(q)) if len(r) > 1}
+    assert V["Vành 1"][9] == 16 and "Khớp hình" in V["N2"][10] and "LỆCH" in V["N3"][10] and "Khớp nối" in V["N1"][10] and abs(V["N2"][8] - 254.56) < 1e-6 and not any("TJS" in r[2] for r in V.values())
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

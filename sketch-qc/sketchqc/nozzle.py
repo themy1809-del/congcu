@@ -173,7 +173,7 @@ def phan_tich(model, core, log=print):
         if d is None: continue
         tops = {t for a in r.apps for t in a["tops"]}; nh = nhan_view(d, core.group_views(d)[r.view_id], core.walk_view)
         ds, thieu, l = tim(r, model.scale_sec, nh, tops); lon.update(l); D[id(r)] = (ds, thieu, nh)
-        for a in r.apps: a["ten"] = next((t for t, g in l.items() if set(g) & set(a["tops"])), None)
+        for a in r.apps: a["cac_ten"] = [t for t, g in l.items() if set(g) & set(a["tops"])]; a["ten"] = next(iter(a["cac_ten"]), None)
         bo_lap_sau(model, r, d, core, log)
     thay = {n["ten"] for ds, _, _ in D.values() for n in ds} | set(lon); model.nz_thieu = []
     for r in model.rings:
@@ -199,6 +199,7 @@ def ve(sk, r, C, s_text, nm_next, app_rows, vuong, dat, R):
             if c: chu += f"  ARC {c[2]}-{c[3]} = {math.floor(c[4] + 0.5)}"
             else: chu += f"  ON {ax}° LINE"
             if n["od"] >= 100: chu += f"  CL TO FACE {math.floor(R + n['t1'] + 0.5)}"; app_rows.append([n["ten"], f"{n['ten']}: tim ống đến mặt ngoài ({n['goc']:.4g}°, mặt cắt {r.view_num})", round(R + n["t1"], 1)])
+            if n["cao"]: app_rows.append([n["ten"], f"{n['ten']}: cao tim từ đáy landing bar ({n['goc']:.4g}°)", n["cao"]])
             W = len(chu) * H * 0.68 + 330
             if ax == 270: x1 = C[0] + R - 1100; y = C[1] + ((len(L) - 1) / 2 - i) * 230; y += 130 if y >= C[1] - 1 else -130
             elif ax == 90: x1 = C[0] - R + 1100 + W; y = C[1] + ((len(L) - 1) / 2 - i) * 230; y += 130 if y >= C[1] - 1 else -130
@@ -216,3 +217,54 @@ def ve(sk, r, C, s_text, nm_next, app_rows, vuong, dat, R):
                 sk.json["dims"].append({"name": ten, "value": round(c[4], 1), "cung": True})
             else: m = P(g, RI)
             dau = (x1 + 40, y) if abs(m[0] - x1) < abs(m[0] - x0) else (x0 - 40, y); sk.line(m, dau, "SKETCH-DIM", 256)
+
+def danh_sach(model):
+    """mọi nozzle có tên trên các mặt cắt của section, để lập bảng vật tư: rong = các bề rộng đo được trên hình (so với OD trong schedule)"""
+    from .core import part_boxes, _ac
+    ra = {}
+    for r in model.rings:
+        for n in getattr(r, "nz", []): ra.setdefault(n["ten"], {"ten": n["ten"], "goc": round(n["goc"], 2), "od": round(n["od"], 1), "cao": n.get("cao"), "rong": sorted({round(w, 1) for w in n["ws"]})})
+        B = part_boxes(r.parts, model.scale_sec, r.r["center"])
+        for a in r.apps:
+            for ten in a.get("cac_ten") or ([a["ten"]] if a.get("ten") else []):
+                ra.setdefault(ten, {"ten": ten, "goc": a["angle"], "od": round(a["body_w"], 1), "cao": None, "rong": sorted({round(_ac(B[t], a["axis"])[3] - _ac(B[t], a["axis"])[2], 1) for t in a["tops"] if t in B})})
+    return list(ra.values())
+
+def trai_phang(sk, model, x0, y0, ten_cung):
+    """HÌNH TRẢI PHẲNG mặt ngoài vỏ quanh nhóm nozzle nhỏ, nhìn từ ngoài vào: ngang = cung thật, đứng = cao độ thật, 1:1. ten_cung: {tên nozzle: nhãn A}.
+    Chỉ vẽ khi biết đủ cao độ và hướng nhìn mặt cắt (ký hiệu cắt trên GA). Trả [(góc, x0, y0, x1, y1)]"""
+    R = model.OD_top / 2; ra = []
+    huong = {(1 if u[1] < 0 else -1) for n, a, b, u in model.ga.get("cuts", []) if n in {str(r.view_num) for r in model.rings if r.nz} and abs(u[1]) > 1e-6}
+    ds = [n for r in model.rings for n in r.nz]
+    for ax in sorted({round(n["goc"] / 90) % 4 * 90 for n in ds}):
+        L = [n for n in ds if round(n["goc"] / 90) % 4 * 90 == ax and n["od"] < 150]
+        if len(L) < 2: continue
+        if any(not n["cao"] for n in L) or len(huong) != 1: model.warnings.append(f"Chưa vẽ hình trải phẳng nozzle hướng {ax}°: thiếu cao độ hoặc hướng nhìn mặt cắt"); continue
+        w = next(iter(huong)); W = lambda n: w * ((n["goc"] - ax + 180) % 360 - 180) * math.pi / 180 * R      # mặt cắt nhìn từ trên xuống: đứng ngoài nhìn vào, góc tăng về bên phải
+        zs = sorted({n["cao"] for n in L}); zm = zs[0]; X = [W(n) for n in L]; rong = max(X + [0]) - min(X + [0]); cao = zs[-1] - zs[0]
+        from .khung import KS, X0, X1, Y1, YT
+        k = next(q for q in KS if q >= max((rong + 500) / (X1 - X0 - 120), (cao + 100) / (Y1 - YT - 120)))
+        ox, oy = x0 + 90 * k - min(X + [0]), y0 + 60 * k; P = lambda s, z: (ox + s, oy + z - zm); h = 3 * k; T = lambda p, t, hh=h, al="MIDDLE_CENTER": sk.text(p, t, hh, align=al)
+        tren, duoi = P(0, zs[-1] + 48 * k), P(0, zm - 42 * k); sk.line(P(0, zs[-1] + 19 * k), P(0, zm - 19 * k), color=8); T((tren[0], tren[1] + 5 * k), f"{ax}°", 4 * k)
+        T((P(min(X + [0]), 0)[0] - 45 * k, tren[1]), f"TO {(ax - 90 * w) % 360}°"); T((P(max(X + [0]), 0)[0] + 45 * k, tren[1]), f"TO {(ax + 90 * w) % 360}°")
+        gd = {"dimtxt": 2.8 * k, "dimasz": 2.2 * k, "dimexo": 1.2 * k, "dimexe": 1.2 * k, "dimgap": 0.8 * k}
+        def dim(p1, p2, base, goc):
+            sk.msp.add_linear_dim(base=base, p1=p1, p2=p2, angle=goc, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"}, override=gd).render()
+        for z in zs:
+            N = sorted([n for n in L if n["cao"] == z], key=W); xs = [W(n) for n in N]; phia = 1 if z == zs[-1] and len(zs) > 1 else -1
+            sk.line(P(min(xs + [0]) - 14 * k, z), P(max(xs + [0]) + 14 * k, z), color=8); T(P(min(xs + [0]) - 16 * k, z), f"EL {z}", al="MIDDLE_RIGHT")
+            for n in N:
+                sk.circle(P(W(n), z), n["od"] / 2, "SKETCH-QC"); T(P(W(n) + 4 * k + n["od"] / 2, z - phia * (n["od"] / 2 + 4 * k)), n["ten"], 3 * k)
+            moc = {f"{ax}°": 0.0, **{n["ten"]: W(n) for n in N}}; bac = {}
+            for a0, a1, t0, t1, dai in chuoi_cung(N, R):
+                if t0 not in moc: continue
+                xa, xb = moc[t0], moc[t1]; assert abs(abs(xb - xa) - dai) < 0.5, (t1, xa, xb, dai)
+                yb = z + phia * 20 * k; dim(P(min(xa, xb), z), P(max(xa, xb), z), P(0, yb), 0)
+                if t1 in ten_cung:      # ô nhãn cùng tên với nhãn trên mặt cắt: cùng một điểm đo
+                    q = (P((xa + xb) / 2, 0)[0], P(0, yb + phia * 8 * k)[1]); sk.msp.add_lwpolyline([(q[0] + i * 5.5 * k, q[1] + j * 2.6 * k) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], close=True, dxfattribs={"layer": "SKETCH-QC"}); T(q, ten_cung[t1], 2.8 * k)
+        if len(zs) > 1:
+            xd = P(max(X + [0]), 0)[0] + 30 * k
+            for a, b in zip(zs, zs[1:]): dim(P(max(X + [0]), a), P(max(X + [0]), b), (xd, 0), 90)
+        T((P((max(X + [0]) + min(X + [0])) / 2, 0)[0], duoi[1] - 8 * k), f"NOZZLES AT {ax}° - DEVELOPED VIEW FROM OUTSIDE, ARC ON SHELL OD", 3.6 * k)
+        ra.append((ax, x0, duoi[1] - 16 * k, P(max(X + [0]), 0)[0] + 90 * k, tren[1] + 14 * k)); x0 = ra[-1][3] + 3000
+    return ra

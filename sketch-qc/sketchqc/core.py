@@ -1212,7 +1212,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.label((tp[0] + px * 330, tp[1] + py * 330), f"A{i+5}")
     # A19+ : nozzle / gối / chi tiết nhô ra — trên mặt cắt: tim → mặt bích, tim → mút ngoài, bề rộng thân, lệch tim
     app_rows = []; nA = [19]
-    from .nozzle import ve as _nz_ve
+    from .nozzle import ve as _nz_ve, danh_sach as _nz_danh_sach
     def nm_next():
         n = f"A{nA[0]}"; nA[0] += 1; return n
     # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
@@ -1477,6 +1477,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     if getattr(model, "side", None): figs.insert(3, (f"{model.name} - HINH CHIEU DUNG B (NHIN CANH) - CAO DO", *model.side_fig))
     for ring, C, ext, exv in app_figs:
         figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 300, -R - exv - 600, C[0] + R + ext + 300, R + exv + 100))
+    from .nozzle import trai_phang
+    ten_c = {g_.group(1): r_[0] for r_ in app_rows if (g_ := re.match(r"([A-Z]\d+[A-Z]?): cung", str(r_[1])))}
+    for ax_, *h_ in trai_phang(sk, model, max(f_[3] for f_ in figs) + 4000, -R, ten_c): figs.insert(2 + len(app_figs), (f"{model.name} - NOZZLES AT {ax_}° DEVELOPED VIEW - ARC ON SHELL OD", *h_))
     # ---------- tự kiểm: lỗi người dùng đã nhận xét không được lặp lại → không đạt thì KHÔNG xuất
     bad = self_check(sk, model, Cb, Ct, R, xl, xr, y0)
     if bad: raise ValueError("TỰ KIỂM KHÔNG ĐẠT, không xuất sketch: " + "; ".join(dict.fromkeys(bad)))
@@ -1492,7 +1495,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             "elevations": n_el, "complex": model.complex, "others": sorted({o["code"] for o in model.others}),
             "scale_sec": s, "scale_ga": S, "warnings": model.warnings,
             "rows": standard_rows(model) + app_rows + extra_rows, "appendage_dims": app_rows, "dims": sk.json["dims"], "signature": signature(model),
-            "adjust_applied": bool(adj), "evidence": ev, "verified": not bad_ev}
+            "adjust_applied": bool(adj), "evidence": ev, "verified": not bad_ev, "nozzles": _nz_danh_sach(model)}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"section": model.name, "signature": signature(model), "units": "mm", "scene": sk.scene,
                "snap": snap_points(model, Cb, Ct, xl, xr, y0, y2)}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -1568,6 +1571,7 @@ def parse_sections(text: str):
 
 # ----------------------------------------------------------------------------- kiểm chứng chéo (mỗi số đo chính ≥ 2 nguồn độc lập)
 RHO = 7.85e-6   # kg/mm3
+NOZ = None      # nozzle schedule đã nạp (phieu.doc_nozzle)
 RULES = None      # quy tắc soi đang dùng (rules.load); app/CLI đặt trước khi chạy
 TRACE = []        # các bước suy luận của section đang chạy
 def rule(name):
@@ -1770,6 +1774,9 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
             try:
                 jd = json.load(open(jp, encoding="utf-8")); jd["trace"] = d["trace"]; json.dump(jd, open(jp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             except Exception: pass
+        from . import phieu
+        try: phieu.lap(key, items, d, out_dir, NOZ, tuple(SKIP_PREFIX), log)
+        except Exception as ex: log(f"  ! Chưa lập được phiếu kiểm soát kích thước: {ex}")
     return d
 
 def _run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
@@ -1815,9 +1822,13 @@ def main(argv=None):
     ap.add_argument("--sections", required=True, action="append", help="tờ SECTIONS (lặp lại được cho nhiều tờ)")
     ap.add_argument("--section", action="append", required=True, help="vd: 30 hoặc 'SECTION 30' (lặp lại được)")
     ap.add_argument("--out", default="out")
+    ap.add_argument("--nozzles", default=None, help="nozzle schedule (xlsx) để điền bảng vật tư")
     ap.add_argument("--templates", default=None, help="thư mục mẫu điều chỉnh theo chữ ký (vd templates/)")
     a = ap.parse_args(argv)
     t = time.time()
+    if a.nozzles:
+        global NOZ
+        from . import phieu; NOZ = phieu.doc_nozzle(a.nozzles); print(f"Nozzle schedule: {len(NOZ)} nozzle")
     pkl = load_pkl(a.pkl); print(f"PKL: {len(pkl)} section ({time.time()-t:.1f}s)")
     sec_doc = [read_any(p_) for p_ in a.sections]; print(f"SECTIONS đã đọc: {len(sec_doc)} tờ ({time.time()-t:.1f}s)")
     _ga = {}

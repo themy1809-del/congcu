@@ -34,6 +34,11 @@ bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với
 File DXF đã đặt sẵn **dim style `SKETCH-QC` hiện hành** (chữ 125, mũi tên 100, DIMLFAC 1), text style `ARIAL-BOLD`, layer `SKETCH-QC`, chiều cao chữ 100.
 Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **`NHAN_QC_GOC`** (tên | góc) bằng `INSERT`, tỷ lệ 1, đặt sát số dim, đánh số tiếp A19, A20… **Không SCALE hình, không đổi DIMSCALE/DIMLFAC.**
 
+## Phiếu kiểm soát kích thước và bảng vật tư
+Dựng sketch xong, app lập luôn `QC_KICH_THUOC_SECTION_x.pdf` (in A3) và `.xlsx` (gõ số đo, tự báo ĐẠT / KHÔNG).
+- Dung sai: lần đầu app tạo `DUNG_SAI_DU_AN.xlsx` trong thư mục kết quả. Điền dung sai dự án vào cột C rồi xuất lại; ô để trống thì dùng ISO 13920 cấp B / G và ghi là đề xuất.
+- Nạp thêm nozzle schedule (bước 1) thì bảng vật tư tự điền quy cách, vật liệu, OD, ID, T.
+
 ## Xoá điểm đo mà số vẫn liên tục (tự cài vào AutoCAD)
 Khi mở app (và mỗi lần xuất sketch), app tự cài lệnh vào AutoCAD của máy (`%APPDATA%\Autodesk\ApplicationPlugins\QC_DON_SO.bundle`). Mở lại AutoCAD là dùng được:
 - Xoá nhãn A19 trở đi, nhãn P (plumb), L (level) bằng Delete: các số sau tự dồn lên, ô vuông tự mất theo.

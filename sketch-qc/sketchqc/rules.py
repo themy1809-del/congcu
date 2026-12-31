@@ -100,8 +100,8 @@ SO_QUY_TAC = [
     ("Số đo", "Nozzle nhỏ: đọc nhãn N… trên mặt cắt, theo mũi tên tìm đúng nozzle; ghi góc, OD, cao độ và cung trên mặt ngoài vỏ nối tiếp từ đường góc gần nhất; nhãn nào không tìm ra thì cảnh báo", "khoa"),
     ("Số đo", "Cao độ nozzle nhỏ chỉ ghi khi số cái ở mỗi cao độ trên GA khớp số nozzle của từng mặt cắt; không khớp thì để trống cho QC đo", "khoa"),
     ("Số đo", "Mặt cổ manhole = dim tổng trừ dim đoạn ghi trên bản vẽ (vd 4130 − 250), khớp hình trong 1 mm", "khoa"),
-    ("Hình", "Hình trải phẳng cho nhóm nozzle nhỏ sát nhau", "chua"),
-    ("Số đo", "Section phức tạp kèm phiếu riêng: cách đo, dung sai, điểm cần kỹ thuật chốt", "chua"),
+    ("Hình", "Hình trải phẳng cho nhóm nozzle nhỏ sát nhau, nhìn từ ngoài vào; cùng nhãn A với mặt cắt; chỉ vẽ khi biết đủ cao độ và hướng nhìn", "khoa"),
+    ("Số đo", "Mỗi section kèm phiếu kiểm soát kích thước (PDF, Excel): số lấy đúng số trên sketch, dung sai ISO 13920 đề xuất hoặc theo DUNG_SAI_DU_AN.xlsx, điểm cần kỹ thuật chốt", "khoa"),
     ("Hình", "Không vẽ đĩa manhole/rupture disc (nhãn RPD) và ống lắp sau bình (nhãn mã không thuộc section); giữ cổ, mặt bích hàn liền vỏ để đo", "khoa"),
     ("Loại cấu kiện", "Ống thẳng, có hoặc không có nozzle/gối; côn đồng tâm; vành riser 1–3 đoạn; ống đầu cắt xiên 45°; co vuông lắp nằm ngang; co riser có hộp cánh hướng dòng", "lam"),
     ("Suy luận", "Không công thức nào khớp thì chọn mặt cắt theo mã, lấy dim có sẵn trên bản vẽ thành điểm đo A19…, luôn CẦN SOÁT", "khoa"),
@@ -109,5 +109,5 @@ SO_QUY_TAC = [
     ("Loại cấu kiện", "Côn lệch tâm; cổ áo (2 hình chiếu đứng)", "chua"),
     ("Loại cấu kiện", "Ống có bình ngang (flash bell): hình chiếu bằng, đo cung đến nozzle nghiêng, đo tim ống đến 2 mép vành tăng cứng", "chua"),
     ("Loại cấu kiện", "Section gồm vành hở có tấm khép, thân ống nằm nghiêng 45° trên GA", "chua"),
-    ("Bảng kèm", "Bảng check vật tư nozzle (OD, ID, T theo mm và inch); phiếu kiểm soát kích thước", "chua"),
+    ("Bảng kèm", "Bảng check vật tư nozzle (OD, ID, T theo mm và inch) từ checklist và nozzle schedule; OD lệch hình vẽ thì báo", "lam"),
 ]
