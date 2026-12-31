@@ -5,6 +5,7 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('n3','Nhà 3D','Vẽ mặt bằng 2D, dựng phối cảnh 3D','cong-cu/nha-3d.html'),
       ('cad','Vẽ CAD 2D','Vẽ sketch 2D kiểu CAD, mở và xuất DXF','cong-cu/ve-cad.html'),
       ('vt','Vật tư','Đọc chữ dập, tra Schedule, so với bản vẽ','cong-cu/vat-tu.html'),
+      ('tc','Tra tiêu chuẩn','Mặt bích, nozzle, olet, gioăng','cong-cu/tra-cuu.html'),
       ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
       ('pdf','PDF xưởng','Gộp, tách, sắp trang, đóng dấu PDF','cong-cu/pdf-xuong.html'),
       ('k3d','Khối 3D','Dựng khối đặc, xuất STEP / STL','cong-cu/khoi-3d.html')]
@@ -47,6 +48,8 @@ html='''<!DOCTYPE html>
       <h2>Vẽ sketch kiểu CAD</h2><span>Vẽ CAD 2D 1.1 — đường, chữ nhật, tròn, cung, kích thước, chữ; sao chép, đối xứng, xoay, cắt xén, bo góc; vẽ theo số gõ vào (1500, 1500&lt;30, @200,100), bắt điểm, khoá vuông góc, ba kiểu nét; mở file DXF (kể cả bản khai triển từ công cụ tính toán) và xuất DXF, ảnh.</span><b class="go">Mở Vẽ CAD 2D →</b></button>
     <button class="cd" data-a="vt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11a5 5 0 0 1 0 10H4z"/><ellipse cx="4" cy="12" rx="2" ry="5"/><path d="M10 12l2 2 4-4"/></svg>
       <h2>Kiểm vật tư</h2><span>Vật tư 1.1 — đọc chữ dập trên ống, cap, mặt bích; đo chu vi và chiều dày ra Schedule; so với dòng vật tư trên bản vẽ: đúng, sai hay chờ xử lý; kiểm MTC và soát cả danh sách.</span><b class="go">Mở Vật tư →</b></button>
+    <button class="cd" data-a="tc"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="6.5"/><path d="M24 11.5h.01M24 36.5h.01M11.5 24h.01M36.5 24h.01"/></svg>
+      <h2>Tra mặt bích, nozzle</h2><span>Tra tiêu chuẩn 1.0 — mặt bích Class 150 đến 600, đo bích ra cỡ và class, 18 kiểu nozzle kèm điểm QC cần kiểm, tính cắt ống cổ nozzle, olet, gioăng, áp suất theo nhiệt độ.</span><b class="go">Mở Tra tiêu chuẩn →</b></button>
     <button class="cd" data-a="pdf"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6h17l9 9v27H12z"/><path d="M29 6v9h9"/><path d="M18 26h12M18 33h12M18 19h6"/></svg>
       <h2>Gộp, tách, đóng dấu PDF</h2><span>PDF xưởng 1.0 — nạp nhiều PDF và ảnh, kéo thả sắp lại trang, xoay, xoá, nhân đôi; gộp thành một hồ sơ hoặc tách từng trang; đóng dấu chữ tiếng Việt (ĐÃ KIỂM, ACC…) và đánh số trang; lấy chữ của trang. File không rời khỏi máy.</span><b class="go">Mở PDF xưởng →</b></button>
     <button class="cd" data-a="k3d"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18L24 42 8 33V15z"/><path d="M24 24l16-9M24 24v18M24 24L8 15"/></svg>
