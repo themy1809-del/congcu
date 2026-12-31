@@ -1213,6 +1213,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     # A19+ : nozzle / gối / chi tiết nhô ra — trên mặt cắt: tim → mặt bích, tim → mút ngoài, bề rộng thân, lệch tim
     app_rows = []; nA = [19]
     from .nozzle import ve as _nz_ve, danh_sach as _nz_danh_sach
+    from . import coao as _coao
+    ca = model.coao = _coao.tim(model)        # thân ống có nhánh lớn → mẫu cổ áo, 2 hình chiếu đứng
+    if ca: note("5 đo", f"CỔ ÁO: nhánh {ca['a']['nhanh']} OD {ca['od']:.0f} hướng {ca['goc']}°, tim → miệng {ca['L']:.1f}, qua thân {ca['qua_than']:.1f}, tim cách mặt trên landing bar {ca['tim_mat_tren']:.1f}")
     def nm_next():
         n = f"A{nA[0]}"; nA[0] += 1; return n
     # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
@@ -1246,6 +1249,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             while any(q[0] == ax_ and abs(q[1] - adl_) < 280 and q[2] < c1_ and c0_ < q[3] for q in da_dat): adl_ += 60
             da_dat.append((ax_, adl_, c0_, c1_)); return adl_
         for ap in ring.apps:
+            if ca and ap is ca["a"]:
+                _coao.dat_ten(ca, nm_next); app_rows += _coao.dong(ca); plan_ext[id(ring)] = max(plan_ext[id(ring)], ap["reach"] - R); exv = max(exv, _coao.ve_mat_bang(sk, ca, C, R)); continue
             ax = ap["axis"]; horiz = ax in ("+x", "-x"); ang = 0 if horiz else 90
             P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1])
             kind = f"nozzle/gối rộng {ap['body_w']:.0f}" if ap["pipe"] else f"gối nhỏ rộng {ap['body_w']:.0f}"
@@ -1330,9 +1335,15 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             else: note("5 đo", f"không vẽ vết cắt {nm_}: GA có {len(hs_)} ký hiệu trong thân section")
         sk.line((vcx, y0 - 350), (vcx, y2 + 350), color=8)      # đường tim hình chiếu đứng
         # cao tổng
-        sk.dim_lin((vl, y0), (vl, y2), (vl - 800, y0), 90, "A11" if k == 0 else "A12")
-        sk.dim_lin((vr, y0), (vr, y2), (vr + 800, y0), 90, "A13" if k == 0 else "A14")
-        if n_el == 1:
+        if ca:       # hình A nhìn ngang: một bên là phía nhánh, bên kia là phía đối diện
+            sg_ = next((-1 if e["axis"] == "-x" else 1 for e in el if e.get("nhanh") == ca["a"]["nhanh"]), 1); gT, gP = (ca["goc"], ca["doi"]) if sg_ < 0 else (ca["doi"], ca["goc"])
+        xa_ = (extL if sg_ < 0 else 0, extR if sg_ > 0 else 0) if ca else (0, 0)       # đường cao tổng nằm ngoài miệng nhánh
+        soA = {0: ("A11", "A15"), 90: ("A12", "A16"), 180: ("A13", "A17"), 270: ("A14", "A18")}
+        sk.dim_lin((vl, y0), (vl, y2), (vl - 800 - xa_[0], y0), 90, soA[gT][0] if ca else "A11" if k == 0 else "A12")
+        sk.dim_lin((vr, y0), (vr, y2), (vr + 800 + xa_[1], y0), 90, soA[gP][0] if ca else "A13" if k == 0 else "A14")
+        if ca:
+            sk.label((vl - 800 - 750 - xa_[0], (y0 + y2) / 2), soA[gT][0], gT); sk.label((vr + 800 + 750 + xa_[1], (y0 + y2) / 2), soA[gP][0], gP)
+        elif n_el == 1:
             sk.stack((vl - 800 - 750, (y0 + y2) / 2), [("A11", 0), ("A12", 90)])
             sk.stack((vr + 800 + 750, (y0 + y2) / 2), [("A13", 180), ("A14", 270)])
         else:
@@ -1341,10 +1352,12 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         # chéo X từ mép trong landing bar
         dL = ((vcx + rin, y0), (vl, y2)); dR = ((vcx - rin, y0), (vr, y2))
         q = lambda p, qq, t: (p[0] + (qq[0] - p[0]) * t, p[1] + (qq[1] - p[1]) * t)
-        sk.dim_al(dL[0], dL[1], dL[1], "A15" if k == 0 else "A16", q(dL[1], dL[0], 0.25))
-        sk.dim_al(dR[0], dR[1], dR[1], "A17" if k == 0 else "A18", q(dR[1], dR[0], 0.25))
+        sk.dim_al(dL[0], dL[1], dL[1], soA[gT][1] if ca else "A15" if k == 0 else "A16", q(dL[1], dL[0], 0.25))
+        sk.dim_al(dR[0], dR[1], dR[1], soA[gP][1] if ca else "A17" if k == 0 else "A18", q(dR[1], dR[0], 0.25))
         tL = q(dL[1], dL[0], 0.25); tR = q(dR[1], dR[0], 0.25)
-        if n_el == 1:
+        if ca:
+            sk.label((tL[0] + 650, tL[1] + 600), soA[gT][1], gT); sk.label((tR[0] - 650, tR[1] + 600), soA[gP][1], gP)
+        elif n_el == 1:
             sk.stack((tL[0] + 650, tL[1] + 600), [("A15", 0), ("A16", 90)])
             sk.stack((tR[0] - 650, tR[1] + 600), [("A17", 180), ("A18", 270)])
         else:
@@ -1370,6 +1383,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                     sk.label((xdl + 190, y0 + h / 2), n)
                     app_rows.append([n, f"Cao {txt} gối từ đáy landing bar (gối {f['angle']}°, cao gối {f['hi']-f['lo']:.0f}, tim gối {(f['lo']+f['hi'])/2:.0f})", round(h, 1)])
             for e in el:
+                if ca and e.get("nhanh") == ca["a"]["nhanh"]: _coao.ve_chu_vi(sk, ca, vcx, vr, y0, sg_, e["reach"]); continue      # cao độ nhánh đo ở hình B
                 sgn = -1 if e["axis"] == "-x" else 1; cnt[e["axis"]] += 1
                 edge = vl if sgn < 0 else vr
                 xdl = edge + sgn * (1900 + (extL if sgn < 0 else extR) + 600 * cnt[e["axis"]])
@@ -1378,11 +1392,13 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 sk.label((xdl + 190, y0 + h / 2), n)
                 kind = f"nozzle/gối cao {e['body_w']:.0f}" if e["pipe"] else "gối nhỏ"
                 app_rows.append([n, f"Cao tim từ đáy landing bar ({kind}, tim → mút {e['reach']:.1f}" + (f", {e['angle']}°" if e["angle"] is not None else "") + ")", round(h, 1)])
+            if ca: cnt["-x" if sg_ < 0 else "+x"] = max(1, cnt["-x" if sg_ < 0 else "+x"])
             elev_ext = (1900 + extL + 600 * cnt["-x"] + 500 if cnt["-x"] else 0, 1900 + extR + 600 * cnt["+x"] + 500 if cnt["+x"] else 0)
         sk.text((vcx, y0 - 900), "HÌNH CHIẾU ĐỨNG" + ("" if n_el == 1 else (" A (0°/180°)" if k == 0 else " B (90°/270°)")), 200, 1)
     if getattr(model, "side", None):
         from . import side as _side
         oxB = xr + extR + 2600 + model.side["pot"]["reach"] + 6500; eB = _side.draw(sk, model.side, model, oxB, y0, nm_next, app_rows); model.side_fig = (oxB - eB[0], y0 - 1400, oxB + eB[1], y0 + H + 900)
+    if ca: model.fig_b = _coao.ve_hinh_b(sk, ca, model, xr + 6500 + max(r_.r.get("lb_out", 0) for r_ in model.rings) + (elev_ext[1] if elev_ext else 0), y0)
     # ---------- 3. PLUMB / LEVEL riêng
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
@@ -1422,6 +1438,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     if con_:   # section có nhánh riser chưa đo → luôn CẦN SOÁT
         ev.append({"name": "Nhánh riser", "value": ", ".join(con_), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
+    if ca:
+        model.warnings = [w for w in model.warnings if "thuộc nhánh, CHƯA được đo" not in w and not w.startswith("Vành giữa có nozzle/gối (mặt cắt " + str(ca["r"].view_num) + ")")]
+        model.warnings.append("Hình B (nhìn vào miệng nhánh) dựng từ số đo, không vẽ đường giao của tấm cổ áo với thân – QC xem GA khi cần")
     # đường chéo: tính lại bằng Pythagoras từ ID landing bar, OD đỉnh và chiều cao (độc lập với toạ độ vẽ)
     dg = math.hypot(model.H, (model.ID_bot_lb + OD) / 2)
     ev.append({"name": "Đường chéo A15~A18", "value": round(model.diag, 1), "source": "2 điểm góc trên hình chiếu", "check": "Pythagoras từ ID landing bar, OD, chiều cao",
@@ -1472,8 +1491,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     px_b = px_t = 0; mg = 1600 * max(1.0, s / 50)      # mặt cắt tỷ lệ lớn hơn 1:50 thì ô mark to hơn → nới lề trang
     figs = [(f"{model.name} - MAT CAT BOTTOM ({rb.view_num}) - ID LANDING BAR A1~A4", Cb[0] - R - mg, -R - 2100, Cb[0] + R + mg, R + mg * 0.6),
             (f"{model.name} - MAT CAT TOP ({rt.view_num}) - OD A5~A8", Ct[0] - R - mg, -R - 2100, Ct[0] + R + mg, R + mg * 0.6),
-            (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - 1300, ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
+            (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - (1500 if ca else 1300), ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
+    if ca: figs.insert(3, (f"{model.name} - ELEVATION B - BRANCH MOUTH", *model.fig_b))
     if getattr(model, "side", None): figs.insert(3, (f"{model.name} - HINH CHIEU DUNG B (NHIN CANH) - CAO DO", *model.side_fig))
     for ring, C, ext, exv in app_figs:
         figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 300, -R - exv - 600, C[0] + R + ext + 300, R + exv + 100))
@@ -1577,6 +1597,7 @@ TRACE = []        # các bước suy luận của section đang chạy
 def rule(name):
     from . import rules as _r
     return (RULES or _r.DEFAULT).get(name, _r.DEFAULT.get(name))
+CUTS_GOC = []      # ký hiệu cắt trên MỌI hình GA của lần dựng hiện tại (hình chi tiết thường không có ký hiệu cắt)
 def note(step: str, text: str): TRACE.append(f"{step} · {text}")
 
 def tekla_dim_values(docs, view_ids) -> list:
@@ -1748,7 +1769,9 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     note("1 checklist", f"{len(items)} dòng; " + "; ".join(f"{tên.get(k_, k_)}: {', '.join(sorted(set(v)))}" for k_, v in by.items()))
     if "khac" in by: note("1 checklist", "mã chưa có vai trò trong quy tắc: " + ", ".join(sorted(set(by["khac"]))) + " → thêm vào 'vai_tro_ma' nếu cần đo")
     if any(re.search(r"TED\d", str(i["code"]).upper()) for i in items):
-        try: sec_docs = them_mat_cat_ga(items, sec_docs, ga_get())
+        try:
+            g0_ = ga_get(); CUTS_GOC[:] = [h.get("cuts") or [] for h in [g0_, *(g0_.get("more") or [])] if isinstance(h, dict)] if isinstance(g0_, dict) else []
+            sec_docs = them_mat_cat_ga(items, sec_docs, g0_)
         except (OSError, ezdxf.DXFError) as ex: note("3 mặt cắt", f"không đọc được mặt cắt trên GA: {ex}")
     try:
         d = _run_section(key, pkl, sec_docs, ga_get, out_dir, log=log, tpl_dir=tpl_dir)

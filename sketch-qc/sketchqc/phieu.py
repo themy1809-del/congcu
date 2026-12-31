@@ -78,7 +78,11 @@ def doc_dung_sai(out_dir):
     if not os.path.exists(p):
         wb = openpyxl.Workbook(); ws = wb.active; ws.title = "DUNG SAI"; ws.append(["MÃ", "NHÓM KÍCH THƯỚC", "DUNG SAI ± (mm)", "GHI CHÚ"])
         for k, (ten, _, _) in NHOM.items(): ws.append([k, ten, None, "độ lệch lớn nhất cho phép" if k in ("PLUMB", "LEVEL") else None])
-        ws.append([]); ws.append([None, "Điền dung sai của dự án vào cột C rồi xuất lại sketch. Ô nào để trống thì phiếu dùng ISO 13920 cấp B / G và ghi là đề xuất."])
+        ws.append([]); ws.append([None, "Điền dung sai của dự án vào ô vàng ở cột C (ví dụ: 5 nghĩa là ±5 mm) rồi xuất lại sketch. Ô nào để trống thì phiếu dùng ISO 13920 cấp B / G và ghi là đề xuất."])
+        from openpyxl.styles import Font, PatternFill
+        for r in ws.iter_rows():
+            for c in r: c.font = Font(name="Arial", size=10, bold=c.row == 1)
+        for i in range(2, 2 + len(NHOM)): ws.cell(i, 3).fill = PatternFill("solid", fgColor="FFFF00")
         for c, w in zip("ABCD", (12, 44, 18, 36)): ws.column_dimensions[c].width = w
         try: wb.save(p)
         except OSError: pass
@@ -270,7 +274,7 @@ def _xlsx(path, sec, D, VT, chot):
     from openpyxl.worksheet.datavalidation import DataValidation
     wb = openpyxl.Workbook(); v = Side(style="thin", color="999999"); O = Border(v, v, v, v); dam = Font(bold=True, name="Arial", size=10); th = Font(name="Arial", size=10); xam = PatternFill("solid", fgColor="E7E6E6"); nhap = PatternFill("solid", fgColor="FFF9DB")
     def trang(ws, td, cot):
-        ws["A1"] = f"{td} – {sec}"; ws["A1"].font = Font(bold=True, name="Arial", size=13)
+        ws["A1"] = f"{td} – {sec}"; ws["A1"].font = Font(bold=True, name="Arial", size=13); ws["A2"] = "Chỉ nhập vào ô vàng. Số đo ghi mm, ví dụ 3559 hoặc 3559.5; KẾT QUẢ tự tính." if td.startswith("BẢNG ĐIỂM") else "Chỉ nhập vào ô vàng." if td.startswith("BẢNG") else None; ws["A2"].font = Font(name="Arial", size=9, italic=True)
         for j, (t, w) in enumerate(cot, 1):
             c = ws.cell(3, j, t); c.font = dam; c.fill = xam; c.border = O; c.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center"); ws.column_dimensions[c.column_letter].width = w
         ws.freeze_panes = "A4"; ws.page_setup.orientation = "landscape"; ws.page_setup.paperSize = 8; ws.page_setup.fitToWidth = 1; ws.page_setup.fitToHeight = 0; ws.sheet_properties.pageSetUpPr = openpyxl.worksheet.properties.PageSetupProperties(fitToPage=True); ws.print_title_rows = "3:3"

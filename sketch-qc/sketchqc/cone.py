@@ -41,6 +41,27 @@ def _nums_in_view(items, sec_docs, vt):
     marks = {core.norm_code(k) for k in core.view_marks(v[0], v[1])} if v else set()
     return {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper()) and core.norm_code(str(i["code"])) in marks}
 
+LECH_MIN = 3.0   # mm – tâm hai đầu cách nhau quá mức này là côn lệch tâm
+
+def _lech_tam(geo, s, r_small, c_big):
+    """→ ((dx, dy) mm từ tâm đầu nhỏ tới tâm đầu lớn, tâm đầu nhỏ theo đơn vị bản vẽ)"""
+    q = [a for a in geo.arcs if abs(a[3] * s - r_small) <= 0.6]
+    if not q: q = [a for a in core.cung_gay(geo, s).arcs if abs(a[3] * s - r_small) <= 0.6]
+    if not q: raise ValueError("mặt cắt côn: không thấy cung đầu nhỏ để kiểm tâm")
+    c = (sum(a[1] for a in q) / len(q), sum(a[2] for a in q) / len(q))
+    return ((c_big[0] - c[0]) * s, (c_big[1] - c[1]) * s), c
+
+def lech_tam(r_s, r_b, r_li, r_lo, H, t, ecc):
+    """Các số khác nhau theo từng phía của côn lệch tâm (0° = đỉnh hình, ngược chiều kim đồng hồ).
+    lech[a]: từ mép ngoài landing bar tại vạch a° ra mép ngoài đỉnh, đo theo tia qua TÂM ĐẦU NHỎ (dây dọi tại vạch a°).
+    cheo[a]: từ góc trong landing bar phía đối diện lên góc ngoài đỉnh phía a°, trên hình chiếu đứng; thuoc[a]: chiều dài thước kéo thật giữa vạch đối diện ở đáy và vạch a° ở đỉnh."""
+    lech, cheo, thuoc = {}, {}, {}
+    for a in (0, 90, 180, 270):
+        ux, uy = ang_pt((0, 0), 1, a); doc = ecc[0] * ux + ecc[1] * uy; ngang = ecc[1] * ux - ecc[0] * uy
+        lech[a] = doc + math.sqrt(r_b ** 2 - ngang ** 2) - r_lo
+        cheo[a] = math.hypot(r_li + r_b + doc, H + t); thuoc[a] = math.hypot(cheo[a], ngang)
+    return {"lech": lech, "cheo": cheo, "thuoc": thuoc}
+
 def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None, big_tol=3):
     cones = [cone] if cone else core.cone_notes(items, sec_docs)
     if len(cones) != 1: raise ValueError(f"mẫu côn đồng tâm nhận 1 đoạn côn mỗi section; section này có {len(cones)} đoạn ({'; '.join(f'Ø{a:g}→Ø{b:g}' for _, a, b, _ in cones)}) – chưa có mẫu cho côn nối tiếp")
@@ -61,10 +82,16 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     r_lb_in, r_lb_out = min(lb_in), max(lb_out)
     bc = [a for a in geo.arcs if abs(a[3] * s - r_big) <= 0.6]
     center = (sum(a[1] for a in bc) / len(bc), sum(a[2] for a in bc) / len(bc))
+    # côn LỆCH TÂM: tâm đầu lớn khác tâm đầu nhỏ → landing bar phải đo từ tâm đầu nhỏ, và 4 phía không bằng nhau
+    ecc, tam_nho = _lech_tam(geo, s, r_small, center)
+    if math.hypot(*ecc) > LECH_MIN: center = tam_nho
+    else: ecc = None
     r_lb_in, r_lb_out = core.true_r(geo, s, r_lb_in, center), core.true_r(geo, s, r_lb_out, center)
     note("3 mặt cắt", f"mặt cắt {vt} cho cả 2 đầu côn: đầu nhỏ OD {2*r_small:.1f}, đầu lớn OD {2*r_big:.1f}, landing bar ID {2*r_lb_in:.1f} / OD {2*r_lb_out:.1f}")
     from .tongquat import doc_dim
     ghi_ = {z[4] for z in doc_dim(d, ins, s)[0]}
+    if ecc:
+        e = math.hypot(*ecc); note("4 ghi chú", f"côn LỆCH TÂM: tâm đầu lớn lệch {e:.1f} so với tâm đầu nhỏ; bản vẽ ghi {min(ghi_, key=lambda v_: abs(v_ - e), default='không có')}")
     def theo_ban_ve(r):      # đường kính có ghi dim trên bản vẽ mà cung lệch dưới 1,2 mm → hiện đúng số bản vẽ
         g = min(ghi_, key=lambda v_: abs(v_ - 2 * r), default=None); return g / 2 if g and abs(g - 2 * r) <= 1.2 and math.floor(2 * r + 0.5) != math.floor(g + 0.5) else r
     r_big, r_small = theo_ban_ve(r_big), theo_ban_ve(r_small)
@@ -97,6 +124,13 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     m = {"view": vt, "small": 2 * r_small, "big": 2 * r_big, "thk": thk, "note_small": small, "note_big": big, "ID_lb": 2 * r_lb_in, "OD_lb": 2 * r_lb_out,
          "H": H, "t_lb": t_lb, "diag": math.hypot(r_lb_in + r_big, H + t_lb), "offset": abs(r_big - r_lb_out), "lb_wider": r_lb_out > r_big,
          "OD9": small + 2 * OFFSET_C9 * (big - small) / 2 / H, "scale_ga": sc, "doc": d, "ins": ins, "s": s, "geo": geo, "_ax": (k, sign, ys1, yst), "segs": [(2 * r_small, 2 * r_big, H, thk, vt)]}
+    if ecc:
+        e = math.hypot(*ecc); g = min(ghi_, key=lambda v_: abs(v_ - e), default=None); ok = g is not None and abs(g - e) < 1
+        if ok: ecc = (ecc[0] * g / e, ecc[1] * g / e); e = g       # hiện đúng số ghi trên bản vẽ
+        m["ecc"] = e; m["ecc_vec"] = ecc; m["tam_nho"] = tam_nho
+        m["extra_ev"] = [{"name": "Độ lệch tâm hai đầu côn", "value": round(math.hypot(*ecc), 1), "source": f"tâm các cung trên mặt cắt {vt}", "check": "kích thước ghi trên bản vẽ", "check_value": g if ok else "không có", "ok": ok,
+                          "note": "" if ok else "bản vẽ không ghi kích thước lệch tâm trùng số đo"}]
+        m.update(lech_tam(r_small, r_big, r_lb_in, r_lb_out, H, t_lb, ecc))
     m["OD9"] = float(round(m["OD9"]))   # sketch mẫu ghi OD tại điểm đo làm tròn mm rồi mới nhân π
     m["C9"] = math.pi * m["OD9"]; m["C10"] = math.pi * m["big"]
     note("5 đo", f"ID landing bar {m['ID_lb']:.1f}; OD đỉnh {m['big']:.1f}; cao {H:.1f}; chéo {m['diag']:.1f}; lệch ngang {m['offset']:.1f}; chu vi đáy {m['C9']:.0f} (OD {m['OD9']:.0f})")
@@ -108,6 +142,7 @@ def measure2(key, items, sec_docs, ga, note=lambda *a: None):
     if len(cones) != 2: raise ValueError(f"mẫu côn nhận 1 hoặc 2 đoạn côn mỗi section; section này có {len(cones)}")
     cA, cB = cones
     m = measure(key, items, sec_docs, ga, note, cone=cA, nums=_nums_in_view(items, sec_docs, cA[0]) or None, big_tol=10)
+    if m.get("ecc"): raise ValueError(f"đoạn côn thứ nhất lệch tâm {m['ecc']:.0f} mm: chưa có mẫu cho 2 đoạn côn nối tiếp có đoạn lệch tâm")
     k, sign, ys1, ytA = m["_ax"]; sc = m["scale_ga"]
     vB = _view_of(sec_docs, cB[0]); geoB = core.walk_view(vB[0], vB[1], kinds=("Part",))
     radB = sorted({round(x["r"], 2) for x in core.ring_radii(geoB, vB[2])})
@@ -194,6 +229,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     Cb = (0.0, 0.0); Ct = (gap, 0.0)
     # ---- BOTTOM: mặt cắt Tekla gốc (thấy cả 2 đầu), đo ID landing bar
     big_arcs = [a for a in m["geo"].arcs if a[3] * m["s"] > 500]
+    if m.get("ecc"): return _dung_lech_tam(sec_name, items, m, codes, out_dir, log)
     cx = sorted(a[1] for a in big_arcs)[len(big_arcs) // 2]; cy = sorted(a[2] for a in big_arcs)[len(big_arcs) // 2]
     gp = core.walk_view(m["doc"], m["ins"], kinds=("Part", "Mark"))
     od_marks = {e.dxf.name for k, es in core.view_marks(m["doc"], m["ins"]).items() for e in es if "O.D" in k.upper() or "THK" in k.upper()}
@@ -285,4 +321,101 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
         if e["check_value"] is not None: log(f"  kiểm chéo {'✓' if e['ok'] else '✗ LỆCH'} {e['name']}: {e['value']} ↔ {e['check']} {e['check_value']}")
     if bad: log("  ! CẦN SOÁT – " + "; ".join(e["name"] for e in bad))
     log(f"✓ {sec_name} (mẫu côn đồng tâm Ø{m['small']:.0f}→Ø{m['big']:.0f}): IDlb={m['ID_lb']:.1f} OD={m['big']:.1f} H={H:.1f} chéo={m['diag']:.1f} lệch={m['offset']:.1f} → {base}.dxf / .pdf / .json")
+    return data
+
+
+def _dung_lech_tam(sec_name, items, m, codes, out_dir, log):
+    """CÔN LỆCH TÂM theo sketch mẫu của người dùng: như côn đồng tâm nhưng BẮT BUỘC 2 hình chiếu đứng (180°–0° và 90°–270°) vì bốn phía khác nhau;
+    thêm hình nhìn từ trên thấy hai tâm, đo A19~A22 (lệch ngang tại 4 vạch) và A23 (độ lệch tâm)."""
+    r_b, r_s, r_li, r_lo, H, t, thk = m["big"] / 2, m["small"] / 2, m["ID_lb"] / 2, m["OD_lb"] / 2, m["H"], m["t_lb"], m["thk"]
+    sk = Sketch({}); R = max(r_b + m["ecc"], r_lo); gap = 2 * R + 5200; ex, ey = m["ecc_vec"]
+    Cb, Ct, Cn = (0.0, 0.0), (gap, 0.0), (2 * gap, 0.0); s = m["s"]
+    # BOTTOM: mặt cắt Tekla gốc quanh tâm đầu nhỏ
+    gp = core.walk_view(m["doc"], m["ins"], kinds=("Part", "Mark"))
+    od_marks = {e.dxf.name for k, es in core.view_marks(m["doc"], m["ins"]).items() for e in es if "O.D" in k.upper() or "THK" in k.upper()}
+    sk.copy_geo(gp, s, m["tam_nho"], Cb, "SKETCH-QC", None, ("Part", "Mark"), skip_tops=od_marks)
+    sk.circle(Ct, r_b); sk.circle(Ct, r_b - thk)
+    for C in (Cb, Ct, Cn):
+        for a in range(0, 360, 45): sk.text(ang_pt(C, R + 330, a), f"{a}°", 125)
+    v = m["view"]
+    sk.text((Cb[0], -R - 1000), f"SECTION {v}-{v} BOTTOM - LANDING BAR ID A1~A4", 160, 1)
+    sk.text((Ct[0], -R - 1000), f"SECTION {v}-{v} TOP - SHELL OD A5~A8", 160, 1)
+    sk.text((Cb[0], -R - 1300), f"A9 CIRCUMFERENCE (BOTTOM OD {m['OD9']:.0f}) = {m['C9']:.0f} - MEASURED {OFFSET_C9:.0f} FROM TOB", 130)
+    sk.text((Ct[0], -R - 1300), f"A10 CIRCUMFERENCE (TOP OD {m['big']:.0f}) = {m['C10']:.0f}", 130)
+    for C, rr, n0 in ((Cb, r_li, 1), (Ct, r_b, 5)):
+        for i, a in enumerate((0, 45, 90, 135)):
+            p1 = ang_pt(C, rr, a + 180); p2 = ang_pt(C, rr, a); tp = ang_pt(C, rr * 0.6, a)
+            sk.dim_al(p1, p2, C, f"A{i+n0}", tp); w = math.radians(a + 90)
+            sk.label((tp[0] - math.sin(w) * 300, tp[1] + math.cos(w) * 300), f"A{i+n0}")
+    sk.json["dims"] += [{"name": "A9", "value": round(m["C9"], 1)}, {"name": "A10", "value": round(m["C10"], 1)}]
+    # HÌNH NHÌN TỪ TRÊN: hai tâm, bốn khoảng lệch theo tia qua tâm landing bar
+    Cx = (Cn[0] + ex, Cn[1] + ey)
+    for r_ in (r_lo, r_li): sk.circle(Cn, r_)
+    sk.circle(Cx, r_b); sk.circle(Cx, r_b - thk)
+    ten = {0: "A19", 90: "A20", 180: "A21", 270: "A22"}
+    for a, nm in ten.items():
+        q1 = ang_pt(Cn, r_lo, a); q2 = ang_pt(Cn, r_lo + m["lech"][a], a); ux, uy = ang_pt((0, 0), 1, a)
+        sk.line(Cn, ang_pt(Cn, R + 150, a), color=8)
+        sk.dim_al(q1, q2, q1, nm, (q2[0] + ux * 330 - uy * 420, q2[1] + uy * 330 + ux * 420)); sk.label((q2[0] + ux * 330 - uy * 950, q2[1] + uy * 330 + ux * 950), nm)
+    w = (-ey / m["ecc"], ex / m["ecc"]); xa = 700
+    for C in (Cn, Cx): sk.line((C[0] - w[0] * 250, C[1] - w[1] * 250), (C[0] + w[0] * (xa + 60), C[1] + w[1] * (xa + 60)), color=8)
+    b = (Cn[0] + w[0] * xa, Cn[1] + w[1] * xa); u = (ex / m["ecc"], ey / m["ecc"])
+    tp = (b[0] + u[0] * (m["ecc"] + 260), b[1] + u[1] * (m["ecc"] + 260))
+    sk.dim_al(Cn, Cx, b, "A23", tp); sk.label((tp[0] + w[0] * 480, tp[1] + w[1] * 480), "A23")
+    sk.text((Cn[0], -R - 1000), "PLAN VIEW - ECCENTRICITY A19~A23", 160, 1)
+    sk.text((Cn[0], -R - 1300), "A19~A22 ON RAYS THROUGH LANDING BAR CENTER", 130)
+    # HAI HÌNH CHIẾU ĐỨNG: bên trái / bên phải = 180°/0° và 90°/270° như sketch mẫu
+    y0 = R + 3200; y1 = y0 + t; y2 = y1 + H; hinh = []
+    for X, (al, ar) in ((0.35 * gap, (180, 0)), (1.65 * gap, (90, 270))):
+        ur = ang_pt((0, 0), 1, ar); dx = ex * ur[0] + ey * ur[1]        # tâm đỉnh dời sang phải bao nhiêu trên hình này
+        P = lambda x, y: (X + x, y)
+        for sg in (-1, 1):
+            for a_, b_, yy in ((r_lo, r_li, y0), (r_lo, r_li, y1)): sk.line(P(sg * a_, yy), P(sg * b_, yy))
+            sk.line(P(sg * r_lo, y0), P(sg * r_lo, y1)); sk.line(P(sg * r_li, y0), P(sg * r_li, y1))
+            sk.line(P(sg * r_s, y1), P(dx + sg * r_b, y2)); sk.line(P(sg * (r_s - thk), y1), P(dx + sg * (r_b - thk), y2))
+        sk.line(P(dx - r_b, y2), P(dx + r_b, y2)); sk.line(P(-r_li, y0), P(r_li, y0)); sk.line(P(-r_li, y1), P(r_li, y1))
+        sk.line(P(0, y0 - 300), P(0, y1 + 0.45 * H), color=8); sk.line(P(dx, y1 + 0.55 * H), P(dx, y2 + 300), color=8)
+        vl, vr = X + min(dx - r_b, -r_lo), X + max(dx + r_b, r_lo); so = {0: ("A11", "A15"), 90: ("A12", "A16"), 180: ("A13", "A17"), 270: ("A14", "A18")}
+        for sg, a, xv in ((-1, al, vl), (1, ar, vr)):
+            h_, c_ = so[a]; xt = X + dx + sg * r_b
+            sk.dim_lin((X + sg * r_lo, y1), (xt, y2), (xv + sg * 900, y1), 90, h_); sk.stack((xv + sg * 900 + (-1150 if sg < 0 else 750), (y1 + y2) / 2), [(h_, a)])
+            p0, p1 = (X - sg * r_li, y0), (xt, y2)
+            sk.dim_al(p0, p1, p1, c_, (p1[0] + (p0[0] - p1[0]) * 0.3, p1[1] + (p0[1] - p1[1]) * 0.3)); sk.stack((xt - 200, y2 + 700), [(c_, a)])
+        sk.text((X, y0 - 700), f"ELEVATION {al}° - {ar}°", 160, 1); hinh.append((f"{sec_name} - ELEVATION {al}-{ar} DEG", vl - 2700, y0 - 1000, vr + 2700, y2 + 1500))
+    # PLUMB / LEVEL
+    Cp = (3 * gap, 0.0); Cl = (4 * gap, 0.0)
+    for c, tit, pts, sub in ((Cp, "PLUMB", [(f"P{i+1}", i * 90) for i in range(4)], f"{sec_name} - PLUMB P1~P4 ON H = {H:.0f}"), (Cl, "LEVEL", [(f"L{i+1}", i * 45) for i in range(8)], f"{sec_name} - LEVEL L1~L8, TOP OF CONE")):
+        sk.arc(c, r_b, 45, 135, color=1); sk.arc(c, r_b, 135, 270, color=6); sk.arc(c, r_b, 270, 45, color=4)
+        for nm, a in pts:
+            sk.line(c, ang_pt(c, r_b - 450, a)); sk.line(ang_pt(c, r_b - 150, a), ang_pt(c, r_b, a)); sk.text(ang_pt(c, r_b + 330, a), f"{a}°", 125); sk.text(ang_pt(c, r_b - 300, a), nm, 110, 7)
+            sk.json["points"].append({"name": nm, "angle": a, "fig": tit})
+        sk.text((c[0], c[1] - r_b - 800), tit, 220, 7); sk.text((c[0], c[1] + r_b + 750), sub, 150, 1)
+    ev = evidence(m, items); bad = [e for e in ev if e["ok"] is False]; so4 = lambda d: "/".join(f"{d[a]:.0f}" for a in (0, 90, 180, 270))
+    sk.msp.add_mtext((("TO BE REVIEWED | " if bad else "") + f"{sec_name} = ECCENTRIC CONE {codes[0]}~{codes[-1][-4:]} OD {m['small']:.0f} -> {m['big']:.0f}, THK {thk:g}, ECCENTRICITY {m['ecc']:.0f} | SCALE 1:1 mm"),
+                     dxfattribs={"layer": "SKETCH-QC", "color": 1, "char_height": 130, "width": 3 * gap, "style": "ARIAL-BOLD"}).set_location((Cb[0] - R, y2 + 2600))
+    rows = [[f"A{i+1}", f"ID landing bar đầu nhỏ (bottom), {a}°", round(m["ID_lb"], 1)] for i, a in enumerate((0, 45, 90, 135))]
+    rows += [[f"A{i+5}", f"OD đầu lớn (top), {a}°", round(m["big"], 1)] for i, a in enumerate((0, 45, 90, 135))]
+    rows += [["A9", f"Chu vi bottom, cách đáy côn {OFFSET_C9:.0f} mm (OD {m['OD9']:.0f})", round(m["C9"], 1)], ["A10", "Chu vi top (OD)", round(m["C10"], 1)]]
+    rows += [[f"A{i+11}", f"Cao theo trục tại {a}°", round(H, 1)] for i, a in enumerate((0, 90, 180, 270))]
+    for i, a in enumerate((0, 90, 180, 270)):
+        th = m["thuoc"][a]; rows.append([f"A{i+15}", f"Chéo góc trong landing bar phía đối diện → góc ngoài đỉnh {a}°" + (f" (thước kéo thật giữa hai vạch: {th:.0f})" if th - m["cheo"][a] >= 1 else ""), round(m["cheo"][a], 1)])
+    rows += [[nm, f"Lệch ngang mép ngoài landing bar → mép ngoài đỉnh tại vạch {a}° của landing bar", round(m["lech"][a], 1)] for a, nm in ten.items()]
+    rows.append(["A23", "Độ lệch tâm: tâm đầu nhỏ → tâm đầu lớn", round(m["ecc"], 1)])
+    rows += [[f"P{i+1}", f"PLUMB {i*90}°", ""] for i in range(4)] + [[f"L{i+1}", f"LEVEL {i*45}°", ""] for i in range(8)]
+    kh = lambda ten_, C: (f"{sec_name} - {ten_}", C[0] - R - 2300, -R - 1600, C[0] + R + 2300, R + 900)
+    figs = [kh(f"SECTION {v} BOTTOM - ID A1~A4", Cb), kh(f"SECTION {v} TOP - OD A5~A8", Ct), kh("PLAN VIEW - ECCENTRICITY A19~A23", Cn), *hinh,
+            (f"{sec_name} - PLUMB / LEVEL", Cp[0] - R - 2600, -R - 1200, Cl[0] + R + 2600, R + 1100)]
+    os.makedirs(out_dir, exist_ok=True); base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}")
+    core.sheet_layouts(sk.doc, figs, codes, f"Mặt cắt {v} và GA", not bad, log); sk.doc.saveas(base + ".dxf")
+    data = {"section": sec_name, "template": "con-lech-tam", "views": [v], "H": round(H, 1), "OD_top": round(m["big"], 2), "OD_bot": round(m["small"], 2), "ID_bot_lb": round(m["ID_lb"], 2), "OD_lb": round(m["OD_lb"], 2),
+            "t_lb": round(t, 1), "ecc": round(m["ecc"], 1), "cheo": {str(a): round(x, 1) for a, x in m["cheo"].items()}, "lech": {str(a): round(x, 1) for a, x in m["lech"].items()},
+            "circ_bot": round(m["C9"], 1), "circ_top": round(m["C10"], 1), "rows": rows, "dims": sk.json["dims"], "evidence": ev, "verified": not bad,
+            "warnings": ["Hình chiếu đứng dựng từ số đo, không chép nét Tekla – QC đối chiếu GA nếu cần xem chi tiết gân/tai cẩu"]}
+    json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    json.dump({"section": sec_name, "units": "mm", "scene": sk.scene, "snap": []}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    core.pdf_export(sk.doc, base + ".pdf", figs)
+    for e in ev:
+        if e["check_value"] is not None: log(f"  kiểm chéo {'✓' if e['ok'] else '✗ LỆCH'} {e['name']}: {e['value']} ↔ {e['check']} {e['check_value']}")
+    if bad: log("  ! CẦN SOÁT – " + "; ".join(e["name"] for e in bad))
+    log(f"✓ {sec_name} (mẫu côn LỆCH TÂM {m['ecc']:.0f}): IDlb={m['ID_lb']:.1f} OD={m['big']:.1f} H={H:.1f} chéo 0/90/180/270={so4(m['cheo'])} lệch ngang={so4(m['lech'])} → {base}.dxf / .pdf / .json")
     return data

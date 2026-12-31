@@ -176,6 +176,32 @@ def test_phieu_kiem_soat():
     wb.save(q); V = {r[0]: r for r in F.vat_tu(d, [{"code": "TED1", "profile": "PL16X100", "length": 10}, {"code": "XXTJS1", "profile": "PL1X1", "length": 1}], F.doc_nozzle(q)) if len(r) > 1}
     assert V["Vành 1"][9] == 16 and "Khớp hình" in V["N2"][10] and "LỆCH" in V["N3"][10] and "Khớp nối" in V["N1"][10] and abs(V["N2"][8] - 254.56) < 1e-6 and not any("TJS" in r[2] for r in V.values())
 
+def test_con_lech_tam():
+    """bốn phía của côn lệch tâm khác nhau; đồng tâm thì bằng nhau; ID landing bar đo từ tâm đầu nhỏ"""
+    import math
+    from sketchqc import cone, core
+    d = cone.lech_tam(1000, 1500, 980, 1100, 2000, 10, (0.0, -100.0))      # tâm đầu lớn dời về 180°
+    assert [round(d["lech"][a], 1) for a in (0, 180)] == [300.0, 500.0] and abs(d["lech"][90] - (math.sqrt(1500 ** 2 - 100 ** 2) - 1100)) < 1e-6 and abs(d["lech"][90] - d["lech"][270]) < 1e-9
+    assert abs(d["cheo"][0] - math.hypot(2380, 2010)) < 1e-6 and abs(d["cheo"][180] - math.hypot(2580, 2010)) < 1e-6 and abs(d["cheo"][90] - math.hypot(2480, 2010)) < 1e-6 and d["thuoc"][90] > d["cheo"][90]
+    z = cone.lech_tam(1000, 1500, 980, 1100, 2000, 10, (0.0, 0.0)); assert len({round(v, 6) for v in z["lech"].values()}) == 1 and len({round(v, 6) for v in z["cheo"].values()}) == 1
+    g = core.Geo(); g.arcs = [("Part", 0, 0, 20, 0, 360, True, "a"), ("Part", 0, -2, 30, 0, 360, True, "b")]
+    e, c = cone._lech_tam(g, 50, 1000, (0, -2)); assert e == (0, -100) and c == (0, 0)
+
+def test_co_ao():
+    """cổ áo: mép xa đo tới mặt trong vỏ, cao độ từ mặt trên landing bar, góc hai bên theo hướng nhìn của mặt cắt; thiếu dữ liệu thì không nhận"""
+    import math
+    from types import SimpleNamespace as N
+    from sketchqc import coao, core
+    a = {"nhanh": "TED9", "body_w": 2000.0, "b0": -1000.0, "b1": 1000.0, "reach": 4000.0, "offset": 0.0, "angle": 90, "axis": "-x"}
+    r1, r2, r3 = (N(view_num=n, apps=q, r={"shell_in": 1985.9, "lb_out": 2150}) for n, q in (("1", []), ("2", [a]), ("3", [])))
+    g = core.Geo(); g.segs = [("Part", 0, 0, 40, 0, 0, "x"), ("Part", 0, 0.2, 40, 0.2, 0, "x")]
+    m = N(rings=[r1, r2, r3], OD_top=4000.0, nhanh=[("TED9", 2000.0, 2000.0, 1520.0)], items=[{"code": "TED9", "profile": "PD2000X10"}], ga={"geo": g, "cuts": []}, scale_ga=100, yb_ga=0.0, band_x=(0, 4000))
+    core.CUTS_GOC[:] = [[("1", (0, 0), (10, 0), (0, -1)), ("3", (0, 50), (10, 50), (0, -1))]]
+    k = coao.tim(m); assert (k["lb"], k["tim_mat_tren"], k["qua_than"], k["trai"], k["phai"], k["doi"]) == (20.0, 1500.0, 5986.0, 0, 180, 270) and abs(k["cheo"] - math.hypot(5986, 990)) < 1e-6
+    core.CUTS_GOC[:] = [[(n, p, q, (0, 1)) for n, p, q, u in core.CUTS_GOC[0]]]; assert coao.tim(m)["trai"] == 180      # nhìn từ dưới lên thì đảo trái phải
+    core.CUTS_GOC[:] = []; assert coao.tim(m) is None
+    i = iter(range(19, 60)); coao.dat_ten(k, lambda: f"A{next(i)}"); D = coao.dong(k); assert len(D) == 13 and D[-1][:1] == ["A31"] and D[-1][2] == 6283.2
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)
