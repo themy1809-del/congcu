@@ -1,7 +1,7 @@
 """Cài sẵn lệnh dồn số điểm đo vào AutoCAD (thư mục ApplicationPlugins của người dùng, AutoCAD tự nạp khi mở).
 DXF/DWG không chứa được lệnh, nên app cài một lần vào máy khi xuất sketch; chỉ ghi thư mục QC_DON_SO.bundle."""
 import os, sys
-BAN = "1.1"
+BAN = "1.2"
 XML = f'''<?xml version="1.0" encoding="utf-8"?>
 <ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application" Name="QC Don So" Description="Renumber QC measuring points after a label is erased" AppVersion="{BAN}" Author="Sketch QC" ProductCode="{{4D0C3E52-6C0B-4E0B-9C55-7A1C52B6E911}}" UpgradeCode="{{A7E1B1C4-52F3-4D3C-8E07-3B9D1F0C6A22}}">
   <CompanyDetails Name="Sketch QC" />

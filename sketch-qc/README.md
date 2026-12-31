@@ -36,7 +36,7 @@ Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **
 
 ## Xoá điểm đo mà số vẫn liên tục (tự cài vào AutoCAD)
 Khi mở app (và mỗi lần xuất sketch), app tự cài lệnh vào AutoCAD của máy (`%APPDATA%\Autodesk\ApplicationPlugins\QC_DON_SO.bundle`). Mở lại AutoCAD là dùng được:
-- Xoá nhãn A19 trở đi bằng Delete: các số sau tự dồn lên.
+- Xoá nhãn A19 trở đi, nhãn P (plumb), L (level) bằng Delete: các số sau tự dồn lên, ô vuông tự mất theo.
 - `QCXOA`: bấm vào nhãn, xoá nhãn + ô + dim rồi dồn. `QCDON`: dồn lại bằng tay. `QCTUDONG`: tắt/bật tự dồn.
 
 A1–A18 cố định, không đổi số. Bảng số cũ → số mới ghi vào `<tên bản vẽ>_DOI_SO.txt`. Muốn gỡ: xoá thư mục `QC_DON_SO.bundle`.
