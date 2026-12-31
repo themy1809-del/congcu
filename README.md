@@ -9,8 +9,8 @@ Bảy công cụ chạy ngay trên trình duyệt, không cần máy chủ, khô
 | `cong-cu/thep-3d.html` | Thép 3D — dựng khung kết cấu thép theo lưới trục | 1.0 |
 | `cong-cu/nha-3d.html` | Nhà 3D — vẽ mặt bằng 2D, dựng phối cảnh 3D | 1.0 |
 | `cong-cu/ve-cad.html` | Vẽ CAD 2D — vẽ sketch theo số, bắt điểm, kích thước, sao chép / đối xứng / xoay / cắt xén / bo góc, mở / xuất DXF | 1.1 |
-| `cong-cu/nghiem-thu.html` | Nghiệm thu ống — 13 bước có ảnh mô phỏng 3D, gá fit-up, lấy dấu, phiếu đo có hình, dung sai, hỏi đáp, danh sách tiêu chuẩn cần. Mức dung sai chưa đối chiếu bản gốc | 1.0 |
-| `cong-cu/tra-cuu.html` | Tra tiêu chuẩn — nhập chữ dập / mác thép ra nghĩa, kiểu bích, kiểu mặt, mặt bích B16.5 Class 150–600, nhận dạng và lắp ghép bích, 18 kiểu nozzle, tính ống cổ nozzle, olet, phụ kiện, gioăng, áp suất – nhiệt độ. Số gộp từ bảng công khai, chưa đối chiếu bản gốc | 1.1 |
+| `cong-cu/nghiem-thu.html` | Nghiệm thu ống — 13 bước có ảnh mô phỏng 3D, phân loại và cách QC kiểm ống, bích, coupling, nozzle, gá fit-up, lấy dấu, phiếu đo có hình, dung sai, hỏi đáp, danh sách tiêu chuẩn cần. Mức dung sai chưa đối chiếu bản gốc | 1.1 |
+| `cong-cu/tra-cuu.html` | Tra tiêu chuẩn — nhập chữ dập / mác thép ra nghĩa, kiểu bích, kiểu mặt, mặt bích B16.5 Class 150–600, nhận dạng và lắp ghép bích, 18 kiểu nozzle, tính ống cổ nozzle, olet, phụ kiện, gioăng, áp suất – nhiệt độ. Số gộp từ bảng công khai, chưa đối chiếu bản gốc | 1.2 |
 | `cong-cu/bai-hoc.html` | Bài học lỗi — 70 lỗi hàn, kích thước, vật tư kèm hình sai / đúng, sổ ghi lỗi của xưởng (lưu trên máy người dùng), phiếu họp đầu ca, đố nhanh | 1.0 |
 | `cong-cu/khoi-3d.html` | Khối 3D xưởng — dựng khối đặc cấu kiện từ kích thước (bộ máy Sculta), xoay xem, xuất STEP / STL / GLB / OBJ, bản vẽ SVG, in PDF | 1.0 |
 | `cong-cu/pdf-xuong.html` | PDF xưởng — gộp, tách, sắp trang, xoay, đóng dấu, đánh số trang |
