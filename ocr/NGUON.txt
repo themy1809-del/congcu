@@ -1,0 +1,5 @@
+Bộ nhận chữ (OCR) dùng cho mục "Đọc bản vẽ" của Marking Pro. Chạy ngay trong trình duyệt, không gửi ảnh đi đâu.
+- tesseract.min.js, worker.min.js: tesseract.js 7.0.0, Apache-2.0, https://github.com/naptha/tesseract.js
+- tesseract-core-simd-lstm.wasm.js: tesseract.js-core 7.0.0, Apache-2.0, https://github.com/naptha/tesseract.js-core
+- eng.traineddata.gz: @tesseract.js-data/eng 1.0.0 (bản 4.0.0_best_int), dữ liệu tiếng Anh của Tesseract OCR, https://github.com/naptha/tessdata
+Các tệp giữ nguyên bản phát hành trên npm.

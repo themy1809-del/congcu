@@ -42,4 +42,6 @@ three.js r149 (MIT) trong Thép 3D, Nhà 3D, Tính toán xưởng và Khối 3D;
 
 **Khối 3D xưởng** (`cong-cu/khoi-3d.html`) nhúng bộ máy dựng hình Sculta (https://github.com/wrong-nebula/forma, commit `afcc929145b9e225f439472562b7a4cecd4c4e9e`), giấy phép GNU GPL-3.0-or-later. Vì vậy riêng file `khoi-3d.html` phát hành theo GPL-3.0-or-later; toàn văn giấy phép ở `cong-cu/LICENSE-GPL3.txt`, mã nguồn tương ứng của bộ máy ở kho mã gốc, đúng commit trên. Các công cụ khác không chứa mã Sculta.
 
+**Tesseract OCR** (`ocr/`: tesseract.js 7.0.0, tesseract.js-core 7.0.0, dữ liệu tiếng Anh), giấy phép Apache-2.0, nguồn ở `ocr/NGUON.txt`. Chỉ tải khi dùng mục Đọc bản vẽ trong Marking Pro; cần mở từ trang web, bản gộp một file không có phần này.
+
 **Be Vietnam Pro** (phông chữ của trang chủ và hồ sơ weld map trong Marking Pro), giấy phép SIL OFL 1.1, toàn văn ở `cong-cu/LICENSE-BeVietnamPro-OFL.txt`; đã rút gọn chỉ còn các ký tự cần dùng.
