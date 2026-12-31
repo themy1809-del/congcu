@@ -34,6 +34,14 @@ bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với
 File DXF đã đặt sẵn **dim style `SKETCH-QC` hiện hành** (chữ 125, mũi tên 100, DIMLFAC 1), text style `ARIAL-BOLD`, layer `SKETCH-QC`, chiều cao chữ 100.
 Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **`NHAN_QC_GOC`** (tên | góc) bằng `INSERT`, tỷ lệ 1, đặt sát số dim, đánh số tiếp A19, A20… **Không SCALE hình, không đổi DIMSCALE/DIMLFAC.**
 
+## Xoá điểm đo mà số vẫn liên tục (lệnh AutoCAD)
+Nạp `lisp/QC_DON_SO.lsp` bằng lệnh `APPLOAD`, rồi dùng:
+- `QCXOA`: bấm vào nhãn cần xoá, các số sau tự dồn lên.
+- `QCDON`: dồn lại số sau khi đã tự xoá bằng phím Delete.
+- `QCTUDONG`: bật/tắt tự dồn ngay sau mỗi lần xoá.
+
+A1–A18 cố định, không đổi số. Bảng số cũ → số mới ghi vào `<tên bản vẽ>_DOI_SO.txt`.
+
 ## Cách dùng nhanh nhất – app Windows (không cần cài gì)
 
 1. Tải **`SketchQC.exe`** ở mục *Releases* của repo (tag `sketchqc-latest`, build tự động bằng GitHub Actions).

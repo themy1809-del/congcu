@@ -1271,8 +1271,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         return c[0] if c else float(round(od)) if abs(od - round(od)) <= 0.2 else od
     od9, od10 = ghi(rb, model.OD_bot), ghi(rt, OD)
     C9 = math.pi * od9; C10 = math.pi * od10; model.C9, model.C10 = C9, C10
-    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CHU VI BOTTOM (OD {od9:g}) = {C9:.0f} mm", 150)
-    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CHU VI TOP (OD {od10:g}) = {C10:.0f} mm", 150)
+    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – BOTTOM OD CIRCUMFERENCE (OD {od9:g}) = {C9:.0f} mm", 150)
+    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – TOP OD CIRCUMFERENCE (OD {od10:g}) = {C10:.0f} mm", 150)
     sk.json["dims"] += [{"name": "A9", "value": round(C9, 1)}, {"name": "A10", "value": round(C10, 1)}]
     # ---------- 2. hình chiếu đứng từ GA (1:1), đặt phía trên
     ex0 = (Cb[0] + Ct[0]) / 2 - OD / 2;  ey0 = R + 4000   # góc trái đáy hình chiếu
