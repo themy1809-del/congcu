@@ -139,6 +139,24 @@ def test_chu_sketch_tieng_anh():
     for t in ("MẶT CẮT BOTTOM 6-6 – ĐO ID LANDING BAR A1~A4 – 1:1", "HÌNH CHIẾU ĐỨNG", "SKETCH ĐO NGHIỆM THU QC – CẦN SOÁT", "CHI TIẾT 5 – A19~A25 – 1:1",
               "MẶT CẮT TOP (mặt cắt 1B, bỏ SLR) – ĐO OD VỎ A5~A8 – 1:1", "0° ở đỉnh hình, ngược chiều kim đồng hồ"): assert not con_viet(en(t)), en(t)
 
+def test_nozzle_cung_va_nhan():
+    """8 nozzle giả: trục nghiêng so với phương hướng tâm vẫn ra đúng góc trên vỏ, cung nối tiếp từ đường góc; nhãn chỉ vào chỗ trống phải báo thiếu"""
+    from types import SimpleNamespace as O
+    from sketchqc import nozzle as N
+    R = 2000.0; segs = []; nhan = {}
+    def ong(ten, goc, od, ngh, dai=(-30, 60)):
+        a = math.radians(goc + 90); p = (R * math.cos(a), R * math.sin(a)); u = (math.cos(a + math.radians(ngh)), math.sin(a + math.radians(ngh))); v = (-u[1], u[0])
+        c = [(p[0] + t * u[0] + w * v[0], p[1] + t * u[1] + w * v[1]) for t, w in ((dai[0], -od / 2), (dai[1], -od / 2), (dai[1], od / 2), (dai[0], od / 2))]
+        for i in range(4): segs.append(("Part", *c[i], *c[(i + 1) % 4], 7, ten))
+        nhan[ten] = [(p[0] + 20 * u[0], p[1] + 20 * u[1])]
+    ong("N1", 268, 40, 3); ong("N2", 275, 40, -5); ong("N3", 280, 30, 0); ong("N4", 90, 40, 0)
+    nhan["N9"] = [(0.0, R)]; n4 = nhan["N4"]; ong("N4", 90, 300, 0, (-5, 12)); segs[-4:] = [(*q[:6], "tam_op") for q in segs[-4:]]; nhan["N4"] = n4      # tấm ốp gia cường rộng hơn ống
+    r = O(parts=O(segs=segs), r={"center": (0, 0), "shell_out": R})
+    ds, thieu, lon = N.tim(r, 1.0, nhan); g = {n["ten"]: n for n in ds}
+    assert thieu == ["N9"] and not lon and [round(g[t]["goc"], 6) for t in ("N1", "N2", "N3", "N4")] == [268, 275, 280, 90] and abs(g["N3"]["od"] - 30) < 1e-6 and abs(g["N4"]["od"] - 40) < 1e-6
+    c = {q[3]: (q[2], q[4]) for q in N.chuoi_cung(ds, R)}; k = math.pi / 180 * R
+    assert "N4" not in c and c["N1"][0] == "270°" and abs(c["N1"][1] - 2 * k) < 1e-6 and abs(c["N2"][1] - 5 * k) < 1e-6 and c["N3"][0] == "N2" and abs(c["N3"][1] - 5 * k) < 1e-6
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

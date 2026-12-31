@@ -799,6 +799,7 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
     if abs((xr - xl) - OD) > 10:
         model.warnings.append(f"Bề rộng vỏ trong GA {xr-xl:.1f} ≠ OD mặt cắt {OD:.1f}")
     analyze_appendages(model, log)
+    from . import nozzle as _nz; _nz.phan_tich(model, sys.modules[__name__], log)
     model.complex = bool(others) or any(r.apps for r in rings) or bool(model.app_elev)
     if others:
         model.warnings.append("Có chi tiết ngoài vỏ (nozzle/gối/khác): " + ", ".join(sorted({o['code'] for o in others})) + " → đo bổ sung từ A19 trên mặt cắt tách riêng (tự dim phần nhô ra khỏi vỏ; chi tiết khác QC kiểm tra thêm)")
@@ -827,7 +828,7 @@ def _ac(b, axis):
 def ac_xy(axis, a, c):
     return {"+x": (a, c), "-x": (-a, c), "+y": (c, a), "-y": (c, -a)}[axis]
 
-def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), c_range=None):
+def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), c_range=None, om_vo=()):
     """Cụm chi tiết nhô ra khỏi vỏ > 100 mm theo 4 hướng chính. Trả list dict:
     axis, reach (tim → mút ngoài cùng), face (tim → mặt bích đầu tiên, None nếu trùng reach),
     body_w (bề rộng/đường kính thân), offset (lệch tim thân so với trục), c0/c1 (khoảng chiếm vuông góc)"""
@@ -838,6 +839,7 @@ def find_appendages(boxes: dict, r_shell: float, axes=("+x", "-x", "+y", "-y"), 
             a0, a1, c0, c1 = _ac(b, axis)
             if max(a1 - a0, c1 - c0) >= 3000: continue                 # vỏ, landing bar
             if a1 <= r_shell + 100 or a0 < 0.9 * r_shell: continue     # không nhô ra / tấm chạy sâu vào trong
+            if top in om_vo: continue                                  # tấm ốp cong ôm vỏ: không cho nối hai cụm cạnh nhau thành một
             if c_range is None and abs((c0 + c1) / 2) >= (a0 + a1) / 2: continue   # thuộc hướng khác
             if c_range is not None and not (c_range[0] <= (c0 + c1) / 2 <= c_range[1]): continue
             seeds.append((c0, c1, a0, a1, top))
@@ -901,11 +903,19 @@ def do_nhanh(model, s, S):
         model.nhanh.append((ma, od, ap["body_w"], h))
     return el
 
+def tam_om_vo(r, s, lb=()):
+    """block dài ôm quanh vỏ, không phải nozzle/gối: (1) mọi điểm cách vỏ không quá 150 mm = tấm ốp; (2) chạy đúng từ mép trong tới mép ngoài landing bar = landing bar.
+    Vách cổ nozzle khoét theo vỏ thì bán kính trong là mặt vỏ nên không dính vào đây. lb: [(bán kính trong, ngoài landing bar)]"""
+    cx, cy = r.r["center"]; R = r.r["shell_out"]; D = defaultdict(list)
+    for kind, x1, y1, x2, y2, col, top in r.parts.segs: D[top] += [math.hypot(x1 * s - cx, y1 * s - cy), math.hypot(x2 * s - cx, y2 * s - cy)]
+    return {t for t, b in part_boxes(r.parts, s, (cx, cy)).items() if max(b[2] - b[0], b[3] - b[1]) > 1000
+            and (max(D[t]) <= R + 150 or any(abs(min(D[t]) - a) <= 3 and abs(max(D[t]) - o) <= 1.5 for a, o in lb))}
+
 def analyze_appendages(model, log=print):
     """Gắn model.app_plan (theo từng vành) và model.app_elev (trên hình chiếu đứng GA)."""
     s, S = model.scale_sec, model.scale_ga
     for r in model.rings:
-        r.apps = find_appendages(part_boxes(r.parts, s, r.r["center"]), r.r["shell_out"])
+        r.apps = find_appendages(part_boxes(r.parts, s, r.r["center"]), r.r["shell_out"], om_vo=tam_om_vo(r, s, [(q.r["lb_in"], q.r["lb_out"]) for q in model.rings if q.r.get("lb_in") and q.r.get("lb_out")]))
         for a in r.apps: a["angle"] = PLAN_AXES[a["axis"]]
     el_nhanh = do_nhanh(model, s, S)
     for q in [a for r in model.rings for a in r.apps if a.get("nhanh")]:      # vòng đỡ, tấm nối nằm ngay đầu ống nhánh: đã đo cùng nhánh, không đo lại
@@ -1009,7 +1019,7 @@ def ang_pt(c, r, deg):  # deg theo quy ước 0° đỉnh, CCW
 class Sketch:
     def __init__(self, adj: dict = None):
         self.adj = adj or {}          # điều chỉnh của QC: {"labels":{A11:[dx,dy]}, "dims":[...], "hidden":[...]}
-        self.manh = False; self.vet = []
+        self.manh = False; self.vet = []; self.ghi = {}      # ghi: số suy từ dim bản vẽ cho từng nhãn
         self.scene = []               # mọi đối tượng (để web vẽ vector + chỉnh)
         self.doc = ezdxf.new("R2013", setup=["linetypes"]); self.doc.units = 4  # mm
         d = self.doc
@@ -1043,6 +1053,9 @@ class Sketch:
     def shown(self, name, v):
         """(chữ ghi đè dim hoặc None, số hiện). Số có sẵn trên bản vẽ phải hiện ĐÚNG như bản vẽ; mọi số ghi nguyên, làm tròn MỘT lần từ giá trị gốc."""
         if name in self.tinh: return None, math.floor(v + 0.5)
+        if name in self.ghi:
+            t = self.ghi[name]; assert abs(t - v) <= 1.0, (name, t, v)
+            if t != math.floor(v + 0.5): self.khoa.append((name, round(v, 2), t)); return str(t), t
         m = re.fullmatch(r"A(\d+)", str(name)); n = int(m.group(1)) if m else 0
         if (n >= 19 or 5 <= n <= 8) and self.tekla:      # OD đỉnh: vỏ vẽ bằng dây cung nên cung có thể hụt tới 1 mm so với số ghi
             t = min(self.tekla, key=lambda q: abs(q - v))
@@ -1199,6 +1212,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         sk.label((tp[0] + px * 330, tp[1] + py * 330), f"A{i+5}")
     # A19+ : nozzle / gối / chi tiết nhô ra — trên mặt cắt: tim → mặt bích, tim → mút ngoài, bề rộng thân, lệch tim
     app_rows = []; nA = [19]
+    from .nozzle import ve as _nz_ve
     def nm_next():
         n = f"A{nA[0]}"; nA[0] += 1; return n
     # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
@@ -1207,17 +1221,16 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     done = set(); app_figs = []
     Cl_x = Ct[0] + 3 * (OD + gap)
     for ring in plan_ext_rings:
-        if id(ring) in done or not ring.apps: continue
+        if id(ring) in done or not (ring.apps or getattr(ring, "nz", None)): continue
         done.add(id(ring))
-        ext = max(a["reach"] for a in ring.apps) - R + 1500
+        ext = max([a["reach"] for a in ring.apps] + [R]) - R + 1500
         exv = max([a["reach"] - R + 1500 for a in ring.apps if a["axis"] in ("+y", "-y")] + [1600 * max(1.0, s / 50) * 0.8])   # chiều đứng chỉ nới khi có nozzle 0°/180° → hình in to hơn
         C = (Cl_x + (len(app_figs) + 1) * (OD + gap + 3000), 0.0)
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
-        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Mark"), skip_small_mm=600, allowed_codes=model.codes_all, keep_tops={t for a_ in ring.apps for t in a_["tops"]})
+        sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Mark"), skip_small_mm=600, allowed_codes=[c_ for c_ in model.codes_all if norm_code(str(c_)) not in ring.bo_ma] if ring.bo_ma else model.codes_all,
+                    skip_tops=ring.bo | {q_[6] for q_ in ring.geo.texts if q_[0] == "Mark" and norm_code(q_[4]) in ring.bo_ma}, keep_tops={t for a_ in ring.apps for t in a_["tops"]} | {t for n_ in ring.nz for t in n_["tops"]})
         for a in range(0, 360, 90): sk.text(ang_pt(C, R * 0.9, a + 4), f"{a}°", 125)
         sk.line((C[0] - R - 300, C[1]), (C[0] + R + 300, C[1]), color=8); sk.line((C[0], C[1] - R - 300), (C[0], C[1] + R + 300), color=8)
-        sk.text((C[0], C[1] - R - exv - 300), f"MẶT CẮT NOZZLE/GỐI {ring.view_num}-{ring.view_num} (đo từ tim) – 1:1", 200, 1)
-        app_figs.append((ring, C, ext, exv))
         marks = [(o["p"][0] - C[0], o["p"][1] - C[1], len(o["s"]) * o["h"] * 0.75, o["h"] * 1.6) for o in sk.scene if o["t"] == "text" and o.get("al") == "LEFT" and math.hypot(o["p"][0] - C[0], o["p"][1] - C[1]) < 2.5 * R]
         def vuong(x, y, w, h):   # ô (tâm x,y; w×h, tính từ tim) có đè ô mã tấm hay nhãn đã đặt không
             return any(abs(x - (mx + mw / 2)) < (w + mw) / 2 + 40 and abs(y - (my + mh * 0.3)) < (h + mh) / 2 + 40 for mx, my, mw, mh in marks)
@@ -1227,6 +1240,11 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 q = (p[0] + dx_, p[1] + dy_)
                 if not vuong(q[0] - C[0], q[1] - C[1], LAB_W, LAB_H): break
             sk.label(q, n); dat(q)
+        da_dat = []
+        def ngoai(ax_, adl_, c0_, c1_):   # đường dim ngoài mút: dời ra tới khi không nằm sát đường dim khác cùng phía
+            c0_, c1_ = min(c0_, c1_) - 250, max(c0_, c1_) + 250
+            while any(q[0] == ax_ and abs(q[1] - adl_) < 280 and q[2] < c1_ and c0_ < q[3] for q in da_dat): adl_ += 60
+            da_dat.append((ax_, adl_, c0_, c1_)); return adl_
         for ap in ring.apps:
             ax = ap["axis"]; horiz = ax in ("+x", "-x"); ang = 0 if horiz else 90
             P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1])
@@ -1249,6 +1267,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                     if not vuong(q[0], q[1], *((520, 170) if horiz else (170, 520))): break
                     cdl += side * 200
                 q = P(v / 2, cdl + side * 90); dat(q, *((520, 170) if horiz else (170, 520)))
+                if key == "reach_dim" and ap.get("ghi"): sk.ghi[n] = ap["ghi"]
                 sk.dim_lin(C, P(v, ap["offset"]), P(v / 2, cdl), ang, n)
                 for a_ in [R * 0.55 + 350 * lv] + [R * k_ for k_ in (0.72, 0.36, 0.28, 0.2, 0.12, 0.8)]:
                     q = ac_xy(ax, a_, cdl + side * 230)
@@ -1256,15 +1275,19 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                 q = P(a_, cdl + side * 230); sk.label(q, n); dat(q)
                 app_rows.append([n, f"{txt} ({kind}, {where})", round(v, 1)])
             if ap["pipe"]:
-                n = nm_next(); adl = ap["reach"] + 450
+                n = nm_next(); adl = ngoai(ax, ap["reach"] + 450, ap["b0"], ap["b1"])
                 sk.dim_lin(P(ap["a_body"], ap["b0"]), P(ap["a_body"], ap["b1"]), P(adl, 0), 90 - ang, n)
                 nhan(P(adl + 330, (ap["b0"] + ap["b1"]) / 2 - 250), n)
                 app_rows.append([n, f"Bề rộng (đường kính) thân ({kind}, {where}); tim thân lệch trục {ap['offset']:+.1f}", round(ap["body_w"], 1)])
             if abs(ap["offset"]) >= 50:
-                n = nm_next(); adl = ap["reach"] + 450
+                n = nm_next(); adl = ngoai(ax, ap["reach"] + 450, 0, ap["offset"])
                 sk.dim_lin(C, P(ap["reach"], ap["offset"]), P(adl, 0), 90 - ang, n)
                 nhan(P(adl + 330, ap["offset"] / 2), n)
                 app_rows.append([n, f"Lệch tim so với trục {ap['angle']}° ({kind}, {where})", round(abs(ap["offset"]), 1)])
+        if ring.nz: _nz_ve(sk, ring, C, s, nm_next, app_rows, vuong, dat, OD / 2)
+        exv = max([exv] + [q[1] - R + 750 for q in da_dat if q[0] in ("+y", "-y")]); ext = max([ext] + [q[1] - R + 750 for q in da_dat if q[0] in ("+x", "-x")])      # tiêu đề và tờ in nằm ngoài mọi đường dim
+        sk.text((C[0], C[1] - R - exv - 300), f"MẶT CẮT NOZZLE/GỐI {ring.view_num}-{ring.view_num} (đo từ tim) – 1:1", 200, 1)
+        app_figs.append((ring, C, ext, exv))
     # chu vi
     def ghi(r, od):   # OD có ghi trên bản vẽ (ghi chú hoặc dim) thì tính theo số ghi; không ghi thì bỏ sai số dây cung dưới 0.2 mm
         c = [v for v in [r.r.get("od_note")] + list(sk.tekla) if v and abs(v - od) <= 1.0]
@@ -1281,7 +1304,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     el = getattr(model, "app_elev", [])
     extL = max([e["reach"] - R for e in el if e["axis"] == "-x"] + [0]); extR = max([e["reach"] - R for e in el if e["axis"] == "+x"] + [0])
     lbm = max(max([r_.r.get("lb_out", 0) for r_ in model.rings] + [0]) - R, 0) + 60   # giữ landing bar (nhô ra ngoài vỏ) trên hình chiếu đứng
-    for kind, gx1, gy1, gx2, gy2, col, *_ in model.ga['geo'].segs:
+    for kind, gx1, gy1, gx2, gy2, col, *t_ in model.ga['geo'].segs:
+        if t_ and t_[0] in model.bo_ga: continue
         X1, Y1 = gx1 * S, gy1 * S; X2, Y2 = gx2 * S, gy2 * S
         if min(X1, X2) < xl_ga - lbm - extL or max(X1, X2) > xr_ga + lbm + extR or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 5: continue
         sk.line(T(gx1, gy1), T(gx2, gy2), "SKETCH-QC", col if col not in (0, 256) else 256)
@@ -1656,6 +1680,10 @@ def self_check(sk, model, Cb, Ct, R, vl, vr, y0) -> list:
     for t_ in ("PLUMB", "LEVEL"):
         if not any(o["s"] == t_ for o in txt): err.append(f"thiếu hình {t_}")
     # 9. nozzle/gối: phải có mặt cắt tách riêng; không dim tấm ốp; không dim trùng (< 10 mm)
+    ds_ = " ".join(o["s"] for o in txt)      # nozzle nào có nhãn trên bản vẽ mà app đã tìm ra thì phải có mặt trên sketch
+    for r in (model.rings[0], model.rings[-1]):
+        for n_ in getattr(r, "nz", []):
+            if f"{n_['ten']}  " not in ds_: err.append(f"thiếu kích thước nozzle {n_['ten']}")
     if any(r.apps for r in (model.rings[0], model.rings[-1])) and not any(o["s"].startswith("MẶT CẮT NOZZLE/GỐI") for o in txt): err.append("nozzle/gối chưa tách mặt cắt riêng")
     for r in model.rings:
         for a in r.apps:

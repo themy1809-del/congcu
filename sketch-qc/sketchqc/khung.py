@@ -49,6 +49,10 @@ def noi(doc, figs):
     return [(f[0], *b) for f, b in zip(figs, B)], cut
 
 def _cells(s):
+    from .tienganh import en      # khung tên trên DXF và PDF cùng lấy ở đây nên dịch tại đây
+    return [(x, y, en(str(t)) if t else t, *r) for x, y, t, *r in _cells_goc(s)]
+
+def _cells_goc(s):
     """[(x, y, chữ, cao mm, đậm, canh giữa)] của khung tên"""
     c = []
     def two(x, y, cap, v, b=False, h=2.8): c.append((x, y + 3.6, cap, 1.9, False, False)); c.append((x, y - 1.4, v, h, b, False))

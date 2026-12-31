@@ -5,6 +5,17 @@ Kiểm ở cửa ngoài cùng: core.run_section → dữ liệu của sketch. L�
 import os, sys, json, glob, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+def so_tren_sketch(p, mau):
+    """số QC đọc được trên file sketch: _dim = các dim phải có (đủ số lần), _so = cung của từng nozzle"""
+    import ezdxf, re, math
+    from collections import Counter
+    if not ("_dim" in mau or "_so" in mau): return []
+    m = ezdxf.readfile(p).modelspace()
+    co = Counter(int(e.dxf.text) if e.dxf.text.isdigit() else math.floor(e.get_measurement() + 0.5) for e in m.query("DIMENSION"))
+    lech = [f"thiếu dim {v}" for v, n in Counter(mau.get("_dim", [])).items() if co[v] < n]
+    chu = {g.group(1): int(g.group(2)) for e in m.query("TEXT") if (g := re.match(r"(N\d+)  .*ARC .* = (\d+)$", e.dxf.text))}
+    return lech + [f"cung {t} app {chu.get(t)} – mẫu {v}" for t, v in mau.get("_so", {}).items() if chu.get(t) != v]
+
 def run():
     p = os.environ.get("SQC_SO_MAU")
     if not p or not os.path.exists(p): print("BO QUA test_so_mau: chưa đặt SQC_SO_MAU"); return 0
@@ -17,7 +28,8 @@ def run():
         for k in list(da["mau"]) + da.get("phai_dung_duoc", []):
             try: d = core.run_section(k, pkl, docs, lambda: ga, out, log=lambda s: None)
             except Exception as ex: print(f"TRUOT {ten} {k}: {str(ex)[:160]}"); bad += 1; continue
-            lech = [f"{n} app {d.get(n)} – mẫu {v}" for n, v in da["mau"].get(k, {}).items() if d.get(n) is None or abs(d[n] - v) >= (3 if n.startswith("circ") else 1)]
+            lech = [f"{n} app {d.get(n)} – mẫu {v}" for n, v in da["mau"].get(k, {}).items() if n[0] != "_" and (d.get(n) is None or abs(d[n] - v) >= (3 if n.startswith("circ") else 1))]
+            lech += so_tren_sketch(os.path.join(out, "SKETCH_" + k.replace(" ", "_") + ".dxf"), da["mau"].get(k, {}))
             print(("TRUOT " if lech else "DAT   ") + f"{ten} {k} " + "; ".join(lech)); bad += bool(lech)
     return bad
 

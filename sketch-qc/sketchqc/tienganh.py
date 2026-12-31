@@ -2,6 +2,8 @@
 Dịch theo cụm, cụm dài trước; còn sót chữ có dấu thì con_viet() báo."""
 import re
 CUM = [
+ (r"Nozzle có nhãn trên mặt cắt nhưng app chưa tìm ra hình: (.*?) — QC đo bổ sung", r"Nozzles labelled on section but not located by app: \1 — QC to measure"),
+ (r"Nozzle chưa đọc được cao độ trên GA: (.*?) — QC đo cao bổ sung", r"Nozzle elevations not readable on GA: \1 — QC to measure height"),
  (r"Checklist không có chiều cao tấm → chiều dài section lấy theo đường vòng trên GA, QC đối chiếu", "Checklist has no plate heights → section length taken from GA ring lines, QC to verify"),
  (r"Bề rộng vỏ trong GA (\S+) ≠ OD mặt cắt (\S+)", r"Shell width in GA \1 ≠ section OD \2"),
  (r"(\d+) cụm nozzle/gối ở hướng 0°/180° không thấy cao độ trên hình chiếu GA — QC đo cao bổ sung", r"\1 nozzle/support groups at 0°/180° have no elevation on the GA view — QC to measure height"),
