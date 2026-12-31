@@ -83,6 +83,7 @@ def walk_view(doc, inserts, kinds=None, exclude_names=(), depth_max=6) -> Geo:
         if depth > depth_max: return
         blk = doc.blocks.get(name)
         if blk is None: return
+        ux, uy = m.transform_direction(Vec2(1, 0)), m.transform_direction(Vec2(0, 1)); da = math.degrees(math.atan2(ux.y, ux.x)); guong = ux.x * uy.y - ux.y * uy.x < 0
         for x in blk:
             t = x.dxftype()
             try:
@@ -97,11 +98,13 @@ def walk_view(doc, inserts, kinds=None, exclude_names=(), depth_max=6) -> Geo:
                     c = m.transform(x.dxf.center); sc = m.transform_direction(Vec2(1, 0)).magnitude
                     r = x.dxf.radius * sc
                     if t == "CIRCLE": g.arcs.append((kind, c.x, c.y, r, 0.0, 360.0, True, top))
+                    elif guong: g.arcs.append((kind, c.x, c.y, r, (da - x.dxf.end_angle) % 360, (da - x.dxf.start_angle) % 360, False, top))
+                    elif abs(da) > 1e-9: g.arcs.append((kind, c.x, c.y, r, (x.dxf.start_angle + da) % 360, (x.dxf.end_angle + da) % 360, False, top))
                     else: g.arcs.append((kind, c.x, c.y, r, x.dxf.start_angle, x.dxf.end_angle, False, top))
                 elif t == "TEXT":
-                    p = m.transform(x.dxf.insert); g.texts.append((kind, p.x, p.y, x.dxf.height, x.dxf.text, x.dxf.rotation, top))
+                    p = m.transform(x.dxf.insert); g.texts.append((kind, p.x, p.y, x.dxf.height, x.dxf.text, x.dxf.rotation + da, top))
                 elif t == "MTEXT":
-                    p = m.transform(x.dxf.insert); g.texts.append((kind, p.x, p.y, x.dxf.char_height, x.text, x.dxf.rotation, top))
+                    p = m.transform(x.dxf.insert); g.texts.append((kind, p.x, p.y, x.dxf.char_height, x.text, x.dxf.rotation + da, top))
                 elif t == "INSERT":
                     walk(x.dxf.name, x.matrix44() @ m, kind, depth + 1, top)
             except Exception:
@@ -649,6 +652,9 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
         if lai:       # không thấy vỏ hoặc bề dày sai: vỏ có thể bị xuất thành đoạn thẳng ngắn (tấm có lỗ khoét)
             r.parts = cung_gay(r.parts, scale_sec); r.r = analyze_ring_view(r.parts, scale_sec, thk_r, od_r, ghi_); note("3 mặt cắt", f"mặt cắt {r.view_num}: vỏ vẽ bằng đoạn thẳng ngắn → khớp lại cung tròn qua các đỉnh")
         if od_r: r.r["od_note"] = od_r
+        vo_ = [q[3] * scale_sec * 2 for q in r.parts.arcs if q[0] == "Part"]      # số ghi trên bản vẽ chỉ được nhận khi có cung vỏ đúng số đó trong 0,5 mm
+        dg_ = min([v for v in [od_r, *ghi_] if v and 0.5 < abs(v - 2 * r.r["shell_out"]) <= 1.5 and any(abs(v - q) <= 0.5 for q in vo_)], key=lambda v: abs(v - 2 * r.r["shell_out"]), default=None)
+        if dg_ and not any(abs(v - 2 * r.r["shell_out"]) <= 0.5 for v in ghi_): note("5 đo", f"mặt cắt {r.view_num}: cung vẽ cho OD {2 * r.r['shell_out']:.1f}, bản vẽ ghi {dg_:g} → hiện đúng số bản vẽ"); r.r["shell_out"] = dg_ / 2
         _VIEW_MEMO[ck] = (r.other_marks, r.geo, r.parts, r.r)
     # ---- tỷ lệ GA: so bề rộng vỏ trong GA với OD
     OD = 2 * rings[-1].r["shell_out"]
@@ -938,6 +944,8 @@ def analyze_appendages(model, log=print):
         for kind, ax, ay, ar, a0, a1, full, top in r.parts.arcs:
             if math.hypot(ax * s - cx, ay * s - cy) < 50 and ar * s > far.get(top, 0): far[top] = ar * s
         r.hide_top = hide | {t for t, d in far.items() if d > r.r["shell_out"] + 5}
+    from .huong import vanh_ho
+    vanh_ho(model)
     R = model.OD_top / 2
     gb = part_boxes(model.ga["geo"], S, (0.0, model.yb_ga * S))
     gb = {k: b for k, b in gb.items() if b[1] > -60 and b[3] < model.H + 60}
@@ -1142,6 +1150,13 @@ class Sketch:
             small |= {k for k, b in bb.items() if max(b[2] - b[0], b[3] - b[1]) * scale < skip_small_mm}
         small |= {top for kind, x, y, h, s, rot, top in geo.texts if kind == "Mark" and any(norm_code(s).startswith(p) for p in SKIP_PREFIX)}     # bỏ cả ô và mũi tên của mã không vẽ (TJS)
         small -= set(keep_tops)
+        ngang = {q[6]: q[1:6] for q in geo.texts if q[0] == "Mark" and layer == "SKETCH-QC" and abs((q[5] + 45) % 360 - 45) > 1 and not (kinds and "Mark" not in kinds) and re.fullmatch(r"[0X]*[A-Z]{2,4}\d{3,5}", q[4].strip().upper())}   # mark của hình đã xoay
+        if ngang:
+            from .huong import ve_mark
+            for top_, t_ in ngang.items():
+                if top_ in small or any(norm_code(t_[3]).startswith(p) for p in SKIP_PREFIX) or allowed_codes is not None and norm_code(t_[3]) not in allowed_codes: continue
+                ve_mark(self, [q for q in geo.segs if q[6] == top_], t_, T, scale, layer)
+            small |= set(ngang)
         for kind, x1, y1, x2, y2, col, top in geo.segs:
             if kinds and kind not in kinds: continue
             if top in small: continue
@@ -1214,10 +1229,13 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     app_rows = []; nA = [19]
     from .nozzle import ve as _nz_ve, danh_sach as _nz_danh_sach
     from . import coao as _coao
+    from .huong import ve_khe as _ve_khe
     ca = model.coao = _coao.tim(model)        # thân ống có nhánh lớn → mẫu cổ áo, 2 hình chiếu đứng
     if ca: note("5 đo", f"CỔ ÁO: nhánh {ca['a']['nhanh']} OD {ca['od']:.0f} hướng {ca['goc']}°, tim → miệng {ca['L']:.1f}, qua thân {ca['qua_than']:.1f}, tim cách mặt trên landing bar {ca['tim_mat_tren']:.1f}")
     def nm_next():
         n = f"A{nA[0]}"; nA[0] += 1; return n
+    if getattr(rb, "ho", None): _ve_khe(sk, rb, Cb, R, nm_next(), False, app_rows)
+    if getattr(rt, "ho", None): _ve_khe(sk, rt, Ct, R, nm_next(), True, app_rows)
     # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
     plan_ext_rings = [rb, rt] + [r_ for r_ in model.rings[1:-1] if any(a_.get("nhanh") for a_ in r_.apps)]      # vành giữa chỉ tách hình khi có ống nhánh
     plan_ext = {id(r_): 0.0 for r_ in plan_ext_rings}
@@ -1424,6 +1442,11 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     if getattr(model, "side", None):
         fh = model.side.get("front_h"); v_ = model.side["pot_h"]
         ev.append({"name": "Cao tim bình/nozzle 0°/180°", "value": round(v_, 1), "source": f"hình cạnh {model.side['title'][1]}", "check": "GA chính (nhìn chính diện)", "check_value": round(fh, 1) if fh is not None else None, "ok": abs(fh - v_) <= 5 if fh is not None else None, "note": ""})
+    for r_ in model.rings:
+        h_ = getattr(r_, "ho", None)
+        if h_: ev.append({"name": f"Vành hở (mặt cắt {r_.view_num})", "value": f"{h_['a0']:.1f}°~{h_['a1']:.1f}°", "source": "tấm khép " + h_["ma"], "check": "checklist của section", "check_value": "không có", "ok": False, "note": "đường kính và chu vi qua khe hở chỉ đo được sau khi lắp tấm khép"})
+        g_ = GOC.get(r_.view_id)
+        if g_ and g_[1] == "guong": ev.append({"name": f"Góc trên mặt cắt {r_.view_num}", "value": "góc chạy cùng chiều kim đồng hồ", "source": "chữ 0°/90°/180°/270° trên bản vẽ", "check": "quy ước ngược chiều kim đồng hồ", "check_value": "ngược", "ok": False, "note": "bản vẽ vẽ gương, góc trên sketch có thể đảo 90° và 270° – QC xác nhận"})
     if rb.r.get("lb_alt"):
         ev.append({"name": "Chọn vòng landing bar đáy", "value": round(model.ID_bot_lb, 1), "source": f"mặt cắt {rb.view_num}", "check": "vòng khác cùng vắt qua vỏ", "check_value": ", ".join(f"{v:g}" for v in rb.r["lb_alt"]),
                    "ok": False, "note": "có nhiều vòng giống landing bar, QC đo lại ID"})
@@ -1440,7 +1463,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
     if ca:
         model.warnings = [w for w in model.warnings if "thuộc nhánh, CHƯA được đo" not in w and not w.startswith("Vành giữa có nozzle/gối (mặt cắt " + str(ca["r"].view_num) + ")")]
-        model.warnings.append("Hình B (nhìn vào miệng nhánh) dựng từ số đo, không vẽ đường giao của tấm cổ áo với thân – QC xem GA khi cần")
+        if not ca.get("hinh"): model.warnings.append("Hình B (nhìn vào miệng nhánh) đang dựng từ số đo, chưa có đường viền tấm cổ áo – nạp thêm tờ GA có hình nhìn thẳng vào miệng nhánh để app chép nét Tekla")
     # đường chéo: tính lại bằng Pythagoras từ ID landing bar, OD đỉnh và chiều cao (độc lập với toạ độ vẽ)
     dg = math.hypot(model.H, (model.ID_bot_lb + OD) / 2)
     ev.append({"name": "Đường chéo A15~A18", "value": round(model.diag, 1), "source": "2 điểm góc trên hình chiếu", "check": "Pythagoras từ ID landing bar, OD, chiều cao",
@@ -1597,6 +1620,7 @@ TRACE = []        # các bước suy luận của section đang chạy
 def rule(name):
     from . import rules as _r
     return (RULES or _r.DEFAULT).get(name, _r.DEFAULT.get(name))
+GOC = {}      # view_id → (tên mặt cắt, kiểu góc, k) của lần dựng hiện tại (huong.dung_goc)
 CUTS_GOC = []      # ký hiệu cắt trên MỌI hình GA của lần dựng hiện tại (hình chi tiết thường không có ký hiệu cắt)
 def note(step: str, text: str): TRACE.append(f"{step} · {text}")
 
@@ -1773,6 +1797,8 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
             g0_ = ga_get(); CUTS_GOC[:] = [h.get("cuts") or [] for h in [g0_, *(g0_.get("more") or [])] if isinstance(h, dict)] if isinstance(g0_, dict) else []
             sec_docs = them_mat_cat_ga(items, sec_docs, g0_)
         except (OSError, ezdxf.DXFError) as ex: note("3 mặt cắt", f"không đọc được mặt cắt trên GA: {ex}")
+    from . import huong as _hg
+    GOC.clear(); GOC.update(_hg.dung_goc(sec_docs, items))
     try:
         d = _run_section(key, pkl, sec_docs, ga_get, out_dir, log=log, tpl_dir=tpl_dir)
     except Exception as ex:

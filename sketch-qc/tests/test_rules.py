@@ -202,6 +202,43 @@ def test_co_ao():
     core.CUTS_GOC[:] = []; assert coao.tim(m) is None
     i = iter(range(19, 60)); coao.dat_ten(k, lambda: f"A{next(i)}"); D = coao.dong(k); assert len(D) == 13 and D[-1][:1] == ["A31"] and D[-1][2] == 6283.2
 
+def _mat_cat_thu(goc0=90, guong=False):
+    """mặt cắt Tekla giả: vỏ 3 tấm cung, khe 60°~120° có tấm khép; chữ 0° đặt tại goc0"""
+    import ezdxf, math
+    d = ezdxf.new(); ms = d.modelspace(); P = lambda r, a: (100 + r * math.cos(math.radians(a + 90)), 50 + r * math.sin(math.radians(a + 90)))
+    def khoi(ten, ve): b = d.blocks.new(ten); ve(b); ms.add_blockref(ten, (0, 0))
+    def tam(b, a, z):
+        for r in (40, 39.7): b.add_arc((100, 50), r, a + 90 + goc0, z + 90 + goc0)
+        for g in (a, z): b.add_line(P(39.7, g + goc0), P(40, g + goc0))
+    for i, (a, z) in enumerate(((120, 240), (240, 360), (0, 60), (60.5, 119.5))): khoi(f"Part-1-{i} - 77", lambda b: tam(b, a, z))
+    for i, (t, g) in enumerate((("00TED1", 180), ("00TED2", 300), ("00TED3", 30), ("00TED9", 90))):
+        def ve(b):
+            q = P(40, g + goc0); e = P(46, g + goc0); b.add_line(e, q); [b.add_line(q, (q[0] + x, q[1] + 1)) for x in (-.4, .4)]; b.add_text(t, height=1, dxfattribs={"insert": e})
+        khoi(f"Mark-1-{i} - 77", ve)
+    for a in (0, 90, 180, 270): khoi(f"Text-1-{a} - 77", lambda b: b.add_text(f"{a}°", height=1, dxfattribs={"insert": P(44, (-a if guong else a) + goc0)}))
+    khoi("Unknown-1-t - 77", lambda b: [b.add_text(t, height=1, dxfattribs={"insert": (90 + 6 * i, -10)}) for i, t in enumerate(("SECTION:", "7", "-", "7"))]); khoi("Unknown-1-s - 77", lambda b: [b.add_text(t, height=1, dxfattribs={"insert": (90 + 6 * i, -13)}) for i, t in enumerate(("SCALE:", "1:50"))])
+    return d
+
+def test_goc_theo_ban_ve():
+    """0° nằm bên trái trên bản vẽ → xoay cho lên đỉnh, cung và mark đi theo; hình gương thì báo, không lật; xoay không làm đổi số đo"""
+    import math
+    from sketchqc import core, huong
+    d = _mat_cat_thu(90); V = core.group_views(d); vid = next(iter(V)); assert huong.doc_goc(d, V[vid], 50)[:2] == ("xoay", 1)
+    it = [{"code": f"TED{i}"} for i in (1, 2, 3)]; f = lambda: sorted((round(a[3], 3), round((a[5] - a[4]) % 360, 2)) for a in core.walk_view(d, core.group_views(d)[vid], kinds=("Part",)).arcs); t = f()
+    assert huong.dung_goc([d], it)[vid][1:] == ("xoay", 1); assert huong.doc_goc(d, core.group_views(d)[vid], 50)[0] == "dung" and f() == t
+    a = max((a for a in core.walk_view(d, core.group_views(d)[vid], kinds=("Part",)).arcs if a[3] == 40), key=lambda a: a[1]); assert math.dist(a[1:3], (100, 50)) < 1e-6
+    huong.dung_goc([d], it); assert huong.doc_goc(d, core.group_views(d)[vid], 50)[0] == "dung"      # gọi lại không xoay thêm
+    g = _mat_cat_thu(0, True); V = core.group_views(g); assert huong.doc_goc(g, V[next(iter(V))], 50)[0] == "guong"
+
+def test_vanh_ho():
+    """tấm khép không có trong checklist → vành hở, dây cung đo giữa hai mép tấm vành; có trong checklist → vành kín"""
+    from types import SimpleNamespace as N
+    from sketchqc import core, huong
+    d = _mat_cat_thu(0); vid = next(iter(core.group_views(d))); r = N(view_id=vid, view_num="7", parts=core.walk_view(d, core.group_views(d)[vid], kinds=("Part",)), r={"center": (5000.0, 2500.0), "shell_out": 2000.0})
+    m = N(items=[{"code": f"TED{i}"} for i in (1, 2, 3)], rings=[r], scale_sec=50, sec_docs_=[d]); huong.vanh_ho(m); h = r.ho
+    assert h["ma"] == "TED9" and abs(h["a0"] - 60) < 0.05 and abs(h["a1"] - 120) < 0.05 and any("-3 " in t for t in h["tops"]) and len([t for t in h["tops"] if t.startswith("Part")]) == 1
+    m.items.append({"code": "TED9"}); huong.vanh_ho(m); assert r.ho is None
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)
