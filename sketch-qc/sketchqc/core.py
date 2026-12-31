@@ -1271,8 +1271,8 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         return c[0] if c else float(round(od)) if abs(od - round(od)) <= 0.2 else od
     od9, od10 = ghi(rb, model.OD_bot), ghi(rt, OD)
     C9 = math.pi * od9; C10 = math.pi * od10; model.C9, model.C10 = C9, C10
-    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – BOTTOM OD CIRCUMFERENCE (OD {od9:g}) = {C9:.0f} mm", 150)
-    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – TOP OD CIRCUMFERENCE (OD {od10:g}) = {C10:.0f} mm", 150)
+    sk.text((Cb[0], Cb[1] - R - 1800), f"A9 – CIRCUMFERENCE (BOTTOM OD {od9:g}) = {C9:.0f} mm", 150)
+    sk.text((Ct[0], Ct[1] - R - 1800), f"A10 – CIRCUMFERENCE (TOP OD {od10:g}) = {C10:.0f} mm", 150)
     sk.json["dims"] += [{"name": "A9", "value": round(C9, 1)}, {"name": "A10", "value": round(C10, 1)}]
     # ---------- 2. hình chiếu đứng từ GA (1:1), đặt phía trên
     ex0 = (Cb[0] + Ct[0]) / 2 - OD / 2;  ey0 = R + 4000   # góc trái đáy hình chiếu
@@ -1528,6 +1528,9 @@ def sheet_layouts(doc, figs, codes=(), views="", ok=True, log=print):
     doc._to_in = khung.sheets(figs, short, views, ok)
     try: khung.layouts(doc, doc._to_in)
     except Exception as ex: log(f"! Layout: {ex}")
+    from . import tienganh, autocad_lenh
+    for t in tienganh.dich(doc): log(f"! Chữ trên sketch chưa dịch sang tiếng Anh: {t[:90]}")
+    autocad_lenh.cai(log)
 
 def parse_sections(text: str):
     """'30, 29 31-33' -> ['SECTION 30','SECTION 29','SECTION 31','SECTION 32','SECTION 33']"""

@@ -125,6 +125,20 @@ def test_ai_tren_may_khong_dung_model_mang():
     finally: ai.MAY_URL = cu; sv.shutdown()
     assert cu.startswith("http://127.0.0.1")
 
+def test_lenh_don_so_cai_vao_autocad():
+    """lệnh dồn số phải ghi đủ bundle, lần hai không ghi lại; LISP cân ngoặc, chỉ chữ ASCII"""
+    import tempfile, re, xml.dom.minidom
+    from sketchqc import autocad_lenh as L
+    g = tempfile.mkdtemp(); assert L.ghi(g) and not L.ghi(g)
+    b = os.path.join(g, "QC_DON_SO.bundle"); xml.dom.minidom.parse(os.path.join(b, "PackageContents.xml"))
+    s = open(os.path.join(b, "Contents", "QC_DON_SO.lsp"), encoding="ascii").read(); assert "*qc-tudong* T" in s
+    s = re.sub(r'"(\\.|[^"\\])*"|;[^\n]*', "", s); assert s.count("(") == s.count(")") > 100
+
+def test_chu_sketch_tieng_anh():
+    from sketchqc.tienganh import en, con_viet
+    for t in ("MẶT CẮT BOTTOM 6-6 – ĐO ID LANDING BAR A1~A4 – 1:1", "HÌNH CHIẾU ĐỨNG", "SKETCH ĐO NGHIỆM THU QC – CẦN SOÁT", "CHI TIẾT 5 – A19~A25 – 1:1",
+              "MẶT CẮT TOP (mặt cắt 1B, bỏ SLR) – ĐO OD VỎ A5~A8 – 1:1", "0° ở đỉnh hình, ngược chiều kim đồng hồ"): assert not con_viet(en(t)), en(t)
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

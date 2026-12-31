@@ -1,7 +1,7 @@
-;;; QC_DON_SO.lsp - Don so diem do tren sketch QC. Nap bang lenh APPLOAD.
+;;; QC_DON_SO.lsp - Don so diem do tren sketch QC. App Sketch QC tu cai; hoac nap bang APPLOAD.
 ;;; QCXOA    : bam vao nhan, xoa diem do do, cac so sau tu don len
 ;;; QCDON    : don lai so sau khi da tu xoa bang phim Delete
-;;; QCTUDONG : bat/tat tu don so ngay sau moi lan xoa (mac dinh TAT)
+;;; QCTUDONG : bat/tat tu don so ngay sau moi lan xoa (mac dinh BAT)
 ;;; A1~A18 la diem co dinh theo quy tac do, KHONG bao gio bi doi so. Chi don tu A19.
 ;;; Moi lan doi so ghi vao file <ten ban ve>_DOI_SO.txt canh ban ve.
 (vl-load-com)
@@ -136,11 +136,22 @@
   (defun *error* (m) (qc:dong) (princ (strcat "\nLoi: " m)) (princ))
   (qc:mo) (qc:don) (qc:dong) (princ))
 
-(defun qc:saulenh (r ds) (if (and *qc-tudong* (= "ERASE" (strcase (car ds)))) (qc:don)) (princ))
+;; tu don: chi chay khi lenh ERASE vua lam mat mot so nhan (so trong co san tu truoc khong bi dong den)
+(defun qc:cacso ( / so) (foreach q (qc:quet) (if (not (member (car q) so)) (setq so (cons (car q) so)))) so)
+(defun qc:truoc (r ds) (if (and *qc-tudong* (= "ERASE" (strcase (car ds)))) (setq *qc-truoc* (qc:cacso))) (princ))
+(defun qc:saulenh (r ds / nay mat)
+  (if (and *qc-tudong* *qc-truoc* (= "ERASE" (strcase (car ds))))
+    (progn
+      (setq nay (qc:cacso) mat nil)
+      (foreach n *qc-truoc* (if (and (>= n *qc-tu*) (not (member n nay))) (setq mat T)))
+      (setq *qc-truoc* nil)
+      (if mat (qc:don))))
+  (princ))
 (defun c:QCTUDONG ()
   (setq *qc-tudong* (not *qc-tudong*))
-  (if (and *qc-tudong* (not *qc-reactor*)) (setq *qc-reactor* (vlr-command-reactor nil '((:vlr-commandended . qc:saulenh)))))
   (princ (if *qc-tudong* "\nTu don so: BAT. Xoa nhan bang Delete la so tu don." "\nTu don so: TAT.")) (princ))
 
-(princ "\nDa nap QC_DON_SO. Lenh: QCXOA (xoa va don), QCDON (don lai), QCTUDONG (tu don khi xoa).")
+(setq *qc-tudong* T)
+(if (not *qc-reactor*) (setq *qc-reactor* (vlr-command-reactor nil '((:vlr-commandwillstart . qc:truoc) (:vlr-commandended . qc:saulenh)))))
+(princ "\nQC DON SO: tu don so khi xoa nhan (dang BAT). Lenh: QCXOA, QCDON, QCTUDONG (bat/tat).")
 (princ)

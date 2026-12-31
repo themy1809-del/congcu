@@ -40,9 +40,18 @@ jobs:
         working-directory: sketch-qc
         run: |
           pyinstaller --noconfirm --onefile --windowed --name SketchQC `
-            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." --add-data "bin_dwg;dwg2dxf" `
+            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." --add-data "bin_dwg;dwg2dxf" --add-data "lisp;lisp" `
             --collect-all ezdxf --collect-submodules matplotlib --hidden-import openpyxl `
             run_app.py
+      - name: Kiểm lệnh dồn số có trong exe và cài được vào AutoCAD
+        working-directory: sketch-qc
+        shell: bash
+        env: { PYTHONUTF8: "1" }
+        run: |
+          pyi-archive_viewer -l dist/SketchQC.exe | grep -q "QC_DON_SO.lsp"
+          mkdir -p "$APPDATA/Autodesk"
+          python -c "from sketchqc import autocad_lenh as L; assert L.cai()"
+          ls -l "$APPDATA/Autodesk/ApplicationPlugins/QC_DON_SO.bundle/Contents/QC_DON_SO.lsp"
       - uses: actions/upload-artifact@v4
         with: { name: SketchQC-windows, path: sketch-qc/dist/SketchQC.exe }
       - name: Phát hành (tag sketchqc-latest)

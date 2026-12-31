@@ -95,8 +95,8 @@ def build_ring(sec_name, items, sec_docs, out_dir, log=print):
             m = math.radians(a + 90); px, py = -math.sin(m), math.cos(m)
             sk.label((tp[0] + px * 300, tp[1] + py * 300), f"A{i+n0}")
     C9 = math.pi * OD
-    sk.text((Cb[0], -R - 1200), f"A9 – BOTTOM OD CIRCUMFERENCE (OD {OD:.1f}) = {C9:.0f} mm", 130)
-    sk.text((Ct[0], -R - 1200), f"A10 – TOP OD CIRCUMFERENCE (OD {OD:.1f}) = {C9:.0f} mm", 130)
+    sk.text((Cb[0], -R - 1200), f"A9 – CIRCUMFERENCE (BOTTOM OD {OD:.1f}) = {C9:.0f} mm", 130)
+    sk.text((Ct[0], -R - 1200), f"A10 – CIRCUMFERENCE (TOP OD {OD:.1f}) = {C9:.0f} mm", 130)
     sk.json["dims"] += [{"name": "A9", "value": round(C9, 1)}, {"name": "A10", "value": round(C9, 1)}]
     # hình chiếu đứng (cắt từ mặt cắt n-n, chỉ vành RSD + SLR)
     X0 = (Cb[0] + Ct[0]) / 2 - R; Y0 = R + 2600

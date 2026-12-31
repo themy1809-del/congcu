@@ -521,7 +521,9 @@ class App(tk.Tk):
         messagebox.showinfo(APP, open(p, encoding="utf-8").read()[:3000] if p else "Xem README.md trong thư mục sketch-qc.")
 
 def main():
-    App().mainloop()
+    from . import autocad_lenh
+    a = App(); a.after(300, lambda: autocad_lenh.cai(a.say))      # lệnh dồn số có sẵn trong AutoCAD ngay khi mở app
+    a.mainloop()
 
 if __name__ == "__main__":
     main()
