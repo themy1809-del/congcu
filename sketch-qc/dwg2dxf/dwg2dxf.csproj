@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><AssemblyName>dwg2dxf</AssemblyName><EnableDefaultCompileItems>false</EnableDefaultCompileItems><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>disable</Nullable><ImplicitUsings>enable</ImplicitUsings><InvariantGlobalization>true</InvariantGlobalization><AllowUnsafeBlocks>true</AllowUnsafeBlocks><LangVersion>latest</LangVersion><NoWarn>CS1591;CS0618;CS1574</NoWarn></PropertyGroup>
+<ItemGroup><Compile Include="Program.cs"/><Compile Include="ACadSharp/src/ACadSharp/**/*.cs" Exclude="ACadSharp/src/ACadSharp/obj/**;ACadSharp/src/ACadSharp/bin/**"/></ItemGroup>
+<Import Project="ACadSharp/src/CSUtilities/CSMath/CSMath.projitems" Label="Shared"/>
+<Import Project="ACadSharp/src/CSUtilities/CSUtilities/CSUtilities.projitems" Label="Shared"/>
+</Project>

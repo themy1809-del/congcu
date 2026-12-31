@@ -41,6 +41,122 @@ def test_nozzle_tu_dim():
     pad = find_appendages({"op": [-3766.7, -1170, -3640, 1211]}, R); assert pad == []        # tấm ốp ôm vỏ: không đo
     assert ap["-x"]["face"] is None and abs(ap["-x"]["reach"] - 3782.61) < 0.01      # đối chiếu sketch tay: 3879.3 / 4415.8 / 3782.7 / 762
 
+def _geo(rings):
+    """hình giả: [(bán kính, số cung, lệch tâm x)]"""
+    from sketchqc.core import Geo
+    g = Geo()
+    for r, n, dx in rings:
+        for i in range(n): g.arcs.append(("Part", dx, 0.0, r, i * 360 / n, (i + 1) * 360 / n, False, f"p{r}"))
+    return g
+
+def test_khong_nham_mep_landing_bar_voi_mep_vo():
+    # vỏ 1000/982 (dày 18), landing bar 976/1275: mép trong landing bar chỉ cách mép vỏ 6 mm, số cung bằng nhau
+    from sketchqc.core import analyze_ring_view
+    r = analyze_ring_view(_geo([(976, 8, 0), (982, 8, 0), (1000, 8, 0), (1275, 8, 0)]), 1.0, od_hint=2000)
+    assert abs(r["shell_in"] - 982) < 0.1 and abs(r["lb_in"] - 976) < 0.1 and abs(r["lb_out"] - 1275) < 0.1
+    # có thêm tấm ốp ngoài 1016 nhiều cung hơn: vẫn phải lấy landing bar vắt qua vỏ
+    r = analyze_ring_view(_geo([(976, 4, 0), (982, 40, 0), (1000, 60, 0), (1016, 20, 0), (1275, 4, 0)]), 1.0, od_hint=2000)
+    assert abs(r["lb_in"] - 976) < 0.1
+    # không có landing bar thì không được bịa ra
+    assert "lb_in" not in analyze_ring_view(_geo([(982, 8, 0), (1000, 8, 0)]), 1.0, od_hint=2000)
+
+def test_so_hien_dung_nhu_ban_ve():
+    from sketchqc.core import Sketch
+    sk = Sketch({}); sk.tekla = [2500.0, 1200.0]
+    assert sk.shown("A20", 2499.48) == ("2500", 2500)        # bản vẽ ghi 2500, hình đo 2499.48 → hiện 2500
+    assert sk.shown("A20", 2498.9) == (None, 2499)           # lệch hơn 0.55 thì không được ép theo
+    assert sk.shown("A15", 5000.46) == (None, 5000)        # số nguyên, làm tròn một lần (không thành 5000.5 rồi 5001)
+    assert sk.shown("A1", 2499.48) == (None, 2499)
+
+def test_to_in_a3():
+    from sketchqc import khung
+    from sketchqc.core import Sketch, sheet_layouts
+    s = khung.sheets([("SECTION 1 - MAT CAT BOTTOM (1) - ID", 0, 0, 10000, 10000), ("SECTION 1 - HINH CHIEU DUNG", 0, 0, 3000, 800)])
+    assert s[0]["k"] == 40 and s[1]["k"] == 10 and s[0]["title"] == "MẶT CẮT BOTTOM (1)"
+    sk = Sketch({}); sk.line((0, 0), (100, 100)); sheet_layouts(sk.doc, [("S - MAT CAT TOP", 0, 0, 10000, 10000)], ["TED1", "TED9"])
+    L = [l for l in sk.doc.layouts if l.name != "Model"]; v = [e for e in L[0].query("VIEWPORT") if e.dxf.get("id", 0) != 1][0]
+    assert len(L) == 1 and abs(v.dxf.view_height / v.dxf.height - 40) < 1e-6 and not sk.doc.audit().errors
+    assert sk.doc.header["$DIMSTYLE"] == "SKETCH-QC" and sk.doc.header["$DIMLFAC"] == 1
+
+def test_to_in_khong_cat_mat_ma_tam():
+    from sketchqc import khung
+    from sketchqc.core import Sketch
+    sk = Sketch({}); sk.text((950, 1050), "00TED0001", 60, align="LEFT"); sk.text((9000, 9000), "00TED0002", 60, align="LEFT")
+    f, cut = khung.noi(sk.doc, [("S - MAT CAT TOP", 0, 0, 1000, 1000)])
+    assert not cut and f[0][3] > 1300 and f[0][4] > 1100 and f[0][3] < 3000
+
+def test_lenh_ai_khong_duoc_ghi_so():
+    from sketchqc.tongquat import doc_lenh
+    j, bo = doc_lenh('```json\n{"suy_luan":["B1"],"lenh":[{"l":"bo_dim","dim":["H1.D1"]},{"l":"xoa_file"},{"l":"dat_ten","dim":"H1.D2","nhan":"A5","gia_tri":100},{"l":"dat_ten","dim":"H1.D2","nhan":"X1"}]}\n```')
+    assert [c["l"] for c in j["lenh"]] == ["bo_dim"] and len(bo) == 3
+
+def test_net_dim_manh_hon_net_cau_kien():
+    from sketchqc.core import Sketch
+    d = Sketch({}).doc; assert d.layers.get("SKETCH-DIM").dxf.lineweight < d.layers.get("SKETCH-QC").dxf.lineweight
+
+def test_cung_gay_khop_lai_dung_ban_kinh():
+    import math
+    from sketchqc.core import Geo, cung_gay
+    g = Geo(); P = [(3 + 50 * math.cos(math.radians(a)), 7 + 50 * math.sin(math.radians(a))) for a in range(10, 131, 3)]
+    g.segs = [("Part", *a, *b, 256, "P1") for a, b in zip(P, P[1:])] + [("Part", 0, 0, 90, 0, 256, "P1"), ("Part", 90, 0, 90, 90, 256, "P1")]
+    A = cung_gay(g, 50).arcs
+    assert len(A) == 1 and abs(A[0][3] - 50) < 1e-6 and abs(A[0][1] - 3) < 1e-6 and abs(A[0][4] - 10) < 1e-6 and abs(A[0][5] - 130) < 1e-6
+
+def test_ga_xoay_nan_net_thang():
+    from sketchqc.core import Geo, ga_xoay
+    g = Geo(); g.segs = [("Part", 0, 0, 10, 10, 256, "P")]; r = ga_xoay({"view_id": "1", "labels": [], "geo": g, "scale": 100, "tips": {}}, 45)["geo"].segs[0]
+    assert r[1] == r[3] and abs(abs(r[4] - r[2]) - 200 ** 0.5) < 1e-6
+
+def test_ai_tren_may_khong_dung_model_mang():
+    import json, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from sketchqc import ai
+    nhan = []
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def tra(self, d): b = json.dumps(d).encode(); self.send_response(200); self.end_headers(); self.wfile.write(b)
+        def do_GET(self): self.tra({"models": [{"name": "to:120b-cloud", "size": 1}, {"name": "khac:7b", "size": 9}, {"name": "qwen3:8b", "size": 5}, {"name": "nomic-embed-text", "size": 1}]})
+        def do_POST(self): nhan.append(json.loads(self.rfile.read(int(self.headers["content-length"])))); self.tra({"message": {"content": '{"lenh":[]}'}})
+    sv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=sv.serve_forever, daemon=True).start(); cu, ai.MAY_URL = ai.MAY_URL, f"http://127.0.0.1:{sv.server_port}"
+    try:
+        assert ai.may_models() == ["qwen3:8b", "khac:7b"] and ai.hoi_may("qwen3:8b", "s", "c") == '{"lenh":[]}' and nhan[0]["format"] == "json"
+        try: ai.hoi_may("to:120b-cloud", "s", "c"); assert False
+        except ValueError: pass
+    finally: ai.MAY_URL = cu; sv.shutdown()
+    assert cu.startswith("http://127.0.0.1")
+
+def test_lenh_don_so_cai_vao_autocad():
+    """lệnh dồn số phải ghi đủ bundle, lần hai không ghi lại; LISP cân ngoặc, chỉ chữ ASCII"""
+    import tempfile, re, xml.dom.minidom
+    from sketchqc import autocad_lenh as L
+    g = tempfile.mkdtemp(); assert L.ghi(g) and not L.ghi(g)
+    b = os.path.join(g, "QC_DON_SO.bundle"); xml.dom.minidom.parse(os.path.join(b, "PackageContents.xml"))
+    s = open(os.path.join(b, "Contents", "QC_DON_SO.lsp"), encoding="ascii").read(); assert "*qc-tudong* T" in s
+    s = re.sub(r'"(\\.|[^"\\])*"|;[^\n]*', "", s); assert s.count("(") == s.count(")") > 100
+
+def test_chu_sketch_tieng_anh():
+    from sketchqc.tienganh import en, con_viet
+    for t in ("MẶT CẮT BOTTOM 6-6 – ĐO ID LANDING BAR A1~A4 – 1:1", "HÌNH CHIẾU ĐỨNG", "SKETCH ĐO NGHIỆM THU QC – CẦN SOÁT", "CHI TIẾT 5 – A19~A25 – 1:1",
+              "MẶT CẮT TOP (mặt cắt 1B, bỏ SLR) – ĐO OD VỎ A5~A8 – 1:1", "0° ở đỉnh hình, ngược chiều kim đồng hồ"): assert not con_viet(en(t)), en(t)
+
+def test_nozzle_cung_va_nhan():
+    """8 nozzle giả: trục nghiêng so với phương hướng tâm vẫn ra đúng góc trên vỏ, cung nối tiếp từ đường góc; nhãn chỉ vào chỗ trống phải báo thiếu"""
+    from types import SimpleNamespace as O
+    from sketchqc import nozzle as N
+    R = 2000.0; segs = []; nhan = {}
+    def ong(ten, goc, od, ngh, dai=(-30, 60)):
+        a = math.radians(goc + 90); p = (R * math.cos(a), R * math.sin(a)); u = (math.cos(a + math.radians(ngh)), math.sin(a + math.radians(ngh))); v = (-u[1], u[0])
+        c = [(p[0] + t * u[0] + w * v[0], p[1] + t * u[1] + w * v[1]) for t, w in ((dai[0], -od / 2), (dai[1], -od / 2), (dai[1], od / 2), (dai[0], od / 2))]
+        for i in range(4): segs.append(("Part", *c[i], *c[(i + 1) % 4], 7, ten))
+        nhan[ten] = [(p[0] + 20 * u[0], p[1] + 20 * u[1])]
+    ong("N1", 268, 40, 3); ong("N2", 275, 40, -5); ong("N3", 280, 30, 0); ong("N4", 90, 40, 0)
+    nhan["N9"] = [(0.0, R)]; n4 = nhan["N4"]; ong("N4", 90, 300, 0, (-5, 12)); segs[-4:] = [(*q[:6], "tam_op") for q in segs[-4:]]; nhan["N4"] = n4      # tấm ốp gia cường rộng hơn ống
+    r = O(parts=O(segs=segs), r={"center": (0, 0), "shell_out": R})
+    ds, thieu, lon = N.tim(r, 1.0, nhan); g = {n["ten"]: n for n in ds}
+    assert thieu == ["N9"] and not lon and [round(g[t]["goc"], 6) for t in ("N1", "N2", "N3", "N4")] == [268, 275, 280, 90] and abs(g["N3"]["od"] - 30) < 1e-6 and abs(g["N4"]["od"] - 40) < 1e-6
+    c = {q[3]: (q[2], q[4]) for q in N.chuoi_cung(ds, R)}; k = math.pi / 180 * R
+    assert "N4" not in c and c["N1"][0] == "270°" and abs(c["N1"][1] - 2 * k) < 1e-6 and abs(c["N2"][1] - 5 * k) < 1e-6 and c["N3"][0] == "N2" and abs(c["N3"][1] - 5 * k) < 1e-6
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

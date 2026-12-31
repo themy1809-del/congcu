@@ -11,6 +11,14 @@ Nạp **PKL** (xlsx) + **GA** (hình chiếu đứng) + **SECTIONS** (các mặt
 Mọi số đo lấy từ hình học bản vẽ (cung tròn mặt cắt, đường ngang GA), **không nhập tay**. Tool tự kiểm:
 bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với GA — lệch thì ghi cảnh báo lên sketch.
 
+
+## Mới ở bản 0.23
+- **Đọc thẳng file DWG, không cần AutoCAD.** Bộ đọc gắn sẵn (ACadSharp, giấy phép MIT). Có đối tượng hình nào không đọc được thì app bỏ kết quả và chuyển sang AutoCAD nếu máy có.
+- **Suy luận theo giả thuyết** (`suyluan.py`): GA nhiều hình, ống nằm nghiêng, côn không ghi chú, thân có ống nhánh, vỏ vẽ bằng đoạn thẳng. Giả thuyết chỉ được nhận khi số đo khớp nguồn thứ hai.
+- **Công thức chiều cao** tấm + landing bar, khớp trong 3 mm. Mép tấm thấy rõ trên GA thắng công thức.
+- **AI miễn phí chạy trên máy** (Ollama): nút "Sửa sketch bằng lời…" rồi "AI trên máy (miễn phí)". Lần đầu cài Ollama và gõ `ollama pull qwen3:8b`. Chỉ gọi 127.0.0.1, bỏ qua model chạy trên mạng.
+- **Mẫu đã học**: sửa xong một section thì lưu làm mẫu; section cùng kiểu, kể cả dự án khác, tự làm theo. Kho mẫu `~/.sketchqc/mau_hoc.json` không chứa số đo.
+
 ## Quy tắc nhãn (cố định mọi section)
 
 - **A1–A4** ID trong landing bar vành đáy, 4 hướng 0°/45°/90°/135° · **A5–A8** OD vỏ vành đỉnh, 4 hướng
@@ -25,6 +33,17 @@ bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với
 
 File DXF đã đặt sẵn **dim style `SKETCH-QC` hiện hành** (chữ 125, mũi tên 100, DIMLFAC 1), text style `ARIAL-BOLD`, layer `SKETCH-QC`, chiều cao chữ 100.
 Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **`NHAN_QC_GOC`** (tên | góc) bằng `INSERT`, tỷ lệ 1, đặt sát số dim, đánh số tiếp A19, A20… **Không SCALE hình, không đổi DIMSCALE/DIMLFAC.**
+
+## Xoá điểm đo mà số vẫn liên tục (tự cài vào AutoCAD)
+Khi mở app (và mỗi lần xuất sketch), app tự cài lệnh vào AutoCAD của máy (`%APPDATA%\Autodesk\ApplicationPlugins\QC_DON_SO.bundle`). Mở lại AutoCAD là dùng được:
+- Xoá nhãn A19 trở đi, nhãn P (plumb), L (level) bằng Delete: các số sau tự dồn lên, ô vuông tự mất theo.
+- `QCXOA`: bấm vào nhãn, xoá nhãn + ô + dim rồi dồn. `QCDON`: dồn lại bằng tay. `QCTUDONG`: tắt/bật tự dồn.
+
+Máy không dùng app: bấm đúp `CAI_DON_SO_AUTOCAD.bat` (cùng trang phát hành) một lần, rồi mở lại AutoCAD.
+
+A1–A18 cố định, không đổi số. Bảng số cũ → số mới ghi vào `<tên bản vẽ>_DOI_SO.txt`. Muốn gỡ: xoá thư mục `QC_DON_SO.bundle`.
+
+Chữ trên sketch (DXF, PDF) là tiếng Anh; giao diện app là tiếng Việt.
 
 ## Cách dùng nhanh nhất – app Windows (không cần cài gì)
 
@@ -75,3 +94,10 @@ Kết quả trong `out/`. Mở `out/SKETCH_SECTION_30.dxf` bằng AutoCAD để 
 ```bash
 python tests/test_rules.py
 ```
+
+## Bản 0.22
+
+- **Co riser** (ống đứng + hộp cánh hướng dòng cắt 45° + ống ngang) và **vành riser 1–3 đoạn chồng nhau**: có công thức riêng.
+- **Mẫu tổng quát**: section không khớp công thức nào thì app chọn mặt cắt theo mã, biến các dim có sẵn trên bản vẽ thành điểm đo A19, A20… Luôn gắn CẦN SOÁT. Tắt bằng `"mau_tong_quat": false` trong `quy_tac.json`.
+- **Sửa sketch bằng lời…**: QC gõ yêu cầu, AI phân tích hồ sơ dạng chữ và trả về lệnh, app đo lại và vẽ lại. Không có khoá API thì bấm *Chép prompt + hồ sơ*, dán vào Claude, rồi dán khối JSON trả lời về app. AI không được ghi số đo; lệnh lạ hoặc lệnh kèm số bị chặn. Lệnh lưu ở `SKETCH_….lenh.json`, lần dựng sau tự áp lại.
+- Vết cắt BOTTOM/TOP trên hình chiếu đứng, đường tim, nét dim mảnh hơn nét cấu kiện.

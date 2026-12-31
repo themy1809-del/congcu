@@ -8,6 +8,7 @@ DEFAULT = {
                   "'ma_rieng': quy định riêng cho từng mã hoặc dãy mã, vd \"TED1009-1010\": \"nhanh\" (tấm nhánh, không phải vành) | \"vanh\" | \"bo\".",
     "vai_tro_ma": {"TED": "than", "RSD": "riser", "SLR": "dai", "MHO": "manhole", "TJS": "bo"},
     "ma_rieng": {},
+    "mau_tong_quat": True,
     "nhanh_lech_truc_mm": 1500,          # mũi tên nhãn lệch trục thân ống quá mức này → tấm nhánh
     "con_ghi_chu": r"\(\s*(\d+(?:\.\d+)?)\s*[xX×]\s*(\d+(?:\.\d+)?)\s*\)\s*[xX×]\s*(\d+(?:\.\d+)?)",   # ghi chú Tekla 'Ø(3425x2126)x12' = đoạn côn
     "cao_so_voi_pkl_mm": [-35, 100],      # chiều cao đo trên GA được lệch tổng cao tấm PKL trong khoảng này
@@ -68,5 +69,45 @@ def role(rules: dict, code) -> str:
     if s: return {"nhánh": "nhanh", "bỏ": "bo", "vành": "vanh"}.get(s, s)
     return (rules.get("vai_tro_ma") or {}).get(_pre(code), "khac")
 
+def add_prefix(out_dir, pre: str, role_: str) -> dict:
+    """nhớ vai trò cho cả nhóm mã theo chữ đầu, vd RPD = bo"""
+    r = load(out_dir); r.setdefault("vai_tro_ma", {})[_pre(pre)] = role_; save(out_dir, r); return r
+
 def add_special(out_dir, key: str, role_: str) -> dict:
     r = load(out_dir); r.setdefault("ma_rieng", {})[key.strip().upper().replace(" ", "")] = role_; save(out_dir, r); return r
+
+
+# ----------------------------------------------------------------------------- SỔ QUY TẮC ĐÃ HỌC
+# (nhóm, quy tắc, trạng thái) – 'khoa': app tự làm và tự kiểm, sai thì không xuất hoặc gắn CẦN SOÁT; 'lam': app tự làm; 'chua': app CHƯA làm được, còn dựng tay
+SO_QUY_TAC = [
+    ("Nhãn đo", "A1–A4 ID trong landing bar đáy; A5–A8 OD đỉnh; A9, A10 chu vi; A11–A14 cao tổng 0/90/180/270°; A15–A18 chéo; phụ kiện từ A19", "khoa"),
+    ("Nhãn đo", "0° ở đỉnh hình, ngược chiều kim đồng hồ; ô nhãn 2 cột chỉ ở hình chiếu đứng; số không quay ngược", "khoa"),
+    ("Hình", "Tối thiểu 2 mặt cắt ghi rõ BOTTOM và TOP; TOP bỏ landing bar; nozzle/gối tách mặt cắt riêng; PLUMB và LEVEL là 2 vòng riêng", "khoa"),
+    ("Hình", "Hình chiếu đứng còn đủ landing bar; không dim trùng; không dim tấm ốp ôm vỏ; nhãn không đè nhau, không đè ô mã tấm", "khoa"),
+    ("Số đo", "ID landing bar đo đường kính qua tâm ống theo cặp hướng đối diện, không lấy 2 lần bán kính cung Tekla", "khoa"),
+    ("Số đo", "Landing bar là vòng vắt qua vỏ; vòng nhỏ nhất có vòng ngoài đi kèm là mép landing bar, không phải mép vỏ; nhiều vòng giống nhau thì CẦN SOÁT", "khoa"),
+    ("Số đo", "Số có ghi trên bản vẽ phải hiện đúng như bản vẽ (không để làm tròn lệch 1 mm)", "khoa"),
+    ("Số đo", "Số trên sketch là số nguyên, làm tròn một lần từ giá trị gốc; chu vi tính theo OD ghi trên bản vẽ", "lam"),
+    ("Số đo", "Mỗi số chính có 2 nguồn; lệch thì gắn CẦN SOÁT; thiếu nguồn thì dừng và nói rõ", "khoa"),
+    ("CAD", "Hình 1:1, 1 đơn vị = 1 mm; kiểu dim SKETCH-QC là kiểu hiện hành để đo thêm ra đúng cỡ chữ, đúng số", "khoa"),
+    ("CAD", "Mỗi hình một tờ A3 có khung tên, tỷ lệ in chẵn, in màu đen; có sẵn trong Layout của DXF và trong PDF; tờ in không cắt mất mã tấm", "khoa"),
+    ("Trình bày", "Nét dim, nét dẫn, đường tim luôn mảnh hơn nét cấu kiện, cả trong CAD và khi in", "khoa"),
+    ("Trình bày", "Vết cắt trên hình chiếu đứng: nét ngắn, mũi tên nhỏ, tên mặt cắt; không bong bóng, không số tờ; vị trí lấy từ ký hiệu cắt trên GA", "lam"),
+    ("Trình bày", "Dưới mỗi hình cắt ghi rõ tên MẶT CẮT xx-xx; hình chiếu đứng có đường tim", "khoa"),
+    ("Trình bày", "Góc đi theo cấu kiện: hình xoay thì nhãn góc xoay theo, một nozzle chỉ có một góc trên mọi tờ", "lam"),
+    ("Trình bày", "Chữ trên sketch (DXF, PDF) bằng tiếng Anh; chu vi ghi kèm OD: CIRCUMFERENCE (BOTTOM OD …) = …", "khoa"),
+    ("CAD", "Xoá nhãn đo trong AutoCAD thì số tự dồn (A từ A19, P, L từ 1; A1–A18 cố định), ô vuông mất theo; app tự cài lệnh khi mở", "lam"),
+    ("Số đo", "Nozzle nhỏ: đọc nhãn N… trên mặt cắt, theo mũi tên tìm đúng nozzle; ghi góc, OD, cao độ và cung trên mặt ngoài vỏ nối tiếp từ đường góc gần nhất; nhãn nào không tìm ra thì cảnh báo", "khoa"),
+    ("Số đo", "Cao độ nozzle nhỏ chỉ ghi khi số cái ở mỗi cao độ trên GA khớp số nozzle của từng mặt cắt; không khớp thì để trống cho QC đo", "khoa"),
+    ("Số đo", "Mặt cổ manhole = dim tổng trừ dim đoạn ghi trên bản vẽ (vd 4130 − 250), khớp hình trong 1 mm", "khoa"),
+    ("Hình", "Hình trải phẳng cho nhóm nozzle nhỏ sát nhau", "chua"),
+    ("Số đo", "Section phức tạp kèm phiếu riêng: cách đo, dung sai, điểm cần kỹ thuật chốt", "chua"),
+    ("Hình", "Không vẽ đĩa manhole/rupture disc (nhãn RPD) và ống lắp sau bình (nhãn mã không thuộc section); giữ cổ, mặt bích hàn liền vỏ để đo", "khoa"),
+    ("Loại cấu kiện", "Ống thẳng, có hoặc không có nozzle/gối; côn đồng tâm; vành riser 1–3 đoạn; ống đầu cắt xiên 45°; co vuông lắp nằm ngang; co riser có hộp cánh hướng dòng", "lam"),
+    ("Suy luận", "Không công thức nào khớp thì chọn mặt cắt theo mã, lấy dim có sẵn trên bản vẽ thành điểm đo A19…, luôn CẦN SOÁT", "khoa"),
+    ("Suy luận", "Sửa sketch bằng lời: AI chỉ ra lệnh chọn mặt cắt, chi tiết, dim; số do app đo; lệnh lạ hoặc lệnh kèm số bị chặn", "khoa"),
+    ("Loại cấu kiện", "Côn lệch tâm; cổ áo (2 hình chiếu đứng)", "chua"),
+    ("Loại cấu kiện", "Ống có bình ngang (flash bell): hình chiếu bằng, đo cung đến nozzle nghiêng, đo tim ống đến 2 mép vành tăng cứng", "chua"),
+    ("Loại cấu kiện", "Section gồm vành hở có tấm khép, thân ống nằm nghiêng 45° trên GA", "chua"),
+    ("Bảng kèm", "Bảng check vật tư nozzle (OD, ID, T theo mm và inch); phiếu kiểm soát kích thước", "chua"),
+]

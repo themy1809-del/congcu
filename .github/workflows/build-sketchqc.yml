@@ -20,13 +20,60 @@ jobs:
           pip install -r sketch-qc/requirements.txt pyinstaller
       - name: Kiểm tra
         run: python sketch-qc/tests/test_rules.py
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - name: Bộ đọc DWG (ACadSharp, MIT)
+        working-directory: sketch-qc/dwg2dxf
+        shell: bash
+        run: |
+          git init -q ACadSharp && cd ACadSharp
+          git remote add origin https://github.com/DomCR/ACadSharp
+          git fetch -q --depth 1 origin 695516a7f097b4688add1011e8e017d461a85ac2 && git checkout -q FETCH_HEAD
+          git submodule update --init --depth 1
+          cd .. && dotnet publish dwg2dxf.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+          mkdir ../bin_dwg && cp out/dwg2dxf.exe ../bin_dwg/ && cp ACadSharp/LICENSE ../bin_dwg/LICENSE-ACadSharp.txt
+      - name: Thử đọc DWG mẫu
+        run: |
+          sketch-qc\bin_dwg\dwg2dxf.exe sketch-qc\dwg2dxf\ACadSharp\samples\sample_AC1032.dwg thu.dxf
+          python -c "import ezdxf; d=ezdxf.readfile('thu.dxf'); n=len(d.modelspace()); print('doi tuong', n); assert n > 10"
       - name: Đóng gói exe
         working-directory: sketch-qc
         run: |
           pyinstaller --noconfirm --onefile --windowed --name SketchQC `
-            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." `
+            --add-data "..\cong-cu\sketch-qc.html;." --add-data "README.md;." --add-data "bin_dwg;dwg2dxf" --add-data "lisp;lisp" `
             --collect-all ezdxf --collect-submodules matplotlib --hidden-import openpyxl `
             run_app.py
+      - name: Kiểm lệnh dồn số có trong exe và cài được vào AutoCAD
+        working-directory: sketch-qc
+        shell: bash
+        env: { PYTHONUTF8: "1" }
+        run: |
+          pyi-archive_viewer -l dist/SketchQC.exe > ds.txt; grep "QC_DON_SO.lsp" ds.txt
+          mkdir -p "$APPDATA/Autodesk"
+          python -c "from sketchqc import autocad_lenh as L; assert L.cai()"
+          ls -l "$APPDATA/Autodesk/ApplicationPlugins/QC_DON_SO.bundle/Contents/QC_DON_SO.lsp"
+      - name: File cài bấm đúp (CAI_DON_SO_AUTOCAD.bat), chạy thử và so với bản gốc
+        working-directory: sketch-qc
+        shell: pwsh
+        run: |
+          python -m sketchqc.autocad_lenh dist/CAI_DON_SO_AUTOCAD.bat
+          $d = "$env:RUNNER_TEMP\Thu muc (1) & QC"; New-Item -ItemType Directory $d | Out-Null
+          Copy-Item dist/CAI_DON_SO_AUTOCAD.bat $d
+          $b = "$env:APPDATA\Autodesk\ApplicationPlugins\QC_DON_SO.bundle"
+          $f = "$b\Contents\QC_DON_SO.lsp", "$b\PackageContents.xml"
+          $goc = $f | ForEach-Object { (Get-FileHash $_).Hash }
+          Remove-Item -Recurse $b
+          foreach ($i in 1, 2) {
+            & "$d\CAI_DON_SO_AUTOCAD.bat" /q
+            if ($LASTEXITCODE -ne 0) { throw "bat bao loi" }
+            $moi = $f | ForEach-Object { (Get-FileHash $_).Hash }
+            if ("$goc" -ne "$moi") { throw "file cai ra khac ban goc" }
+          }
+          Rename-Item "$env:APPDATA\Autodesk" Autodesk_an
+          & "$d\CAI_DON_SO_AUTOCAD.bat" /q
+          if ($LASTEXITCODE -ne 1) { throw "khong co AutoCAD ma van bao cai duoc" }
+          Write-Output "BAT DAT: giong ban goc tung byte"
+          exit 0
       - uses: actions/upload-artifact@v4
         with: { name: SketchQC-windows, path: sketch-qc/dist/SketchQC.exe }
       - name: Phát hành (tag sketchqc-latest)
@@ -35,5 +82,7 @@ jobs:
           tag_name: sketchqc-latest
           name: Sketch QC – bản mới nhất
           body: "SketchQC.exe – chạy trực tiếp, không cần cài Python. Nguồn: thư mục sketch-qc/."
-          files: sketch-qc/dist/SketchQC.exe
+          files: |
+            sketch-qc/dist/SketchQC.exe
+            sketch-qc/dist/CAI_DON_SO_AUTOCAD.bat
           prerelease: false

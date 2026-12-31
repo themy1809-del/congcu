@@ -51,6 +51,8 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     geo = core.walk_view(d, ins, kinds=("Part",))
     radii = sorted({round(x["r"], 2) for x in core.ring_radii(geo, s)})
     r_big = _near(radii, big / 2, big_tol); r_small = _near(radii, small / 2, 3)
+    if r_big is None or r_small is None:      # vỏ có thể bị Tekla xuất thành đoạn thẳng ngắn
+        geo = core.cung_gay(geo, s); radii = sorted({round(x["r"], 2) for x in core.ring_radii(geo, s)}); r_big = _near(radii, big / 2, big_tol); r_small = _near(radii, small / 2, 3)
     if r_big is None or r_small is None: raise ValueError(f"mặt cắt {vt}: không thấy cung Ø{small:g} hoặc Ø{big:g} như ghi chú Tekla (bán kính có: {radii})")
     r_small_in = _near(radii, r_small - thk, 2) or (r_small - thk)
     lb_in = [r for r in radii if r_small_in - 60 <= r < r_small_in - 3]
@@ -61,6 +63,11 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     center = (sum(a[1] for a in bc) / len(bc), sum(a[2] for a in bc) / len(bc))
     r_lb_in, r_lb_out = core.true_r(geo, s, r_lb_in, center), core.true_r(geo, s, r_lb_out, center)
     note("3 mặt cắt", f"mặt cắt {vt} cho cả 2 đầu côn: đầu nhỏ OD {2*r_small:.1f}, đầu lớn OD {2*r_big:.1f}, landing bar ID {2*r_lb_in:.1f} / OD {2*r_lb_out:.1f}")
+    from .tongquat import doc_dim
+    ghi_ = {z[4] for z in doc_dim(d, ins, s)[0]}
+    def theo_ban_ve(r):      # đường kính có ghi dim trên bản vẽ mà cung lệch dưới 1,2 mm → hiện đúng số bản vẽ
+        g = min(ghi_, key=lambda v_: abs(v_ - 2 * r), default=None); return g / 2 if g and abs(g - 2 * r) <= 1.2 and math.floor(2 * r + 0.5) != math.floor(g + 0.5) else r
+    r_big, r_small = theo_ban_ve(r_big), theo_ban_ve(r_small)
     # ---- chiều dài theo trục trên GA: đi theo mũi tên nhãn tới tấm côn, lấy các đường vòng vẽ suốt bề rộng ở 2 phía
     nums = nums or {int(re.sub(r"\D", "", core.norm_code(i["code"]))) for i in items if re.search(r"TED\d", str(i["code"]).upper())}
     best = None
@@ -179,8 +186,8 @@ def evidence(m, items):
             "A1–A22 đo như côn 1 đoạn trên cả 2 đoạn; thêm A23 OD mối nối, A24 cao tới mối nối. QC xác nhận cách đo rồi mới dùng")
     return ev
 
-def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None):
-    m = measure(sec_name, items, sec_docs, ga, note) if len(core.cone_notes(items, sec_docs)) == 1 else measure2(sec_name, items, sec_docs, ga, note)
+def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a: None, cones=None):
+    m = measure(sec_name, items, sec_docs, ga, note, cone=cones[0]) if cones else measure(sec_name, items, sec_docs, ga, note) if len(core.cone_notes(items, sec_docs)) == 1 else measure2(sec_name, items, sec_docs, ga, note)
     r_s, r_b, r_li, r_lo, H, t, thk = m["small"] / 2, m["big"] / 2, m["ID_lb"] / 2, m["OD_lb"] / 2, m["H"], m["t_lb"], m["thk"]
     codes = sorted({core.norm_code(str(i["code"])) for i in items if re.search(r"TED\d", str(i["code"]).upper())})
     sk = Sketch({}); R = r_b; gap = 2 * R + 5200
@@ -203,9 +210,9 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
             sk.dim_al(p1, p2, C, f"A{i+n0}", tp)
             mm = math.radians(a + 90); px, py = -math.sin(mm), math.cos(mm)
             sk.label((tp[0] + px * 300, tp[1] + py * 300), f"A{i+n0}")
-    sk.text((Cb[0], -R - 2000), f"A9 – CHU VI BOTTOM = {m['C9']:.0f} mm, đo cách đáy côn {OFFSET_C9:.0f} mm (OD tại đó = {m['OD9']:.0f})", 130)
-    sk.text((Ct[0], -R - 2000), f"A10 – CHU VI TOP (OD {m['big']:.1f}) = {m['C10']:.0f} mm", 130)
-    sk.json["dims"] += [{"name": "A9", "value": round(m["C9"])}, {"name": "A10", "value": round(m["C10"])}]
+    sk.text((Cb[0], -R - 2000), f"A9 – CIRCUMFERENCE (BOTTOM OD) = {m['C9']:.0f} mm, đo cách đáy côn {OFFSET_C9:.0f} mm (OD tại đó = {m['OD9']:.0f})", 130)
+    sk.text((Ct[0], -R - 2000), f"A10 – CIRCUMFERENCE (TOP OD {m['big']:.1f}) = {m['C10']:.0f} mm", 130)
+    sk.json["dims"] += [{"name": "A9", "value": round(m["C9"], 1)}, {"name": "A10", "value": round(m["C10"], 1)}]
     # ---- HÌNH CHIẾU ĐỨNG: dựng từ số đo (đáy = mặt dưới landing bar)
     ex = (Cb[0] + Ct[0]) / 2; y0 = R + 3200; y1 = y0 + t; y2 = y1 + H
     P = lambda x, y: (ex + x, y)
@@ -223,7 +230,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
         sk.dim_lin(P(rj, y1), P(rj, yj), (ex + rj + 500, y1), 90, "A24"); sk.label((ex + rj + 500, y1 - 300), "A24")
     vl, vr = ex - r_b, ex + r_b
     sk.dim_lin((vl, y1), (vl, y2), (vl - 900, y1), 90, "A11"); sk.dim_lin((vr, y1), (vr, y2), (vr + 900, y1), 90, "A13")
-    sk.stack((vl - 900 - 1150, (y1 + y2) / 2), [("A11", 0), ("A12", 90)]); sk.stack((vr + 900 + 300, (y1 + y2) / 2), [("A13", 180), ("A14", 270)])
+    sk.stack((vl - 900 - 1150, (y1 + y2) / 2), [("A11", 0), ("A12", 90)]); sk.stack((vr + 900 + 750, (y1 + y2) / 2), [("A13", 180), ("A14", 270)])
     q = lambda p, qq, tt: (p[0] + (qq[0] - p[0]) * tt, p[1] + (qq[1] - p[1]) * tt)
     dL = (P(r_li, y0), P(-r_b, y2)); dR = (P(-r_li, y0), P(r_b, y2))
     tL = q(dL[1], dL[0], 0.3); tR = q(dR[1], dR[0], 0.3)
@@ -233,12 +240,12 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     xl = sorted((vl, ex - r_lo)); xr = sorted((ex + r_lo, vr))   # landing bar có thể rộng hơn hoặc hẹp hơn mép đỉnh
     sk.dim_lin((xl[0], y0), (xl[1], y0), (xl[0], y0 - 450), 0, "A19"); sk.dim_lin((xr[0], y0), (xr[1], y0), (xr[1], y0 - 450), 0, "A20")
     sk.stack((vl - 900, y0 - 1100), [("A19", 0), ("A21", 180)]); sk.stack((vr + 300, y0 - 1100), [("A20", 90), ("A22", 270)])
-    sk.text((ex, y0 - 1700), f"HÌNH CHIẾU ĐỨNG – dựng từ số đo (cao theo GA, đường kính theo mặt cắt {m['view']}); đáy = mặt dưới landing bar", 160, 1)
+    sk.text((ex, y0 - 1700), f"HÌNH CHIẾU ĐỨNG (cao theo GA, đường kính theo mặt cắt {m['view']}-{m['view']})", 150, 1); sk.line((ex, y0 - 350), (ex, y2 + 350), color=8)
     # ---- PLUMB / LEVEL
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
         for nm, a in pts:
-            sk.line(c, ang_pt(c, R, a)); sk.text(ang_pt(c, R + 330, a), f"{a}°", 125); sk.text(ang_pt(c, R - 300, a), nm, 110, 7)
+            sk.line(c, ang_pt(c, R - 300 - 150, a)); sk.line(ang_pt(c, R - 300 + 150, a), ang_pt(c, R, a)); sk.text(ang_pt(c, R + 330, a), f"{a}°", 125); sk.text(ang_pt(c, R - 300, a), nm, 110, 7)
             sk.json["points"].append({"name": nm, "angle": a, "fig": title})
         sk.text((c[0], c[1] - R - 800), title, 220, 7); sk.text((c[0], c[1] + R + 750), sub, 150, 1)
     Cp = (Ct[0] + gap, 0.0); Cl = (Cp[0] + gap, 0.0)
@@ -252,7 +259,7 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     rows = []
     for i, a in enumerate((0, 45, 90, 135)): rows.append([f"A{i+1}", f"ID landing bar đầu nhỏ (bottom), {a}°", round(m["ID_lb"], 1)])
     for i, a in enumerate((0, 45, 90, 135)): rows.append([f"A{i+5}", f"OD đầu lớn (top), {a}°", round(m["big"], 1)])
-    rows += [["A9", f"Chu vi bottom, cách đáy côn {OFFSET_C9:.0f} mm (OD {m['OD9']:.0f})", round(m["C9"])], ["A10", "Chu vi top (OD)", round(m["C10"])]]
+    rows += [["A9", f"Chu vi bottom, cách đáy côn {OFFSET_C9:.0f} mm (OD {m['OD9']:.0f})", round(m["C9"], 1)], ["A10", "Chu vi top (OD)", round(m["C10"], 1)]]
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+11}", f"Cao theo trục tại {a}°", round(H, 1)])
     for i, a in enumerate((0, 90, 180, 270)): rows.append([f"A{i+15}", f"Chéo góc trong landing bar đáy → góc ngoài đỉnh đối diện, {a}°", round(m["diag"], 1)])
     for nm, a in (("A19", 0), ("A20", 90), ("A21", 180), ("A22", 270)): rows.append([nm, f"Lệch ngang mép ngoài đỉnh – mép ngoài landing bar, {a}°", round(m["offset"], 1)])
@@ -261,14 +268,15 @@ def build_cone(sec_name, items, sec_docs, ga, out_dir, log=print, note=lambda *a
     for i in range(8): rows.append([f"L{i+1}", f"LEVEL {i*45}°", ""])
     figs = [(f"{sec_name} - MAT CAT BOTTOM ({m['view']}) - ID A1~A4", Cb[0] - R - 2300, -R - 2300, Cb[0] + R + 2300, R + 900),
             (f"{sec_name} - MAT CAT TOP - OD A5~A8", Ct[0] - R - 2300, -R - 2300, Ct[0] + R + 2300, R + 900),
-            (f"{sec_name} - HINH CHIEU DUNG - A11~A22", vl - 2600, y0 - 2000, vr + 2600, y2 + 1500),
+            (f"{sec_name} - HINH CHIEU DUNG - A11~A22", vl - 2700, y0 - 2000, vr + 2700, y2 + 1500),
             (f"{sec_name} - PLUMB / LEVEL", Cp[0] - R - 2600, -R - 1200, Cl[0] + R + 2600, R + 1100)]
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.join(out_dir, f"SKETCH_{sec_name.replace(' ', '_')}")
+    core.sheet_layouts(sk.doc, figs, codes, f"Mặt cắt {m['view']} và GA", not bad, log)
     sk.doc.saveas(base + ".dxf")
     data = {"section": sec_name, "template": "con-dong-tam", "views": [m["view"]], "H": round(H, 1), "OD_top": round(m["big"], 2), "OD_bot": round(m["small"], 2),
             "ID_bot_lb": round(m["ID_lb"], 2), "OD_lb": round(m["OD_lb"], 2), "t_lb": round(t, 1), "diag": round(m["diag"], 1), "offset": round(m["offset"], 1),
-            "circ_bot": round(m["C9"]), "circ_top": round(m["C10"]), "rows": rows, "dims": sk.json["dims"], "evidence": ev, "verified": not bad,
+            "circ_bot": round(m["C9"], 1), "circ_top": round(m["C10"], 1), "rows": rows, "dims": sk.json["dims"], "evidence": ev, "verified": not bad,
             "warnings": ["Hình chiếu đứng dựng từ số đo, không chép nét Tekla – QC đối chiếu GA nếu cần xem chi tiết gân/tai cẩu"]}
     json.dump(data, open(base + ".json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     json.dump({"section": sec_name, "units": "mm", "scene": sk.scene, "snap": []}, open(base + ".scene.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
