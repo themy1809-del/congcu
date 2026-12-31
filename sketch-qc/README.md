@@ -39,6 +39,8 @@ Khi mở app (và mỗi lần xuất sketch), app tự cài lệnh vào AutoCAD 
 - Xoá nhãn A19 trở đi, nhãn P (plumb), L (level) bằng Delete: các số sau tự dồn lên, ô vuông tự mất theo.
 - `QCXOA`: bấm vào nhãn, xoá nhãn + ô + dim rồi dồn. `QCDON`: dồn lại bằng tay. `QCTUDONG`: tắt/bật tự dồn.
 
+Máy không dùng app: bấm đúp `CAI_DON_SO_AUTOCAD.bat` (cùng trang phát hành) một lần, rồi mở lại AutoCAD.
+
 A1–A18 cố định, không đổi số. Bảng số cũ → số mới ghi vào `<tên bản vẽ>_DOI_SO.txt`. Muốn gỡ: xoá thư mục `QC_DON_SO.bundle`.
 
 Chữ trên sketch (DXF, PDF) là tiếng Anh; giao diện app là tiếng Việt.

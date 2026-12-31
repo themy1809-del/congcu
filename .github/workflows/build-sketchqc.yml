@@ -52,6 +52,28 @@ jobs:
           mkdir -p "$APPDATA/Autodesk"
           python -c "from sketchqc import autocad_lenh as L; assert L.cai()"
           ls -l "$APPDATA/Autodesk/ApplicationPlugins/QC_DON_SO.bundle/Contents/QC_DON_SO.lsp"
+      - name: File cài bấm đúp (CAI_DON_SO_AUTOCAD.bat), chạy thử và so với bản gốc
+        working-directory: sketch-qc
+        shell: pwsh
+        run: |
+          python -m sketchqc.autocad_lenh dist/CAI_DON_SO_AUTOCAD.bat
+          $d = "$env:RUNNER_TEMP\Thu muc (1) & QC"; New-Item -ItemType Directory $d | Out-Null
+          Copy-Item dist/CAI_DON_SO_AUTOCAD.bat $d
+          $b = "$env:APPDATA\Autodesk\ApplicationPlugins\QC_DON_SO.bundle"
+          $f = "$b\Contents\QC_DON_SO.lsp", "$b\PackageContents.xml"
+          $goc = $f | ForEach-Object { (Get-FileHash $_).Hash }
+          Remove-Item -Recurse $b
+          foreach ($i in 1, 2) {
+            & "$d\CAI_DON_SO_AUTOCAD.bat" /q
+            if ($LASTEXITCODE -ne 0) { throw "bat bao loi" }
+            $moi = $f | ForEach-Object { (Get-FileHash $_).Hash }
+            if ("$goc" -ne "$moi") { throw "file cai ra khac ban goc" }
+          }
+          Rename-Item "$env:APPDATA\Autodesk" Autodesk_an
+          & "$d\CAI_DON_SO_AUTOCAD.bat" /q
+          if ($LASTEXITCODE -ne 1) { throw "khong co AutoCAD ma van bao cai duoc" }
+          Write-Output "BAT DAT: giong ban goc tung byte"
+          exit 0
       - uses: actions/upload-artifact@v4
         with: { name: SketchQC-windows, path: sketch-qc/dist/SketchQC.exe }
       - name: Phát hành (tag sketchqc-latest)
@@ -60,5 +82,7 @@ jobs:
           tag_name: sketchqc-latest
           name: Sketch QC – bản mới nhất
           body: "SketchQC.exe – chạy trực tiếp, không cần cài Python. Nguồn: thư mục sketch-qc/."
-          files: sketch-qc/dist/SketchQC.exe
+          files: |
+            sketch-qc/dist/SketchQC.exe
+            sketch-qc/dist/CAI_DON_SO_AUTOCAD.bat
           prerelease: false
