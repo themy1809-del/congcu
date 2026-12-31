@@ -48,7 +48,7 @@ jobs:
         shell: bash
         env: { PYTHONUTF8: "1" }
         run: |
-          pyi-archive_viewer -l dist/SketchQC.exe | grep -q "QC_DON_SO.lsp"
+          pyi-archive_viewer -l dist/SketchQC.exe > ds.txt; grep "QC_DON_SO.lsp" ds.txt
           mkdir -p "$APPDATA/Autodesk"
           python -c "from sketchqc import autocad_lenh as L; assert L.cai()"
           ls -l "$APPDATA/Autodesk/ApplicationPlugins/QC_DON_SO.bundle/Contents/QC_DON_SO.lsp"
