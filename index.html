@@ -1,126 +1,142 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bộ công cụ QC xưởng</title>
-<meta name="description" content="Tám công cụ cho QC xưởng kết cấu thép: tính toán, kiểm vật tư, sketch kiểm tra, đánh dấu bản vẽ, CAD 2D, PDF, dựng 3D.">
+<meta name="description" content="Công cụ cho QC xưởng kết cấu thép: tính toán, kiểm vật tư, sketch kiểm tra, đánh dấu bản vẽ, CAD 2D, PDF, dựng 3D.">
 <meta name="theme-color" content="#0f1720">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
-:root{--bg:#eef1f5;--card:#ffffff;--txt:#0f172a;--mut:#475569;--line:#d5dbe4;--top:#0f1720;--topt:#f1f5f9;--red:#E2231A;--redd:#b91c1c;--pri:#1746a2;--chip:#eef2f8;--chipt:#1e293b;--sh:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.07);
- --c1:#1746a2;--c1b:#e3ecfb;--c2:#0f766e;--c2b:#dcf3f0;--c3:#b45309;--c3b:#fdefd8;--c4:#b91c1c;--c4b:#fde4e2;--c5:#334155;--c5b:#e5eaf0;--c6:#15803d;--c6b:#dff3e5}
-:root[data-theme=dark]{--bg:#0d1117;--card:#161c25;--txt:#eef2f7;--mut:#aab4c3;--line:#2c3644;--top:#080b10;--topt:#f1f5f9;--pri:#8ab4ff;--chip:#222b38;--chipt:#dbe3ee;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
- --c1:#8ab4ff;--c1b:#1a2a47;--c2:#2dd4bf;--c2b:#12302d;--c3:#fbbf24;--c3b:#3a2a10;--c4:#fca5a5;--c4b:#3d1a1a;--c5:#cbd5e1;--c5b:#273140;--c6:#4ade80;--c6b:#14301f}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1117;--card:#161c25;--txt:#eef2f7;--mut:#aab4c3;--line:#2c3644;--top:#080b10;--topt:#f1f5f9;--pri:#8ab4ff;--chip:#222b38;--chipt:#dbe3ee;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
- --c1:#8ab4ff;--c1b:#1a2a47;--c2:#2dd4bf;--c2b:#12302d;--c3:#fbbf24;--c3b:#3a2a10;--c4:#fca5a5;--c4b:#3d1a1a;--c5:#cbd5e1;--c5b:#273140;--c6:#4ade80;--c6b:#14301f}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
-a{color:inherit}:focus-visible{outline:3px solid #f59e0b;outline-offset:3px;border-radius:6px}
+@font-face{font-family:"Be Vietnam Pro";font-weight:400;font-display:swap;src:url(font/be-vietnam-pro-400.woff2) format("woff2")}
+@font-face{font-family:"Be Vietnam Pro";font-weight:600 700;font-display:swap;src:url(font/be-vietnam-pro-600.woff2) format("woff2")}
+:root{--bg:#e9eef3;--giay:#fff;--txt:#10202f;--mut:#4a5b6c;--line:#cbd5df;--top:#0f1720;--topt:#f1f5f9;--red:#E2231A;--muc:#1d4f7c;--mo:#5d7690;--g1:#b91c1c;--g2:#1746a2;--g3:#0f766e}
+:root[data-theme=dark]{--bg:#0e151c;--giay:#15202b;--txt:#eef3f8;--mut:#a9b8c7;--line:#2b3a49;--top:#080d12;--muc:#9cc7ee;--mo:#7f9ab4;--g1:#fca5a5;--g2:#8ab4ff;--g3:#2dd4bf}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e151c;--giay:#15202b;--txt:#eef3f8;--mut:#a9b8c7;--line:#2b3a49;--top:#080d12;--muc:#9cc7ee;--mo:#7f9ab4;--g1:#fca5a5;--g2:#8ab4ff;--g3:#2dd4bf}}
+*{box-sizing:border-box}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.5 "Be Vietnam Pro",system-ui,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+a{color:inherit;text-decoration:none}:focus-visible{outline:3px solid #d97706;outline-offset:2px;border-radius:6px}
+ul{list-style:none;margin:0;padding:0}b{font-weight:600}
+.g1{--k:var(--g1)}.g2{--k:var(--g2)}.g3{--k:var(--g3)}
 .top{background:var(--top);color:var(--topt);border-bottom:4px solid var(--red)}
-.top .in{max-width:1120px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
-.logo{width:40px;height:40px;border-radius:9px;background:var(--red);display:grid;place-items:center;flex:none}
-.logo svg{width:26px;height:26px;stroke:#fff}
-.top b{font-size:18px;letter-spacing:.01em;display:block;line-height:1.2}.top small{color:#b8c2d0;font-size:13px}
-.top .in>span:not(.logo){margin-right:auto}.thm{min-height:44px;min-width:44px;padding:8px 12px;border-radius:9px;border:1px solid #334155;background:transparent;color:var(--topt);font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
-.thm svg{width:18px;height:18px}.thm:hover{border-color:#64748b}
-main{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
-.hero{display:grid;gap:8px;margin:6px 0 18px}
-h1{font-size:clamp(24px,4.6vw,36px);line-height:1.15;margin:0;letter-spacing:-.01em}
-h1 em{font-style:normal;color:var(--redd)}:root[data-theme=dark] h1 em{color:#ff8a80}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) h1 em{color:#ff8a80}}
-.lead{color:var(--mut);max-width:62ch;margin:0}
-.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding:0;list-style:none}
-.stats li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px}.stats b{font-variant-numeric:tabular-nums}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
-.card{grid-column:span 4;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;text-decoration:none;display:flex;flex-direction:column;gap:10px;box-shadow:var(--sh);position:relative;transition:transform .16s ease,border-color .16s ease;min-height:210px}
-.card:hover{transform:translateY(-3px);border-color:var(--k)}.card:active{transform:translateY(0)}
-.card.big{grid-column:span 8;grid-row:span 2}
-@media(max-width:900px){.card{grid-column:span 6}.card.big{grid-column:span 12}}
-@media(max-width:560px){.card,.card.big{grid-column:span 12;min-height:0}}
-.ic{width:52px;height:52px;border-radius:12px;background:var(--kb);color:var(--k);display:grid;place-items:center;flex:none}
-.ic svg{width:30px;height:30px}
-.card h2{margin:0;font-size:20px;line-height:1.25}.card.big h2{font-size:26px}
-.card p{margin:0;color:var(--mut);font-size:15px}
-.hd{display:flex;gap:12px;align-items:center}
-.ver{margin-left:auto;font-size:12px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut);white-space:nowrap}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:2px 0 0;list-style:none}
-.chips li{background:var(--chip);color:var(--chipt);border-radius:7px;padding:4px 9px;font-size:13px;font-weight:600}
-.go{margin-top:auto;padding-top:6px;font-weight:700;color:var(--k);display:inline-flex;align-items:center;gap:6px;min-height:28px}
-.go svg{width:18px;height:18px;transition:transform .16s ease}.card:hover .go svg{transform:translateX(4px)}
-.new{background:var(--redd);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:6px;padding:2px 7px;text-transform:uppercase}
-.art{margin-top:6px;border:1px dashed var(--line);border-radius:10px;padding:10px;color:var(--k)}.art svg{display:block;width:100%;height:auto;max-height:190px}
-.k1{--k:var(--c1);--kb:var(--c1b)}.k2{--k:var(--c2);--kb:var(--c2b)}.k3{--k:var(--c3);--kb:var(--c3b)}.k4{--k:var(--c4);--kb:var(--c4b)}.k5{--k:var(--c5);--kb:var(--c5b)}.k6{--k:var(--c6);--kb:var(--c6b)}
-.sec{margin:28px 0 10px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
-.news{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 18px;margin:0;list-style:none}
-.news li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline}.news li:last-child{border:0}
-.news time{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;min-width:52px}
-footer{max-width:1120px;margin:0 auto;padding:0 16px 32px;color:var(--mut);font-size:13px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}.card:hover{transform:none}}
+.top .in,main,footer{max-width:1160px;margin:0 auto;padding-inline:20px}
+.top .in{padding-block:10px;display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:9px;background:var(--red);display:grid;place-items:center;flex:none}.logo svg{width:26px;height:26px;stroke:#fff}
+.top b{font-size:17px;display:block;line-height:1.25}.top small{color:#b8c2d0;font-size:13px}
+.top .in>span:not(.logo){margin-right:auto;min-width:0}
+.thm{min-height:44px;min-width:44px;padding:8px 12px;border-radius:9px;border:1px solid #3d4c5e;background:transparent;color:var(--topt);font:inherit;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none}
+.thm svg{width:18px;height:18px;flex:none}.thm:hover{border-color:#8296ac}
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:40px;align-items:center;padding:30px 0 26px}
+h1{font-size:clamp(28px,3.6vw,42px);line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.hoi p{margin:0;color:var(--mut)}.hoi label{display:block;margin:22px 0 6px;font-size:14px;font-weight:600}
+.otim{position:relative}.otim svg{position:absolute;left:14px;top:15px;width:22px;height:22px;color:var(--mut);pointer-events:none}
+#tim{width:100%;height:52px;padding:0 14px 0 46px;font:inherit;color:var(--txt);background:var(--giay);border:2px solid var(--mo);border-radius:10px}
+#tim::placeholder{color:var(--mut);opacity:1}#tim:focus{outline:3px solid #d97706;outline-offset:1px}
+#bao{min-height:24px;margin-top:8px;font-size:14px}
+.ve{width:100%;height:auto;background:var(--giay);display:block}
+.net{fill:none;stroke:var(--muc);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}.net rect{stroke-width:1.4}
+.net .tim{stroke:var(--mo);stroke-width:1;stroke-dasharray:16 4 3 4}.net .mo{stroke:var(--mo);stroke-width:1.2}.net .dac{fill:var(--mo);stroke:none}.net .han{stroke:var(--g1);stroke-width:2.6}
+.net text{fill:var(--muc);stroke:none;font-size:14px}.net .dap{font-size:14px;letter-spacing:.03em}.net .so{font-size:15px;font-weight:600}
+.net .rev{stroke:var(--g1);stroke-width:2}
+.co rect{fill:var(--giay);stroke:var(--k);stroke-width:1.6}.co .ld{stroke:var(--k);stroke-width:1.6;fill:none}.co text{fill:var(--k)}.co .t1{font-size:15px;font-weight:600}.co .t2{font-size:12.5px;fill:var(--mut)}
+.co:hover rect,.co:focus-visible rect{fill:var(--k)}.co:hover text,.co:hover .t2,.co:focus-visible text,.co:focus-visible .t2{fill:var(--giay)}
+.ds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--giay);border:1px solid var(--line)}
+.ds section{padding:18px 8px 10px;border-left:1px solid var(--line);border-top:4px solid var(--k)}.ds section:first-child{border-left:0}
+.ds h2,.moi h2{font-size:18px;margin:0 12px 6px;color:var(--k)}.moi h2{color:var(--txt);margin:36px 0 4px}
+.tl{display:flex;gap:12px;padding:12px;border-radius:8px}.tl:hover{background:color-mix(in srgb,var(--k) 9%,transparent)}
+.ic{color:var(--k);flex:none;margin-top:1px}.ic svg{width:26px;height:26px;display:block}.tx{min-width:0}
+.nm{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.nm b{font-size:17px}.tl:hover .nm b{text-decoration:underline;text-underline-offset:3px}
+.ver{font-size:13px;color:var(--mut)}.mt{display:block;color:var(--mut);font-size:14.5px;line-height:1.45}
+.kq{background:var(--giay);border:1px solid var(--line);columns:2;column-gap:0}.kq li{break-inside:avoid}
+.kq a{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:13px 20px;min-height:48px;border-bottom:1px solid var(--line)}.kq a:hover b{text-decoration:underline;text-underline-offset:3px}
+.kq span{color:var(--mut);font-size:14px;text-align:right}
+.moi{max-width:76ch}.news li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;font-size:15px}
+.news time{font-size:14px;color:var(--mut);min-width:46px;font-variant-numeric:tabular-nums}
+summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+footer{padding-block:28px 32px;color:var(--mut);font-size:14px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;gap:18px;padding:22px 0 18px}.ve{max-width:660px}.ds{grid-template-columns:1fr}.ds section{border-left:0}}
+@media(max-width:640px){.top .in,main,footer{padding-inline:16px}.thm span{display:none}.thm{padding:8px}.ve{display:none}.hoi label{margin-top:16px}.kq{columns:1}.kq a{padding:13px 14px}.ds section{padding:14px 2px 6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header class="top"><div class="in">
   <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V8l8-4 8 4v12"/><path d="M4 12h16M9 20v-5h6v5"/></svg></span>
-  <span><b>Bộ công cụ QC xưởng</b><small>DDC An Hạ · kết cấu thép, ống, tấm cuốn</small></span>
-  <button class="thm" id="cai" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Cài như app</span></button>
+  <span><b>Bộ công cụ QC xưởng</b><small>Kết cấu thép, ống và tấm cuốn</small></span>
+  <button class="thm" id="cai" type="button" aria-label="Cài như app" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Cài như app</span></button>
   <button class="thm" id="thm" type="button" aria-label="Đổi giao diện sáng / tối"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg><span id="thmT">Sáng / tối</span></button>
 </div></header>
 <main>
   <div class="hero">
-    <h1>Đo, tính, soát sketch — <em>ngay tại xưởng</em></h1>
-    <p class="lead">Tám công cụ mở thẳng trên điện thoại hoặc máy tính. Số liệu anh nhập và file anh nạp chỉ nằm trên máy của anh, không gửi đi đâu.</p>
-    <ul class="stats" aria-label="Tóm tắt"><li><b>8</b> công cụ</li><li><b>116</b> phép tính và bảng tra</li><li><b>27</b> mẫu sketch kiểm tra</li><li>Cài như app · mở được khi mất mạng</li></ul>
+    <div class="hoi">
+      <h1>Hôm nay cần làm gì?</h1>
+      <p>Gõ việc, app chỉ đúng công cụ. File và số liệu chỉ nằm trên máy của bạn.</p>
+      <label for="tim">Tìm việc</label>
+      <div class="otim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="tim" type="search" autocomplete="off" enterkeyhint="go" placeholder="Ví dụ: mối hàn, schedule, gộp pdf"></div>
+      <p id="bao" role="status"></p>
+    </div>
+    <svg class="ve" viewBox="0 0 660 400" role="group" aria-label="Bản vẽ spool mẫu, bấm vào chú thích để mở công cụ">
+      <g class="net"><rect x="5" y="5" width="650" height="390"/><path class="tim" d="M40 268H452M510 210V62"/>
+        <path d="M58 218h16v100H58zM74 226h12l16 8M74 310h12l16-8M102 234v68M102 234H410M102 302H410M410 234c40 0 66-26 66-66M410 302c78 0 134-56 134-134M476 168V104M544 168V104"/>
+        <path d="M476 104c0-24 14-34 34-34s34 10 34 34"/><path d="M102 234c5 20 5 48 0 68M262 234c5 20 5 48 0 68M410 234c5 20 5 48 0 68M476 168c20 5 48 5 68 0M476 104c20 5 48 5 68 0" class="han"/>
+        <path d="M58 326v34M410 310v50" class="mo"/><path d="M58 352H410" class="mo"/><path d="M58 352l10-4v8zM410 352l-10-4v8z" class="dac"/>
+        <text x="114" y="257" class="dap">10" SCH40 A106 B</text><text x="234" y="345" text-anchor="middle" class="so">1250</text><path d="M600 180l22 38h-44z" class="rev"/><text x="600" y="211" text-anchor="middle" class="so">2</text></g>
+      <a class="co g1" href="cong-cu/marking-pro.html" aria-label="Đánh số mối hàn, mở Marking Pro"><path class="ld" d="M200 53H262V232"/><rect x="24" y="30" width="176" height="46" rx="6"/><text x="36" y="49"><tspan class="t1">Đánh số mối hàn</tspan><tspan class="t2" x="36" dy="17">Marking Pro</tspan></text></a><a class="co g2" href="cong-cu/vat-tu.html" aria-label="Tra chữ dập trên ống, mở Vật tư"><path class="ld" d="M150 164V242"/><rect x="24" y="118" width="186" height="46" rx="6"/><text x="36" y="137"><tspan class="t1">Tra chữ dập trên ống</tspan><tspan class="t2" x="36" dy="17">Vật tư</tspan></text></a><a class="co g2" href="cong-cu/tinh-toan.html" aria-label="Lập phiếu đo, mở Tính toán xưởng"><path class="ld" d="M448 353H412"/><rect x="448" y="330" width="190" height="46" rx="6"/><text x="460" y="349"><tspan class="t1">Lập phiếu đo</tspan><tspan class="t2" x="460" dy="17">Tính toán xưởng</tspan></text></a><a class="co g2" href="cong-cu/tinh-toan.html" aria-label="Khai triển co, mở Tính toán xưởng"><path class="ld" d="M440 186L462 214"/><rect x="270" y="150" width="170" height="46" rx="6"/><text x="282" y="169"><tspan class="t1">Khai triển co</tspan><tspan class="t2" x="282" dy="17">Tính toán xưởng</tspan></text></a><a class="co g1" href="cong-cu/marking-pro.html" aria-label="So sánh 2 Rev, mở Marking Pro"><path class="ld" d="M600 262V222"/><rect x="518" y="262" width="130" height="46" rx="6"/><text x="530" y="281"><tspan class="t1">So sánh 2 Rev</tspan><tspan class="t2" x="530" dy="17">Marking Pro</tspan></text></a>
+    </svg>
   </div>
-  <div class="grid">
-    <a class="card big k1" href="cong-cu/tinh-toan.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h4M8 16h2M12 16h4"/></svg></span><h2>Tính toán xưởng</h2><span class="new">Mới</span><span class="ver">v4.9</span></div>
-      <p>Nạp sketch PDF để tự nhận mã điểm đo và đánh giá, lập phiếu đo có dung sai ISO 13920, xem điểm đo trên hình 3D. Kèm khai triển, đường ống, hàn, thép, hình học và bảng tra.</p>
-      <ul class="chips"><li>Nạp sketch PDF</li><li>Phiếu đo ACC / không đạt</li><li>Hình 3D điểm đo</li><li>Khai triển · chấn tôn</li><li>Ống · co · isometric</li><li>Hàn · purge · khí</li><li>Bích · bu lông · mác thép</li></ul>
-      <div class="art" aria-hidden="true"><svg viewBox="0 0 520 170" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="120" cy="40" rx="80" ry="20"/><path d="M40 40v80c0 11 36 20 80 20s80-9 80-20V40"/><path d="M40 120c0-11 36-20 80-20s80 9 80 20" stroke-dasharray="5 5"/><path d="M40 40l160 80M200 40L40 120" stroke-dasharray="6 5" opacity=".7"/><path d="M216 40v80M210 40h12M210 120h12"/><g font-family="system-ui,Arial" font-size="13" font-weight="700" fill="currentColor" stroke="none"><text x="226" y="84">A11</text><text x="104" y="74">A15</text><text x="100" y="30">A5</text></g><g opacity=".9"><path d="M300 28h200M300 62h200M300 96h200M300 130h200" opacity=".35"/><path d="M300 28v118M360 28v118M440 28v118M500 28v118" opacity=".35"/><path d="M452 45l8 8 14-16M452 79l8 8 14-16"/><path d="M455 106l14 14M469 106l-14 14"/><g font-family="system-ui,Arial" font-size="13" font-weight="700" fill="currentColor" stroke="none"><text x="312" y="50">A1</text><text x="372" y="50">7248</text><text x="312" y="84">A9</text><text x="372" y="84">22933</text><text x="312" y="118">L4</text><text x="372" y="118">±2</text></g></g></svg></div>
-      <span class="go">Mở Tính toán xưởng <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k4" href="cong-cu/marking-pro.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></span><h2>Marking Pro</h2><span class="ver">v5.1</span></div>
-      <p>Đánh dấu lên bản vẽ: mặt cắt A-A, ký hiệu hàn, weld map, kích thước đúng tỉ lệ, sai lệch (+1) (−1), dấu kiểm. Chèn ảnh, nhãn dán, che thông tin; cắt, dán, xoá ngay trên ảnh; <b>so sánh 2 Rev</b>, ghép và tách trang PDF, đánh số mối hàn hàng loạt, <b>phiếu từng mối hàn</b>, vẽ chi tiết vát mép; ảnh và PDF đã xuất mở lại sửa tiếp được.</p>
-      <span class="go">Mở Marking Pro <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k3" href="cong-cu/vat-tu.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a5 5 0 0 1 0 10H4z"/><ellipse cx="4" cy="12" rx="2" ry="5"/><path d="M10 12l2 2 4-4"/></svg></span><h2>Vật tư</h2><span class="new">Mới</span><span class="ver">v1.1</span></div>
-      <p>Gõ chữ dập trên ống, cap, mặt bích để biết nghĩa; đo chu vi và chiều dày ra Schedule; so với dòng vật tư trên bản vẽ, báo đúng, sai hay chờ xử lý; <b>kiểm chứng chỉ MTC</b> và soát cả danh sách một lần.</p>
-      <span class="go">Mở Vật tư <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k2" href="cong-cu/pdf-xuong.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><h2>PDF xưởng</h2><span class="ver">v1.0</span></div>
-      <p>Gộp và tách hồ sơ, kéo thả sắp trang, xoay, đóng dấu chữ tiếng Việt, đánh số trang.</p>
-      <span class="go">Mở PDF xưởng <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k3" href="cong-cu/ve-cad.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M4 20V4"/><path d="M8 16l4-8 4 5 4-7"/></svg></span><h2>Vẽ CAD 2D</h2><span class="ver">v1.1</span></div>
-      <p>Vẽ sketch theo số gõ vào, bắt điểm, cắt xén, bo góc; mở và xuất file DXF.</p>
-      <span class="go">Mở Vẽ CAD 2D <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k5" href="cong-cu/thep-3d.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 19h14M12 5v14M8 5v2M16 5v2M8 17v2M16 17v2"/></svg></span><h2>Thép 3D</h2><span class="ver">v1.0</span></div>
-      <p>Dựng khung kết cấu thép 3D từ cột, dầm, giằng; xoay xem và lấy khối lượng.</p>
-      <span class="go">Mở Thép 3D <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k2" href="cong-cu/khoi-3d.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span><h2>Khối 3D xưởng</h2><span class="new">Mới</span><span class="ver">v1.0</span></div>
-      <p>Nhập vài kích thước là dựng khối đặc cấu kiện (thân có nhánh, nón lệch tâm, co vát, vuông ra tròn…), xoay xem, xuất STEP / STL để mở bằng CAD.</p>
-      <span class="go">Mở Khối 3D <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k6" href="cong-cu/nha-3d.html">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></svg></span><h2>Nhà 3D</h2><span class="new">Mới</span><span class="ver">v2.0</span></div>
-      <p>Vẽ mặt bằng nhiều tầng, tự nhận phòng và tính diện tích, cửa, cầu thang, nội thất; dựng 3D ngay bên cạnh, xuất ảnh / OBJ / bảng phòng.</p>
-      <span class="go">Mở Nhà 3D <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    </a>
-    <a class="card k6" href="https://editor.pascal.app" target="_blank" rel="noopener">
-      <div class="hd"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6M9 11h.01M15 11h.01"/></svg></span><h2>Pascal Editor</h2><span class="ver">online</span></div>
-      <p>Phần mềm dựng nhà 3D kiểu BIM, mã nguồn mở MIT (của Pascal, không thuộc bộ này): nhiều tầng, tường, sàn, mái, phòng, nội thất, nạp bản quét 3D. Cần có mạng và trình duyệt hỗ trợ WebGPU.</p>
-      <span class="go">Mở Pascal Editor <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg></span>
-    </a>
+  <ul class="kq" id="kq" hidden aria-label="Việc khớp">
+      <li data-k="ho so moi han danh muc tho han ndt trang ky" hidden><a href="cong-cu/marking-pro.html"><b>Lập hồ sơ weld map</b><span>Marking Pro</span></a></li>
+      <li data-k="weld map so moi han joint" hidden><a href="cong-cu/marking-pro.html"><b>Đánh số mối hàn hàng loạt</b><span>Marking Pro</span></a></li>
+      <li data-k="heat wps tho han vt rt ngay fit-up" hidden><a href="cong-cu/marking-pro.html"><b>Ghi phiếu từng mối hàn</b><span>Marking Pro</span></a></li>
+      <li data-k="revision thay doi khac nhau" hidden><a href="cong-cu/marking-pro.html"><b>So sánh 2 Rev bản vẽ</b><span>Marking Pro</span></a></li>
+      <li data-k="ti le chuan duong kinh dien tich do dai" hidden><a href="cong-cu/marking-pro.html"><b>Đo kích thước trên PDF</b><span>Marking Pro</span></a></li>
+      <li data-k="section vet cat" hidden><a href="cong-cu/marking-pro.html"><b>Đánh dấu mặt cắt A-A</b><span>Marking Pro</span></a></li>
+      <li data-k="welding symbol" hidden><a href="cong-cu/marking-pro.html"><b>Vẽ ký hiệu hàn AWS</b><span>Marking Pro</span></a></li>
+      <li data-k="bevel khe ho mep cun groove" hidden><a href="cong-cu/marking-pro.html"><b>Vẽ chi tiết vát mép</b><span>Marking Pro</span></a></li>
+      <li data-k="itp review stamp" hidden><a href="cong-cu/marking-pro.html"><b>Đóng dấu HOLD POINT, WITNESS</b><span>Marking Pro</span></a></li>
+      <li data-k="chu ky signature" hidden><a href="cong-cu/marking-pro.html"><b>Ký tên lên bản vẽ</b><span>Marking Pro</span></a></li>
+      <li data-k="blur pixel" hidden><a href="cong-cu/marking-pro.html"><b>Che thông tin, làm mờ ảnh</b><span>Marking Pro</span></a></li>
+      <li data-k="sua chu tay xoa" hidden><a href="cong-cu/marking-pro.html"><b>Thay chữ đã in trong ảnh</b><span>Marking Pro</span></a></li>
+      <li data-k="chinh sua" hidden><a href="cong-cu/marking-pro.html"><b>Mở lại ảnh đã xuất để sửa tiếp</b><span>Marking Pro</span></a></li>
+      <li data-k="ghep noi merge" hidden><a href="cong-cu/pdf-xuong.html"><b>Gộp nhiều file PDF</b><span>PDF xưởng</span></a></li>
+      <li data-k="cat split" hidden><a href="cong-cu/pdf-xuong.html"><b>Tách trang PDF</b><span>PDF xưởng</span></a></li>
+      <li data-k="watermark" hidden><a href="cong-cu/pdf-xuong.html"><b>Đóng dấu, đánh số trang PDF</b><span>PDF xưởng</span></a></li>
+      <li data-k="autocad dwg ban ve" hidden><a href="cong-cu/ve-cad.html"><b>Vẽ sketch, xuất DXF</b><span>Vẽ CAD 2D</span></a></li>
+      <li data-k="dung sai iso 13920 nghiem thu report" hidden><a href="cong-cu/tinh-toan.html"><b>Lập phiếu đo ACC / không đạt</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="diem do a1 l1" hidden><a href="cong-cu/tinh-toan.html"><b>Nạp sketch PDF nhận mã điểm đo</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="trai phang chan ton cone elbow" hidden><a href="cong-cu/tinh-toan.html"><b>Khai triển ống, nón, co</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="sch40 std xs chieu day" hidden><a href="cong-cu/tinh-toan.html"><b>Tra kích thước ống theo Schedule</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="flange b16.5 rf ff rtj" hidden><a href="cong-cu/tinh-toan.html"><b>Tra mặt bích, bu lông, gioăng</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="kg trong luong can" hidden><a href="cong-cu/tinh-toan.html"><b>Tính khối lượng thép</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="argon que han" hidden><a href="cong-cu/tinh-toan.html"><b>Tính hàn, purge, khí</b><span>Tính toán xưởng</span></a></li>
+      <li data-k="a106 a234 wpb std marking" hidden><a href="cong-cu/vat-tu.html"><b>Đọc chữ dập trên ống, cap, bích</b><span>Vật tư</span></a></li>
+      <li data-k="duong kinh chieu day sch" hidden><a href="cong-cu/vat-tu.html"><b>Đo chu vi ra cỡ ống, Schedule</b><span>Vật tư</span></a></li>
+      <li data-k="mill cert hoa tinh co tinh ce heat" hidden><a href="cong-cu/vat-tu.html"><b>Kiểm chứng chỉ MTC</b><span>Vật tư</span></a></li>
+      <li data-k="bom danh sach excel" hidden><a href="cong-cu/vat-tu.html"><b>So vật tư với bản vẽ</b><span>Vật tư</span></a></li>
+      <li data-k="solid nhanh non lech tam vuong ra tron" hidden><a href="cong-cu/khoi-3d.html"><b>Dựng khối 3D, xuất STEP / STL</b><span>Khối 3D xưởng</span></a></li>
+      <li data-k="cot dam giang" hidden><a href="cong-cu/thep-3d.html"><b>Dựng khung kết cấu thép</b><span>Thép 3D</span></a></li>
+      <li data-k="phong tang noi that" hidden><a href="cong-cu/nha-3d.html"><b>Vẽ mặt bằng nhà</b><span>Nhà 3D</span></a></li>
+  </ul>
+  <div class="ds" id="ds">
+      <section class="g1"><h2>Trên bản vẽ</h2><ul>
+        <li><a class="tl" href="cong-cu/marking-pro.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></span><span class="tx"><span class="nm"><b>Marking Pro</b><span class="ver">v5.1</span></span><span class="mt">Đánh dấu, đo và làm weld map ngay trên PDF hoặc ảnh, xuất trọn bộ hồ sơ.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/pdf-xuong.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><span class="tx"><span class="nm"><b>PDF xưởng</b><span class="ver">v1.0</span></span><span class="mt">Gộp, tách, sắp trang, đóng dấu, đánh số trang.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/ve-cad.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M4 20V4"/><path d="M8 16l4-8 4 5 4-7"/></svg></span><span class="tx"><span class="nm"><b>Vẽ CAD 2D</b><span class="ver">v1.1</span></span><span class="mt">Vẽ sketch theo số gõ vào, mở và xuất DXF.</span></span></a></li>
+      </ul></section>
+      <section class="g2"><h2>Đo và kiểm</h2><ul>
+        <li><a class="tl" href="cong-cu/tinh-toan.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h4M8 16h2M12 16h4"/></svg></span><span class="tx"><span class="nm"><b>Tính toán xưởng</b><span class="ver">v4.9</span></span><span class="mt">Nạp sketch PDF, lập phiếu đo có dung sai, khai triển, ống, hàn, bảng tra.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/vat-tu.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11a5 5 0 0 1 0 10H4z"/><ellipse cx="4" cy="12" rx="2" ry="5"/><path d="M10 12l2 2 4-4"/></svg></span><span class="tx"><span class="nm"><b>Vật tư</b><span class="ver">v1.1</span></span><span class="mt">Đọc chữ dập, ra Schedule, so với bản vẽ, kiểm chứng chỉ MTC.</span></span></a></li>
+      </ul></section>
+      <section class="g3"><h2>Dựng 3D</h2><ul>
+        <li><a class="tl" href="cong-cu/khoi-3d.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span><span class="tx"><span class="nm"><b>Khối 3D xưởng</b><span class="ver">v1.0</span></span><span class="mt">Nhập kích thước là ra khối đặc, xuất STEP và STL.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/thep-3d.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M5 19h14M12 5v14M8 5v2M16 5v2M8 17v2M16 17v2"/></svg></span><span class="tx"><span class="nm"><b>Thép 3D</b><span class="ver">v1.0</span></span><span class="mt">Dựng khung cột, dầm, giằng, lấy khối lượng.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/nha-3d.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/></svg></span><span class="tx"><span class="nm"><b>Nhà 3D</b><span class="ver">v2.0</span></span><span class="mt">Vẽ mặt bằng nhiều tầng, xem 3D ngay bên cạnh.</span></span></a></li>
+        <li><a class="tl" href="https://editor.pascal.app" target="_blank" rel="noopener"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6M9 11h.01M15 11h.01"/></svg></span><span class="tx"><span class="nm"><b>Pascal Editor</b><span class="ver">trang ngoài</span></span><span class="mt">Phần mềm nhà 3D mã nguồn mở của bên khác, cần mạng.</span></span></a></li>
+      </ul></section>
   </div>
-  <h2 class="sec">Mới cập nhật</h2>
+  <section class="moi"><h2>Mới cập nhật</h2>
   <ul class="news">
+    <li><time datetime="2026-12-31">31/12</time><span><b>Trang chủ mới</b>: gõ việc cần làm là ra đúng công cụ (không cần dấu), hoặc bấm chú thích trên bản vẽ spool. Trên điện thoại ngắn hơn nhiều, chữ và nút không còn vỡ.</span></li>
     <li><time datetime="2026-12-30">30/12</time><span><b>Marking Pro 5.1</b> — <b>Hồ sơ weld map một nút</b>: ra một file PDF gồm bìa có số liệu, bản vẽ giữ nguyên nét, danh mục mối hàn, thống kê theo thợ hàn và trang ký; app soát trước phiếu thiếu heat, WPS, thợ hàn, ngày ngược, số trùng. Giao diện mới gọn hơn, màn hình mở đầu có các bản vẽ làm gần đây.</span></li>
+  </ul>
+  <details><summary>Xem 19 bản cập nhật trước</summary><ul class="news">
     <li><time datetime="2026-12-30">30/12</time><span><b>Marking Pro 5.0</b> — <b>Bảng công cụ mới</b>: mọi công cụ hiện tên rõ, hai cột, chia nhóm, bấm là dùng ngay. Thêm đường kính (bấm tâm lỗ là ra Ø), thước tỉ lệ, đường tâm, đường nét đứt, mối X xưởng và X khoanh công trường, dấu HOLD POINT / WITNESS / RT / UT / MT / PT / VT một chạm. Thanh dưới báo đã chuẩn tỉ lệ hay chưa, F8 bật tắt hút nét.</span></li>
     <li><time datetime="2026-12-30">30/12</time><span><b>Marking Pro 4.9</b> — <b>Đo chuẩn hơn</b>: khi đo trên PDF, con trỏ tự hút đúng đầu nét, giao điểm và tâm lỗ của bản vẽ gốc. Công cụ mới <b>Đường, diện tích</b>: đo dài gấp khúc, diện tích, độ dốc, cao độ EL, mũi tên gấp khúc, vùng gạch chéo, đường sóng, nét cắt đứt. Thêm <b>Chữ ký</b> tay hoặc gõ tên, kèm ngày.</span></li>
     <li><time datetime="2026-12-30">30/12</time><span><b>Marking Pro 4.8</b> — <b>Xuất nét như bản gốc</b>: mở PDF rồi xuất PDF thì nét vẽ, chữ và khổ giấy giữ nguyên, nhãn đặt chồng lên; xuất ảnh từ PDF được vẽ lại tới 300 dpi. Công cụ mới <b>Vát mép</b>: vẽ mặt cắt vát V, X, K, U, J, V hai góc, liên kết chữ T, có góc, khe hở, mép cùn kèm dung sai, tấm lót, kim loại hàn; tự tính tiết diện rãnh và kg kim loại hàn mỗi mét.</span></li>
@@ -140,7 +156,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 32px;color:var(--mut);font-
     <li><time datetime="2026-11-30">30/11</time><span><b>Tính toán xưởng 4.8</b> — thư viện tiêu chuẩn PDF nhiều file (lưu tại máy), quy tắc hàn lồng đã đối chiếu B31.3-2022; app tự vẽ bộ sketch kiểm tra (các hình chiếu có mã điểm đo + bảng), xuất PDF và DXF; mẫu nón lệch tâm (A1–A22), nạp sketch PDF nhận nón lệch tâm, so sánh RF / FF / RTJ và các loại gioăng; cả 6 công cụ chung một thanh đầu. Trước đó: so sánh trực quan (LR / SR, côn, cấp bích, WN / SO, BW / SW), thêm 7 phụ kiện (van, gioăng, gu-giông…); so sánh hai Schedule cạnh nhau bằng hình 3D; tra trong file tiêu chuẩn PDF của riêng anh (file chỉ lưu trên máy); bảng tiêu chuẩn bấm từng dòng để tra, có ô lọc; bản điện thoại gọn: thanh nút dưới, tự cuộn tới kết quả; giao diện mới, ghim mục hay dùng, hình 3D toàn màn hình; trang web cài được như app. Trước đó: hình 3D kiểu thực tế (ánh sáng, bề mặt kim loại), hình 3D cho bảng Schedule và 12 phụ kiện rèn B16.11, danh mục tiêu chuẩn đường ống, bảng Schedule 40 / 60 / 80 / XS / 160 / XXS, măng sông 3000 – 9000#, ô tìm kiếm, thư viện 12 phụ kiện ống có hình 3D, măng sông hàn lồng 3000# (hình 3D, cách kiểm), nạp sketch PDF tự dựng hình 3D, thêm hình 3D cho 28 phép tính, trụ cắt xéo suy từ 4 điểm đo, tấm dốc xoắn quanh thân trụ, mép dốc trên thân trụ (dốc đều / cắt chéo), mẫu thân đứng có nhánh ngang lớn (A1–A31), nạp sketch PDF tự nhận mã điểm đo, sơ đồ ống isometric, chấn tôn, khí purge.</span></li>
     <li><time datetime="2026-11-29">29/11</time><span><b>PDF xưởng 1.0</b> — công cụ mới: gộp, tách, đóng dấu, đánh số trang.</span></li>
     <li><time datetime="2026-11-28">28/11</time><span><b>Vẽ CAD 2D 1.1</b> — cắt xén, bo góc, vẽ theo số gõ vào.</span></li>
-  </ul>
+  </ul></details></section>
 </main>
 <footer>Kết quả tính là hình học lý thuyết và số tra nhanh; khi nghiệm thu phải theo bản vẽ, WPS và tiêu chuẩn của dự án.</footer>
 <script>
@@ -149,6 +165,15 @@ footer{max-width:1120px;margin:0 auto;padding:0 16px 32px;color:var(--mut);font-
   var dp=null, ci=document.getElementById('cai'); window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); dp=e; ci.hidden=false; }); ci.addEventListener('click',function(){ if(dp){ dp.prompt(); dp=null; ci.hidden=true; } }); window.addEventListener('appinstalled',function(){ ci.hidden=true; });
   if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
   b.addEventListener('click',function(){ var cur=r.getAttribute('data-theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'), n=cur==='dark'?'light':'dark'; r.setAttribute('data-theme',n); try{ localStorage.setItem(k,n); }catch(e){} });
+  // tim viec: bo dau, moi tu go vao deu phai co
+  var bo=function(s){ return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d'); };
+  var o=document.getElementById('tim'), kq=document.getElementById('kq'), ds=document.getElementById('ds'), bao=document.getElementById('bao');
+  var li=[].slice.call(kq.children).map(function(e){ return [e,bo(e.textContent+' '+e.dataset.k)]; });
+  function loc(){ var t=bo(o.value).split(/\s+/).filter(Boolean), n=0; li.forEach(function(x){ var ok=t.length&&t.every(function(w){ return x[1].indexOf(w)>=0; }); x[0].hidden=!ok; if(ok) n++; });
+    kq.hidden=!n; ds.hidden=!!n; bao.textContent=!t.length?'':n?n+' việc khớp. Enter để mở việc đầu tiên.':'Chưa có việc nào khớp. Thử từ ngắn hơn, hoặc chọn công cụ bên dưới.'; }
+  o.addEventListener('input',loc); o.addEventListener('keydown',function(e){ if(e.key==='Escape'){ o.value=''; loc(); } if(e.key==='Enter'){ var a=kq.querySelector('li:not([hidden]) a'); if(a) location.href=a.href; } });
+  document.addEventListener('keydown',function(e){ if(e.key==='/'&&document.activeElement!==o){ e.preventDefault(); o.focus(); } });
+  loc();
 })();
 </script>
 </body></html>

@@ -41,3 +41,5 @@ Phải ra `DAT HET`. Bài kiểm chạy mọi phép tính với số ví dụ v�
 three.js r149 (MIT) trong Thép 3D, Nhà 3D, Tính toán xưởng và Khối 3D; jsPDF, pdf.js, JSZip, docx-preview, TensorFlow.js trong Marking Pro — giữ nguyên giấy phép của từng thư viện.
 
 **Khối 3D xưởng** (`cong-cu/khoi-3d.html`) nhúng bộ máy dựng hình Sculta (https://github.com/wrong-nebula/forma, commit `afcc929145b9e225f439472562b7a4cecd4c4e9e`), giấy phép GNU GPL-3.0-or-later. Vì vậy riêng file `khoi-3d.html` phát hành theo GPL-3.0-or-later; toàn văn giấy phép ở `cong-cu/LICENSE-GPL3.txt`, mã nguồn tương ứng của bộ máy ở kho mã gốc, đúng commit trên. Các công cụ khác không chứa mã Sculta.
+
+**Be Vietnam Pro** (phông chữ của trang chủ và hồ sơ weld map trong Marking Pro), giấy phép SIL OFL 1.1, toàn văn ở `cong-cu/LICENSE-BeVietnamPro-OFL.txt`; đã rút gọn chỉ còn các ký tự cần dùng.
