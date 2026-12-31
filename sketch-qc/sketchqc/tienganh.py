@@ -29,6 +29,7 @@ CUM = [
  (r"HÌNH CHIẾU ĐỨNG \(cao theo GA, đường kính theo mặt cắt (.*?)\)", r"ELEVATION (height from GA, diameter from section \1)"), (r"HÌNH CHIẾU ĐỨNG \(nét GA, ống xoay nằm ngang\)", "ELEVATION (GA linework, duct rotated horizontal)"), (r"HÌNH CHIẾU ĐỨNG", "ELEVATION"),
  (r"TEKLA GỐC \(THAM CHIẾU, KHÔNG ĐO\)", "TEKLA ORIGINAL (REFERENCE ONLY)"), (r"MẶT CẮT NOZZLE/GỐI VÀNH", "NOZZLE/SUPPORT SECTION, RING"), (r"MẶT CẮT NOZZLE/GỐI", "NOZZLE/SUPPORT SECTION"), (r"\(đo từ tim\)", "(measured from center)"),
  (r"MẶT CẮT GỐI \(mặt cắt (.*?), nhìn vuông góc mặt cắt xiên\)", r"SUPPORT SECTION (section \1, view normal to miter plane)"), (r"MẶT CẮT GỐI", "SUPPORT SECTION"), (r"MẶT CẮT GỐC", "ORIGINAL SECTION"),
+ (r"Vành hở", "Open ring"), (r"Góc trên mặt cắt", "Angles on section"), (r"góc chạy cùng chiều kim đồng hồ", "angles run clockwise"), (r"Hình B \(nhìn vào miệng nhánh\) đang dựng từ số đo, chưa có đường viền tấm cổ áo – nạp thêm tờ GA có hình nhìn thẳng vào miệng nhánh để app chép nét Tekla", "Elevation B is built from measured values without the collar outline: load the GA sheet that shows the branch mouth"),
  (r"MẶT CẮT BOTTOM", "BOTTOM SECTION"), (r"MẶT CẮT TOP", "TOP SECTION"), (r"MẶT CẮT", "SECTION"), (r"mặt cắt", "section"), (r"Mặt cắt", "Section"),
  (r"đầu nhỏ", "small end"), (r"đầu lớn, chỉ vỏ", "large end, shell only"), (r"đầu ống", "duct end"), (r"miệng ống ngang", "horizontal duct end"), (r"\(ống ngang\)", "(horizontal duct)"), (r"MIỆNG", "END"),
  (r"ĐO ID LANDING BAR", "LANDING BAR ID"), (r"ĐO ID", "ID"), (r"ĐO OD", "OD"),

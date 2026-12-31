@@ -109,6 +109,8 @@ SO_QUY_TAC = [
     ("Loại cấu kiện", "Côn lệch tâm: ID landing bar đo từ tâm đầu nhỏ; 2 hình chiếu đứng; lệch ngang đo tại 4 vạch của landing bar; độ lệch tâm phải khớp kích thước ghi trên bản vẽ", "khoa"),
     ("Loại cấu kiện", "Cổ áo (thân có 1 nhánh lớn): 2 hình chiếu đứng, 13 điểm đo miệng nhánh; mép xa đo tới mặt trong vỏ, cao độ đo từ mặt trên landing bar; thiếu dữ liệu thì đo như nozzle thường", "khoa"),
     ("Loại cấu kiện", "Ống có bình ngang (flash bell): hình chiếu bằng, đo cung đến nozzle nghiêng, đo tim ống đến 2 mép vành tăng cứng", "chua"),
-    ("Loại cấu kiện", "Section gồm vành hở có tấm khép, thân ống nằm nghiêng 45° trên GA", "chua"),
+    ("Loại cấu kiện", "Vành hở có tấm khép, ống nghiêng 45° trên GA: tấm khép của section khác không vẽ như đã lắp; đo dây cung giữa hai mép tấm vành; ghi điểm nào đo sau khi khép", "khoa"),
+    ("Góc", "Đọc chữ 0°/90°/180°/270° trên từng mặt cắt; 0° không ở trên thì xoay cả hình, góc đi theo cấu kiện; hình gương thì không tự lật, báo CẦN SOÁT", "khoa"),
+    ("Hình", "Cổ áo: hình nhìn vào miệng nhánh chép nét Tekla từ tờ GA đã nạp, chỉ nhận khi khớp vòng nhánh, hai mép vỏ và mọi cao độ vành", "khoa"),
     ("Bảng kèm", "Bảng check vật tư nozzle (OD, ID, T theo mm và inch) từ checklist và nozzle schedule; OD lệch hình vẽ thì báo", "lam"),
 ]
