@@ -5,6 +5,7 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('n3','Nhà 3D','Vẽ mặt bằng 2D, dựng phối cảnh 3D','cong-cu/nha-3d.html'),
       ('cad','Vẽ CAD 2D','Vẽ sketch 2D kiểu CAD, mở và xuất DXF','cong-cu/ve-cad.html'),
       ('vt','Vật tư','Đọc chữ dập, tra Schedule, so với bản vẽ','cong-cu/vat-tu.html'),
+      ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
       ('pdf','PDF xưởng','Gộp, tách, sắp trang, đóng dấu PDF','cong-cu/pdf-xuong.html'),
       ('k3d','Khối 3D','Dựng khối đặc, xuất STEP / STL','cong-cu/khoi-3d.html')]
 tabs='<button class="tb" role="tab" data-a="home" aria-selected="true">Trang chủ</button>'+''.join('<button class="tb" role="tab" data-a="%s" aria-selected="false" title="%s">%s</button>'%(a[0],a[2],a[1]) for a in apps)

@@ -9,6 +9,7 @@ Bảy công cụ chạy ngay trên trình duyệt, không cần máy chủ, khô
 | `cong-cu/thep-3d.html` | Thép 3D — dựng khung kết cấu thép theo lưới trục | 1.0 |
 | `cong-cu/nha-3d.html` | Nhà 3D — vẽ mặt bằng 2D, dựng phối cảnh 3D | 1.0 |
 | `cong-cu/ve-cad.html` | Vẽ CAD 2D — vẽ sketch theo số, bắt điểm, kích thước, sao chép / đối xứng / xoay / cắt xén / bo góc, mở / xuất DXF | 1.1 |
+| `cong-cu/bai-hoc.html` | Bài học lỗi — 70 lỗi hàn, kích thước, vật tư kèm hình sai / đúng, sổ ghi lỗi của xưởng (lưu trên máy người dùng), phiếu họp đầu ca, đố nhanh | 1.0 |
 | `cong-cu/khoi-3d.html` | Khối 3D xưởng — dựng khối đặc cấu kiện từ kích thước (bộ máy Sculta), xoay xem, xuất STEP / STL / GLB / OBJ, bản vẽ SVG, in PDF | 1.0 |
 | `cong-cu/pdf-xuong.html` | PDF xưởng — gộp, tách, sắp trang, xoay, đóng dấu, đánh số trang |
 | `cong-cu/sketch-qc.html` + `sketch-qc/` | Sketch QC — tool Python dựng sketch đo nghiệm thu 1:1 từ PKL + GA + SECTIONS Tekla (DXF sketch có A1–A18, PLUMB, LEVEL); web xem sketch, ghi số đo thực tế, xuất phiếu Excel/PDF | 0.1 |
