@@ -89,7 +89,7 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
     r_lb_in, r_lb_out = core.true_r(geo, s, r_lb_in, center), core.true_r(geo, s, r_lb_out, center)
     note("3 mặt cắt", f"mặt cắt {vt} cho cả 2 đầu côn: đầu nhỏ OD {2*r_small:.1f}, đầu lớn OD {2*r_big:.1f}, landing bar ID {2*r_lb_in:.1f} / OD {2*r_lb_out:.1f}")
     from .tongquat import doc_dim
-    ghi_ = {z[4] for z in doc_dim(d, ins, s)[0]}
+    ghi_ = {z[4] for z in doc_dim(d, ins, s)[0]} | {small, big}      # kích thước và ghi chú O.D. trên bản vẽ
     if ecc:
         e = math.hypot(*ecc); note("4 ghi chú", f"côn LỆCH TÂM: tâm đầu lớn lệch {e:.1f} so với tâm đầu nhỏ; bản vẽ ghi {min(ghi_, key=lambda v_: abs(v_ - e), default='không có')}")
     def theo_ban_ve(r):      # đường kính có ghi dim trên bản vẽ mà cung lệch dưới 1,2 mm → hiện đúng số bản vẽ
@@ -131,6 +131,10 @@ def measure(key, items, sec_docs, ga, note=lambda *a: None, cone=None, nums=None
         m["extra_ev"] = [{"name": "Độ lệch tâm hai đầu côn", "value": round(math.hypot(*ecc), 1), "source": f"tâm các cung trên mặt cắt {vt}", "check": "kích thước ghi trên bản vẽ", "check_value": g if ok else "không có", "ok": ok,
                           "note": "" if ok else "bản vẽ không ghi kích thước lệch tâm trùng số đo"}]
         m.update(lech_tam(r_small, r_big, r_lb_in, r_lb_out, H, t_lb, ecc))
+    for ten_, r_, n_ in (("đầu lớn", r_big, big), ("đầu nhỏ", r_small, small)):      # kích thước và ghi chú trên cùng bản vẽ khác nhau → QC phải biết
+        g = min(ghi_ - {small, big}, key=lambda v_: abs(v_ - 2 * r_), default=None)
+        if g and abs(g - 2 * r_) <= 1.2 and abs(g - n_) >= 1:
+            m.setdefault("extra_ev", []).append({"name": f"OD {ten_}: kích thước và ghi chú trên bản vẽ khác nhau", "value": g, "source": f"kích thước ghi trên mặt cắt {vt}", "check": "ghi chú O.D. / profile checklist", "check_value": n_, "ok": False, "note": "sketch hiện theo kích thước ghi trên mặt cắt; kỹ thuật chốt số nào đúng"})
     m["OD9"] = float(round(m["OD9"]))   # sketch mẫu ghi OD tại điểm đo làm tròn mm rồi mới nhân π
     m["C9"] = math.pi * m["OD9"]; m["C10"] = math.pi * m["big"]
     note("5 đo", f"ID landing bar {m['ID_lb']:.1f}; OD đỉnh {m['big']:.1f}; cao {H:.1f}; chéo {m['diag']:.1f}; lệch ngang {m['offset']:.1f}; chu vi đáy {m['C9']:.0f} (OD {m['OD9']:.0f})")
