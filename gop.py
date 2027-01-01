@@ -5,6 +5,7 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('n3','Nhà 3D','Vẽ mặt bằng 2D, dựng phối cảnh 3D','cong-cu/nha-3d.html'),
       ('cad','Vẽ CAD 2D','Vẽ sketch 2D kiểu CAD, mở và xuất DXF','cong-cu/ve-cad.html'),
       ('vt','Vật tư','Đọc chữ dập, tra Schedule, so với bản vẽ','cong-cu/vat-tu.html'),
+      ('kc','Kiểm kết cấu thép','Dầm, cột, mối hàn, bu lông, sơn','cong-cu/ket-cau.html'),
       ('nt','Nghiệm thu ống','Từng bước có ảnh, lấy dấu, phiếu đo','cong-cu/nghiem-thu.html'),
       ('tc','Tra tiêu chuẩn','Chữ dập, mác thép, mặt bích, nozzle','cong-cu/tra-cuu.html'),
       ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
@@ -49,6 +50,8 @@ html='''<!DOCTYPE html>
       <h2>Vẽ sketch kiểu CAD</h2><span>Vẽ CAD 2D 1.1 — đường, chữ nhật, tròn, cung, kích thước, chữ; sao chép, đối xứng, xoay, cắt xén, bo góc; vẽ theo số gõ vào (1500, 1500&lt;30, @200,100), bắt điểm, khoá vuông góc, ba kiểu nét; mở file DXF (kể cả bản khai triển từ công cụ tính toán) và xuất DXF, ảnh.</span><b class="go">Mở Vẽ CAD 2D →</b></button>
     <button class="cd" data-a="vt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11a5 5 0 0 1 0 10H4z"/><ellipse cx="4" cy="12" rx="2" ry="5"/><path d="M10 12l2 2 4-4"/></svg>
       <h2>Kiểm vật tư</h2><span>Vật tư 1.1 — đọc chữ dập trên ống, cap, mặt bích; đo chu vi và chiều dày ra Schedule; so với dòng vật tư trên bản vẽ: đúng, sai hay chờ xử lý; kiểm MTC và soát cả danh sách.</span><b class="go">Mở Vật tư →</b></button>
+    <button class="cd" data-a="kc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M5 20h14M12 4v16"/><path d="M15 12l2 2 4-4"/></svg>
+      <h2>Kiểm kết cấu thép</h2><span>Kiểm kết cấu thép 1.0 — 14 bước có ảnh mô phỏng 3D từ nhận thép tới lắp dựng; mức lỗi mối hàn; lỗ, lực căng, góc xoay bu lông; chấm chiều dày sơn, độ nghiêng cột; phiếu đo dầm, cột tự tính dung sai.</span><b class="go">Mở Kiểm kết cấu →</b></button>
     <button class="cd" data-a="nt"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18v14M6 20h26v10H6M32 13v24M40 13v24"/><path d="M14 10l3 3 7-7"/></svg>
       <h2>Nghiệm thu ống, mặt bích</h2><span>Nghiệm thu ống 1.1 — 13 bước có ảnh mô phỏng 3D từ kiểm ống tới thử áp; gá fit-up với 5 cách gông; phân biệt và kiểm ống, bích, coupling, nozzle; tính chiều dài cắt, chia lỗ bích; phiếu đo có hình, tự báo đạt hay không; dung sai, hỏi đáp.</span><b class="go">Mở Nghiệm thu ống →</b></button>
     <button class="cd" data-a="tc"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="6.5"/><path d="M24 11.5h.01M24 36.5h.01M11.5 24h.01M36.5 24h.01"/></svg>
