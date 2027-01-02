@@ -1,7 +1,7 @@
 // Bo cong cu QC xuong - luu san cac trang de mo duoc khi mat mang.
 // Cach hoat dong: thu lay ban moi tren mang trong 3 giay; mang cham hoac mat mang thi dung ngay ban da luu
 // (ban moi van duoc tai ngam va luu lai cho lan mo sau).
-const KHO = 'qcx-v32', CHO_MS = 3000;
+const KHO = 'qcx-v33', CHO_MS = 3000;
 const TRANG = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'font/be-vietnam-pro-400.woff2', 'font/be-vietnam-pro-600.woff2', 'cong-cu/tinh-toan.html', 'cong-cu/marking-pro.html', 'cong-cu/pdf-xuong.html', 'cong-cu/ve-cad.html', 'cong-cu/thep-3d.html', 'cong-cu/nha-3d.html', 'cong-cu/khoi-3d.html', 'cong-cu/vat-tu.html', 'cong-cu/bai-hoc.html', 'cong-cu/tra-cuu.html', 'cong-cu/nghiem-thu.html', 'cong-cu/ket-cau.html', 'cong-cu/dung-sai.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(KHO).then(c => Promise.all(TRANG.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== KHO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
