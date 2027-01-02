@@ -12,6 +12,11 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('kx','Bản vẽ khai triển','17 bài khai triển, xuất tờ A3 có bảng cung để lấy dấu','cong-cu/khai-trien.html'),
       ('pl','Phiếu lỗi','Khoanh lỗi trên ảnh, theo dõi tới khi đóng','cong-cu/phieu-loi.html'),
       ('ck','Cơ khí máy','21 bài: gia công lỗ, lắp ghép, ren, vòng bi, căn trục','cong-cu/co-khi.html'),
+      ('kh1','Kỹ thuật hàn','Kiểm thông số theo WPS, nhiệt lượng, nung trước, đọc ký hiệu, mã que, chứng chỉ thợ, co ngót.','cong-cu/ky-thuat-han.html'),
+      ('kh2','Đo kích thước','Hai đường chéo, cong, xoắn, phẳng, bán kính lốc, cao độ, bù nhiệt, cộng dồn dung sai.','cong-cu/do-kich-thuoc.html'),
+      ('kh3','Sơn','Cấp làm sạch, nhám, điểm sương, màng ướt, DFT, lượng sơn, giờ sơn lớp kế, lỗ kim, bám dính.','cong-cu/son.html'),
+      ('kh4','NDE','Chọn RT, UT, MT, PT; tỉ lệ kiểm, Ug, IQI, số phim, định vị lỗi UT, tỉ lệ sửa theo thợ.','cong-cu/nde.html'),
+      ('kh5','Đóng hàng','Packing list, shipping mark, xếp xe và container, trọng tâm, dây cẩu, chằng buộc, kê gỗ.','cong-cu/dong-hang.html'),
       ('dc','Dụng cụ đo QC','Tập đọc thước, chọn dụng cụ, sổ hiệu chuẩn','cong-cu/dung-cu-do.html'),
       ('kh','Kiểm mối hàn','Nhập số đo, báo ACCEPT hay không','cong-cu/kiem-moi-han.html'),
       ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
@@ -40,7 +45,7 @@ html='''<!DOCTYPE html>
   .foot{max-width:1100px;margin:22px auto 0;color:#a3adba;font-size:12.5px;text-align:center;line-height:1.6}
   @media (pointer:coarse){.tb{min-height:44px}}
 </style></head><body>
-<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 02/01/2027: Marking Pro 5.5 · Tính toán xưởng 5.0 · Bản vẽ khai triển 2.1 · Dụng cụ đo QC 1.0 · Cơ khí máy 1.0 · Phiếu lỗi 1.0 · Kiểm mối hàn 1.0">gộp 02/01</span>__TABS__</div>
+<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 02/01/2027: Kỹ thuật hàn, Đo kích thước, Sơn, NDE, Đóng hàng 1.0 · Marking Pro 5.5 · Tính toán xưởng 5.0 · Bản vẽ khai triển 2.1 · Dụng cụ đo QC 1.0 · Cơ khí máy 1.0 · Phiếu lỗi 1.0 · Kiểm mối hàn 1.0">gộp 02/01</span>__TABS__</div>
 <div id="stage"><div id="home">
   <h1>Bộ công cụ QC xưởng</h1><p class="sub">Chọn công cụ muốn dùng. Tất cả chạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu.</p>
   <div class="cards">
@@ -74,6 +79,16 @@ html='''<!DOCTYPE html>
       <h2>Phiếu lỗi</h2><span>Khoanh lỗi trên ảnh, theo dõi tới khi đóng.</span><b class="go">Mở Phiếu lỗi →</b></button>
     <button class="cd" data-a="ck"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
       <h2>Cơ khí máy</h2><span>21 bài: gia công lỗ, lắp ghép, ren, vòng bi, căn trục.</span><b class="go">Mở Cơ khí máy →</b></button>
+    <button class="cd" data-a="kh1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3l4 4-9 9-4-4z"/><path d="M6 12l-2 6M3 21h18"/></svg>
+      <h2>Kỹ thuật hàn</h2><span>Kiểm thông số theo WPS, nhiệt lượng, nung trước, đọc ký hiệu, mã que, chứng chỉ thợ, co ngót.</span><b class="go">Mở</b></button>
+    <button class="cd" data-a="kh2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v14M20 5v14M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg>
+      <h2>Đo kích thước</h2><span>Hai đường chéo, cong, xoắn, phẳng, bán kính lốc, cao độ, bù nhiệt, cộng dồn dung sai.</span><b class="go">Mở</b></button>
+    <button class="cd" data-a="kh3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h13v6H4zM17 7h3v5h-8v3"/><path d="M10 15h4v6h-4z"/></svg>
+      <h2>Sơn</h2><span>Cấp làm sạch, nhám, điểm sương, màng ướt, DFT, lượng sơn, giờ sơn lớp kế, lỗ kim, bám dính.</span><b class="go">Mở</b></button>
+    <button class="cd" data-a="kh4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17h18M5 17v-4h5v4M9 13l6-8"/><path d="M15 9a4 4 0 0 1 4 4M15 5a8 8 0 0 1 6 5"/></svg>
+      <h2>NDE</h2><span>Chọn RT, UT, MT, PT; tỉ lệ kiểm, Ug, IQI, số phim, định vị lỗi UT, tỉ lệ sửa theo thợ.</span><b class="go">Mở</b></button>
+    <button class="cd" data-a="kh5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/></svg>
+      <h2>Đóng hàng</h2><span>Packing list, shipping mark, xếp xe và container, trọng tâm, dây cẩu, chằng buộc, kê gỗ.</span><b class="go">Mở</b></button>
     <button class="cd" data-a="dc"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
       <h2>Dụng cụ đo QC</h2><span>Tập đọc thước, chọn dụng cụ, sổ hiệu chuẩn.</span><b class="go">Mở Dụng cụ đo QC →</b></button>
     <button class="cd" data-a="kh"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
