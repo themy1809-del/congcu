@@ -43,8 +43,12 @@ def load_pkl(path: str) -> dict:
         return None
     c_sec = col("Note6")
     if c_sec is None: c_sec = next((i for i, h in enumerate(hdr) if h.upper().startswith("SECTION")), None)
-    if c_sec is None: raise ValueError("Không thấy cột section (Note6 hoặc 'SECTION ...') trong file PKL/checklist")
-    c_code = col("Member No"); c_type = col("Type"); c_prof = col("Section"); c_mark = col("Ký hiệu", "Phase")
+    c_code = col("Member No"); c_type = col("Type"); c_prof = col("Section"); rieng = None
+    if c_sec is None or c_sec == c_prof and not any(r and c_sec < len(r) and re.match(r"\s*SECTION\s*\d", str(r[c_sec] or "").upper()) for r in rows[hdr_i + 1:]):      # checklist riêng của MỘT section: tên lấy từ tên file, rồi tên sheet
+        g_ = next((g_ for t_ in (re.sub(r"^[0-9a-f]{8}-", "", os.path.splitext(os.path.basename(path))[0]), ws.title) if (g_ := re.search(r"SEC(?:TION)?[\s_.\-]*(\d+[A-Z]?)(?![A-Z0-9])", t_.upper()))), None)
+        if not g_: raise ValueError("checklist không có cột section. Nếu file chỉ gồm một section thì đặt tên file có số section, ví dụ 'Section 22.xlsx'")
+        rieng = f"SECTION {g_.group(1)}"
+    c_mark = col("Ký hiệu", "Phase")
     c_w = col("Weight [kg]"); c_len = col("Length [mm]")
     def num(v):
         try: return float(v)
@@ -52,8 +56,9 @@ def load_pkl(path: str) -> dict:
     g = lambda r, c: (r[c] if c is not None and c < len(r) else None)
     out = defaultdict(list)
     for r in rows[hdr_i + 1:]:
-        if not r or not g(r, c_sec) or not g(r, c_code): continue
-        sec = " ".join(str(g(r, c_sec)).split()).upper()
+        if not r or not (rieng or g(r, c_sec)) or not g(r, c_code): continue
+        if rieng and not re.match(r"[0X]*[A-Z]{2,4}\d{3,5}$", str(g(r, c_code)).strip().upper()): continue
+        sec = rieng or " ".join(str(g(r, c_sec)).split()).upper()
         if not sec.startswith("SECTION"): continue
         code = str(g(r, c_code)).strip()
         out[sec].append({"code": code, "type": str(g(r, c_type) or ""), "prefix": re.sub(r"\d+$", "", code)[:3] if col("Ký hiệu") is None else str(g(r, c_mark) or "").strip(),
@@ -426,7 +431,7 @@ def them_mat_cat_ga(items, sec_docs, ga):
     if them: note("3 mặt cắt", f"lấy thêm mặt cắt vẽ chung trên tờ GA (có mã {', '.join(sorted(them))})")
     return D + [c] if them else D
 
-def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5, x_hint: float = None):
+def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5, x_hint: float = None, gan: float = None):
     """Cặp đường đứng (Part) đi qua cao độ y có khoảng cách ≈ OD/tỷ lệ → (xl, xr, scale). Không có OD: lấy min/max."""
     xs = sorted({round(x1, 4) for kind, x1, y1, x2, y2, col, *_ in ga["geo"].segs
                  if kind == "Part" and abs(x1 - x2) <= 2e-3 and min(y1, y2) <= y <= max(y1, y2) and abs(y2 - y1) >= min_len})
@@ -439,7 +444,8 @@ def ga_band(ga: dict, y: float, OD_mm: float = None, min_len: float = 0.5, x_hin
             for j in range(i + 1, len(xs)):
                 err = abs((xs[j] - xs[i]) - w)
                 if x_hint is not None and not (xs[i] - 0.3 <= x_hint <= xs[j] + 0.3): continue   # cặp mép vỏ phải chứa đầu mũi tên của nhãn
-                if err < w * 0.01 and (best is None or err < best[0]): best = (err, xs[i], xs[j], sc)
+                xa = round(abs((xs[i] + xs[j]) / 2 - gan), 1) if gan is not None else 0      # hai ống cùng OD đứng cạnh nhau: lấy ống nhãn chỉ vào, không lấy ống gặp trước
+                if err < w * 0.01 and (best is None or (round(err * sc / 3), xa, err) < best[4]): best = (err, xs[i], xs[j], sc, (round(err * sc / 3), xa, err))
         if best: break
     return (best[1], best[2], best[3]) if best else (xs[0], xs[-1], None)
 
@@ -687,7 +693,8 @@ def _build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print) -> Section
         dem = Counter({k_: sum(1 for w in rong if abs(w * k_ - lbo) <= 2) for k_ in (250, 200, 160, 150, 125, 100, 80, 75, 60, 50, 40, 25, 20, 10)}).most_common(2)
         if dem[0][1] >= 4 and dem[0][1] >= 2 * dem[1][1]: ga["scale"] = dem[0][0]; note("2 GA", f"tỷ lệ hình GA suy ra 1:{dem[0][0]} ({dem[0][1]} đường vòng rộng đúng OD landing bar {lbo:.0f})")
     # tìm scale sao cho có cụm đường ngang dài ≈ OD/scale gần nhãn vành đầu
-    band = ga_band(ga, rings[0].label_y, OD, x_hint=rings[0].label_x if ga.get("by_tip") else None)
+    gan_ = next((ga["tips"][(n_, a_, b_)][0] for n_, a_, b_, y_, x_ in ga.get("labels", []) if (y_, x_) == (rings[0].label_y, rings[0].label_x) and (n_, a_, b_) in (ga.get("tips") or {})), rings[0].label_x)
+    band = ga_band(ga, rings[0].label_y, OD, x_hint=rings[0].label_x if ga.get("by_tip") else None, gan=gan_)
     if ga.get("giathuyet") and not (band and band[2]):      # chỗ nhãn bị lỗ nhánh cắt mất một mép vỏ: thử các cao độ khác trên thân
         for y_ in [q.label_y + d_ for q in rings for d_ in (0, -3, 3, -5, 5)]:
             band = ga_band(ga, y_, OD, x_hint=rings[0].label_x)
@@ -1023,6 +1030,13 @@ def analyze_appendages(model, log=print):
     el = [e for e in el if not any(q["axis"] == e["axis"] and q["c0"] - 1500 < e["offset"] < q["c1"] + 1500 and e["reach"] <= q["reach"] + 5 for q in el_nhanh)] + el_nhanh
     if model.co_ao_2:      # ống nối tiếp ở miệng cổ áo thuộc section khác: không đo ở đây
         for q in el_nhanh: el = [e for e in el if e.get("nhanh") or e["axis"] != q["axis"] or e["reach"] <= q["reach"] + 30]
+    from . import flash as _fl
+    fl = model.flash = _fl.tim(model)
+    if fl:      # bell đo theo mẫu riêng: không đo lại như nozzle/gối thường
+        for r in model.rings: r.apps = [a for a in r.apps if a["axis"] != fl["ax"] or abs(a["offset"]) > fl["od"]]
+        el = [e for e in el if abs(e["body_w"] - fl["od"]) > 5]
+        if fl["ga"]: fronts[:] = [f for f in fronts if f.get("hc") is None or abs(f["hc"] - fl["ga"][1]) > 20] + [{"hc": fl["ga"][1], "x0": fl["ga"][0], "angle": fl["goc"], "body_w": fl["od"]}]
+        note("5 đo", f"FLASH BELL {fl['ma']}: OD {fl['od']:g}, hướng {fl['goc']}°, tim ống → mặt vành {fl['mat']:g}, nozzle đọc được {len(fl['nz'])}, chưa đọc được {len(fl['thieu'])}")
     model.app_elev = sorted(el, key=lambda e: (e["axis"], e["height"]))
     model.ga_mirror = mirror
     n_plan = sum(len(r.apps) for r in model.rings)
@@ -1356,6 +1370,11 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         X1, Y1 = gx1 * S, gy1 * S; X2, Y2 = gx2 * S, gy2 * S
         if min(X1, X2) < xl_ga - lbm - extL or max(X1, X2) > xr_ga + lbm + extR or min(Y1, Y2) < yb - 60 or max(Y1, Y2) > yt + 5: continue
         sk.line(T(gx1, gy1), T(gx2, gy2), "SKETCH-QC", col if col not in (0, 256) else 256)
+    for kind, ax_, ay_, r_, a0_, a1_, full_, t_ in model.ga['geo'].arcs:      # cung và vòng tròn nguyên trên GA cũng là nét cấu kiện
+        if t_ in model.bo_ga: continue
+        Q = [(ax_ + r_, ay_), (ax_ - r_, ay_), (ax_, ay_ + r_), (ax_, ay_ - r_)] if full_ else [(ax_ + r_ * math.cos(math.radians(a0_ + k_ * ((a1_ - a0_) % 360) / 8)), ay_ + r_ * math.sin(math.radians(a0_ + k_ * ((a1_ - a0_) % 360) / 8))) for k_ in range(9)]
+        if any(x_ * S < xl_ga - lbm - extL or x_ * S > xr_ga + lbm + extR or y_ * S < yb - 60 or y_ * S > yt + 5 for x_, y_ in Q): continue
+        sk.circle(T(ax_, ay_), r_ * S) if full_ else sk.arc(T(ax_, ay_), r_ * S, a0_, a1_)
     xl, xr = ex0, ex0 + (xr_ga - xl_ga); y0, y2 = ey0, ey0 + H
     cx = (xl + xr) / 2
     n_el = 1   # GA chỉ có 1 hướng nhìn → gom 1 hình chiếu đứng, nhãn gộp 2 góc (hình B trước đây chỉ là bản chép của hình A)
@@ -1441,6 +1460,10 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         from . import side as _side
         oxB = xr + extR + 2600 + model.side["pot"]["reach"] + 6500; eB = _side.draw(sk, model.side, model, oxB, y0, nm_next, app_rows); model.side_fig = (oxB - eB[0], y0 - 1400, oxB + eB[1], y0 + H + 900)
     if ca: model.fig_b = _coao.ve_hinh_b(sk, ca, model, xr + 6500 + max(r_.r.get("lb_out", 0) for r_ in model.rings) + (elev_ext[1] if elev_ext else 0), y0)
+    fl = getattr(model, "flash", None); fl_figs = []; nE = nA[0]
+    if fl:
+        from . import flash as _fl
+        fl_figs = _fl.ve(sk, fl, model, Cl_x + (len(app_figs) + 1) * (OD + gap + 3000) + R, nm_next, app_rows)
     # ---------- 3. PLUMB / LEVEL riêng
     def circ_fig(c, title, pts, sub):
         sk.arc(c, R, 45, 135, color=1); sk.arc(c, R, 135, 270, color=6); sk.arc(c, R, 270, 45, color=4)
@@ -1466,6 +1489,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     if getattr(model, "side", None):
         fh = model.side.get("front_h"); v_ = model.side["pot_h"]
         ev.append({"name": "Cao tim bình/nozzle 0°/180°", "value": round(v_, 1), "source": f"hình cạnh {model.side['title'][1]}", "check": "GA chính (nhìn chính diện)", "check_value": round(fh, 1) if fh is not None else None, "ok": abs(fh - v_) <= 5 if fh is not None else None, "note": ""})
+    if fl:
+        ev += _fl.bang_chung(fl, model); model.warnings = [w for w in model.warnings if not (w.startswith("Có chi tiết ngoài vỏ") and {norm_code(str(o["code"])) for o in model.others} <= {fl["ma"]}) and not (w.startswith("Vành giữa có nozzle/gối") and not any(r_.apps for r_ in model.rings[1:-1]))]
+        model.warnings.append(f"Flash bell {fl['ma']} đo theo một mẫu đã chốt; QC duyệt lần đầu cho loại này")
     for r_ in model.rings:
         h_ = getattr(r_, "ho", None)
         if h_: ev.append({"name": f"Vành hở (mặt cắt {r_.view_num})", "value": f"{h_['a0']:.1f}°~{h_['a1']:.1f}°", "source": "tấm khép " + h_["ma"], "check": "checklist của section", "check_value": "không có", "ok": False, "note": "đường kính và chu vi qua khe hở chỉ đo được sau khi lắp tấm khép"})
@@ -1544,12 +1570,13 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     px_b = px_t = 0; mg = 1600 * max(1.0, s / 50)      # mặt cắt tỷ lệ lớn hơn 1:50 thì ô mark to hơn → nới lề trang
     figs = [(f"{model.name} - MAT CAT BOTTOM ({rb.view_num}) - ID LANDING BAR A1~A4", Cb[0] - R - mg, -R - 2100, Cb[0] + R + mg, R + mg * 0.6),
             (f"{model.name} - MAT CAT TOP ({rt.view_num}) - OD A5~A8", Ct[0] - R - mg, -R - 2100, Ct[0] + R + mg, R + mg * 0.6),
-            (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nA[0]-1}" if nA[0] > 19 else ""), xl - 2600 - elev_ext[0], y0 - (1500 if ca else 1300), ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
+            (f"{model.name} - HINH CHIEU DUNG - A11~A18" + (f"~A{nE-1}" if nE > 19 else ""), xl - 2600 - elev_ext[0], y0 - (1500 if ca else 1300), ex_r + 2600 + (elev_ext[1] if n_el == 1 else 0), y2 + 1300),
             (f"{model.name} - PLUMB / LEVEL", Cp[0] - R - 1100, -R - 1600, Cl[0] + R + 1100, R + 1500)]
     if ca: figs.insert(3, (f"{model.name} - ELEVATION B - BRANCH MOUTH", *model.fig_b))
     if getattr(model, "side", None): figs.insert(3, (f"{model.name} - HINH CHIEU DUNG B (NHIN CANH) - CAO DO", *model.side_fig))
     for ring, C, ext, exv in app_figs:
         figs.insert(2, (f"{model.name} - MAT CAT NOZZLE-GOI VANH {ring.view_num} - A19+", C[0] - R - ext - 300, -R - exv - 600, C[0] + R + ext + 300, R + exv + 100))
+    figs[3 + len(app_figs):3 + len(app_figs)] = fl_figs
     from .nozzle import trai_phang
     ten_c = {g_.group(1): r_[0] for r_ in app_rows if (g_ := re.match(r"([A-Z]\d+[A-Z]?): cung", str(r_[1])))}
     for ax_, *h_ in trai_phang(sk, model, max(f_[3] for f_ in figs) + 4000, -R, ten_c): figs.insert(2 + len(app_figs), (f"{model.name} - NOZZLES AT {ax_}° DEVELOPED VIEW - ARC ON SHELL OD", *h_))

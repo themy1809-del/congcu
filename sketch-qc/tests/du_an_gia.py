@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Dự án GIẢ (số tự đặt, không lấy từ dự án nào) để thử app: python tests/du_an_gia.py <thư mục>"""
 import json, math, os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")]
 
 def tao(d):
     import openpyxl
@@ -9,7 +9,10 @@ def tao(d):
     from sketchqc.core import ang_pt
     ra = os.path.join(d, "ket_qua"); os.makedirs(ra, exist_ok=True); wb = openpyxl.Workbook(); ws = wb.active; ws.title = "PKL"
     ws.append(["Member No", "Type", "Section", "Phase", "Weight [kg]", "Length [mm]", "Note6"])
-    for s in range(1, 13):
+    import tekla_gia
+    for r in tekla_gia.dong_checklist(): ws.append(r)
+    tekla_gia.tao(os.path.join(d, "ban_ve"))      # GA, mặt cắt, tờ flash bell giả: SECTION 3, 4 dựng được từ đầu
+    for s in [1, 2, *range(5, 13)]:
         for i in range(3): ws.append([f"TED{9000 + s * 10 + i}", "TẤM", "PL12X1500", "TED", 900, 4200, f"SECTION {s}"])
     pkl = os.path.join(d, "checklist_gia.xlsx"); wb.save(pkl)
     for sec, D, H, loi in (("SECTION 1", 4000, 3000, False), ("SECTION 2", 3600, 2500, True)):

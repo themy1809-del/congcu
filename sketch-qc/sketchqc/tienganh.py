@@ -2,6 +2,9 @@
 Dịch theo cụm, cụm dài trước; còn sót chữ có dấu thì con_viet() báo."""
 import re
 CUM = [
+ (r"Flash bell (\S+) đo theo một mẫu đã chốt; QC duyệt lần đầu cho loại này", r"Flash bell \1 measured with one approved template; QC to approve first use"),
+ (r"(Flash bell \S+): tim ống → mặt vành", r"\1: duct CL → ring face"), (r"(Flash bell \S+): cao tim", r"\1: CL height"), (r"(Flash bell \S+): tim ống → mút", r"\1: duct CL → tip"), (r"(Flash bell \S+): mặt vành → mút", r"\1: ring face → tip"), (r"(Flash bell \S+): tờ chi tiết chưa nạp", r"\1: detail sheet not loaded"),
+ (r"(Nozzle \S+) trên bell", r"\1 on bell"), (r"Nozzle trên bell chưa đọc được", "Nozzles on bell not readable"), (r"tất cả", "all"),
  (r"Nozzle có nhãn trên mặt cắt nhưng app chưa tìm ra hình: (.*?) — QC đo bổ sung", r"Nozzles labelled on section but not located by app: \1 — QC to measure"),
  (r"Nozzle chưa đọc được cao độ trên GA: (.*?) — QC đo cao bổ sung", r"Nozzle elevations not readable on GA: \1 — QC to measure height"),
  (r"Checklist không có chiều cao tấm → chiều dài section lấy theo đường vòng trên GA, QC đối chiếu", "Checklist has no plate heights → section length taken from GA ring lines, QC to verify"),

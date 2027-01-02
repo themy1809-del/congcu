@@ -13,7 +13,7 @@ static class TuThu
         try
         {
             Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown; Directory.CreateDirectory(anh); var trong = new MainWindow(new Kho()); trong.Show(); await Task.Delay(1500); Chup(trong, anh, "1_mo_dau"); trong.Close();
-            var d = new DuAn { Ten = "Du an thu", Pkl = pkl, KetQua = ketQua }; var k = new Kho { Ds = { d }, Cuoi = d.Ten }; var w = new MainWindow(k); w.Show();
+            var d = new DuAn { Ten = "Du an thu", Pkl = pkl, KetQua = ketQua, Ga = Path.Combine(Path.GetDirectoryName(pkl)!, "ban_ve", "GA_gia.dxf"), MatCat = { Path.Combine(Path.GetDirectoryName(pkl)!, "ban_ve", "MAT_CAT_gia.dxf"), Path.Combine(Path.GetDirectoryName(pkl)!, "ban_ve", "FLASH_BELL_gia.dxf") } }; var k = new Kho { Ds = { d }, Cuoi = d.Ten }; var w = new MainWindow(k); w.Show();
             var ds = (ListBox)w.FindName("dsSection"); await Cho(() => ds.Items.Count > 0, "danh sách section"); Chup(w, anh, "2_danh_sach");
             ds.SelectedItem = ds.Items.Cast<DongSection>().First(x => x.Ten == "SECTION 1"); var diem = (ListBox)w.FindName("dsDiem"); await Cho(() => diem.Items.Count > 0, "sketch"); await Task.Delay(600); Chup(w, anh, "3_xem");
             string[] Ten() => diem.Items.Cast<DongDiem>().Select(x => x.Ten).ToArray(); int n = Ten().Length; var ban = (Ban)w.FindName("ban");
@@ -23,6 +23,13 @@ static class TuThu
             ban.DoThem("thang"); var P = ban.DiemBat.Where(p => { var m = ban.ManHinh(p); return m.X > 60 && m.Y > 60 && m.X < ban.ActualWidth - 60 && m.Y < ban.ActualHeight - 60; }).OrderBy(p => p.X + p.Y).ToList(); Dung(P.Count > 1, "có điểm để bắt");
             ban.Bam(ban.ManHinh(P[0])); ban.Bam(ban.ManHinh(P[^1])); await Task.Delay(200); Chup(w, anh, "6_dang_do"); ban.Bam(new((ban.ManHinh(P[0]).X + ban.ManHinh(P[^1]).X) / 2, (ban.ManHinh(P[0]).Y + ban.ManHinh(P[^1]).Y) / 2));
             await Cho(() => Ten().Length == n + 1, "đo thêm"); await Task.Delay(300); Chup(w, anh, "7_do_them"); double that = (P[0] - P[^1]).Length; var moi = diem.Items.Cast<DongDiem>().First(x => x.Ten == "A23"); Dung(moi.So == Math.Floor(that + 0.5).ToString("0"), $"số đo thêm {moi.So} đúng {that}");
+            var nut = (Button)w.FindName("nutDung");      // dựng thật từ bản vẽ: section 3 thân ống, section 4 có flash bell
+            foreach (var (ten, diemCuoi, so) in new[] { ("SECTION 3", "A11", "3000"), ("SECTION 4", "A27", "4602") })
+            {
+                ds.SelectedItem = ds.Items.Cast<DongSection>().First(x => x.Ten == ten); await Task.Delay(300); Dung(nut.IsEnabled, "nút dựng bật"); nut.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                await Cho(() => ds.Items.Cast<DongSection>().First(x => x.Ten == ten) is { Tt: "dat" or "soat" or "dung" } && nut.IsEnabled, "dựng " + ten); var q = ds.Items.Cast<DongSection>().First(x => x.Ten == ten); Dung(q.Tt == "dat", $"{ten} phải đạt: {q.Tt} {q.Loi}");
+                await Cho(() => diem.Items.Cast<DongDiem>().Any(x => x.Ten == diemCuoi), "hiện " + ten); await Task.Delay(600); Dung(diem.Items.Cast<DongDiem>().First(x => x.Ten == diemCuoi).So == so, $"{ten} {diemCuoi} = {so}"); Chup(w, anh, "dung_" + ten.Replace(' ', '_'));
+            }
             ((RadioButton)w.FindName("tabKiem")).IsChecked = true; await Task.Delay(200); Chup(w, anh, "8_kiem_cheo");
             var h = new DuAnWindow(d, false, Array.Empty<string>()) { WindowStartupLocation = WindowStartupLocation.CenterScreen }; h.Show(); await Task.Delay(300); Chup(h, anh, "9_du_an"); h.Close(); w.Close();
             File.WriteAllText(Path.Combine(anh, "ket_qua.txt"), "DAT"); Environment.Exit(0);

@@ -270,6 +270,34 @@ def test_may_tinh_ngam():
     finally: sys.stdout = cu
     L = [json.loads(x) for x in ra.getvalue().splitlines()]; assert L[0]["id"] == 1 and L[0]["ok"] and [q["ok"] for q in L if "id" in q][1:] == [False] * 3 and "checklist" in L[1]["loi"]
 
+def test_dung_tu_ban_ve_tekla_gia():
+    """GA + mặt cắt + tờ chi tiết giả → dựng trọn hai section, mọi số phải đúng đáp số đặt trước; GA có hai ống cạnh nhau không được lấy nhầm"""
+    import tempfile, shutil, os, sys, json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import du_an_gia, tekla_gia as G
+    from sketchqc import core
+    import ezdxf
+    d = tempfile.mkdtemp(); pkl, ra = du_an_gia.tao(d); p = core.load_pkl(pkl); im = lambda s: None; bv = lambda x: os.path.join(d, "ban_ve", x)
+    ga = core.ga_cached(bv("GA_gia.dxf"), os.path.join(d, "nho"), log=im); docs = [ezdxf.readfile(bv(x)) for x in ("MAT_CAT_gia.dxf", "FLASH_BELL_gia.dxf")]
+    for k, v in G.DAP.items():
+        q = core.run_section(k, p, docs, lambda: ga, ra, log=im); S = {r[0]: r[2] for r in q["rows"]}; assert q["verified"] and (q["H"], q["OD_top"], q["ID_bot_lb"]) == (v["H"], v["OD"], v["ID"]), (k, q["evidence"])
+        assert {S[f"A{i}"] for i in (1, 2, 3, 4)} == {v["ID"]} and {S[f"A{i}"] for i in (5, 6, 7, 8)} == {v["OD"]} and {S[f"A{i}"] for i in (11, 12, 13, 14)} == {v["H"]}
+    B = G.BELL; R = {r[1]: r[2] for r in q["rows"] if r[0][0] == "A" and int(r[0][1:]) > 18}; co = lambda *t: next(v for k_, v in R.items() if all(x in k_ for x in t))
+    for n, x, g in B["nz"]: assert co(f"Nozzle {n} ", f"góc bell {g}°") == x
+    assert co("Cao tim") == B["cao"] and co("tim ống → mút") == B["mat"] + B["khe"] + B["L"] and co("→ mút chỏm") and co("mép phía 0°") == co("mép phía 180°") == B["mat"] and co("OD thân bell") == B["od"]
+    q = core.run_section("SECTION 4", p, docs[:1], lambda: ga, ra, log=im); assert not q["verified"] and any("tờ chi tiết" in e["name"] and e["ok"] is False for e in q["evidence"])      # thiếu tờ chi tiết: không đoán nozzle
+    shutil.rmtree(d)
+
+def test_checklist_rieng_mot_section():
+    """checklist chỉ có một section, không có cột section → tên lấy từ tên file; tên file không có số thì báo cách đặt lại"""
+    import tempfile, os, openpyxl
+    from sketchqc import core
+    d = tempfile.mkdtemp(); w = openpyxl.Workbook(); s = w.active; s.title = "Sheet"; s.append(["Member No", "Type", "Section", "Length [mm]", "Weight [kg]"])
+    for i in (1, 2): s.append([f"TED900{i}", "TED", "PL12X1500", 4000, 500])
+    w.save(d + "/sec_7.xlsx"); w.save(d + "/danh muc.xlsx"); p = core.load_pkl(d + "/sec_7.xlsx"); assert list(p) == ["SECTION 7"] and len(p["SECTION 7"]) == 2
+    try: core.load_pkl(d + "/danh muc.xlsx"); raise AssertionError("phải báo thiếu tên section")
+    except ValueError as e: assert "tên file" in str(e)
+
 def test_tam_khep_va_co_ao_2_nua():
     """tấm nằm trên mặt vỏ → tấm khép, đo dây cung hai mép; hai nửa vươn ra khỏi thân và khớp GA → cổ áo; GA không khớp → không nhận"""
     import math

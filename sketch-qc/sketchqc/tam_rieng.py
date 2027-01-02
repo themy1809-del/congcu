@@ -77,5 +77,5 @@ def ve_khep(sk, r, C, ten_moi, rows):
     for h in getattr(r, "khep", []):
         nm = ten_moi(); p1, p2 = core.ang_pt(C, R, h["a0"]), core.ang_pt(C, R, h["a1"]); L = math.dist(p1, p2); g = (h["a0"] + h["rong"] / 2) % 360; u = ((p2[0] - p1[0]) / L, (p2[1] - p1[1]) / L); v = core.ang_pt((0, 0), 1, g)
         q = lambda f, w: (p1[0] + u[0] * L * f - v[0] * w, p1[1] + u[1] * L * f - v[1] * w)
-        sk.dim_al(p1, p2, q(0.5, 0), nm, q(0.72, 0)); sk.label(q(0.72, 330), nm); m = core.ang_pt(C, R * math.cos(math.radians(h["rong"] / 2)) - 750, g); sk.text(m, h["ten"], 110)
+        sk.dim_al(p1, p2, q(0.5, 0), nm, q(0.72, 0)); sk.label(q(0.72, 330), nm); m = core.ang_pt(C, R * math.cos(math.radians(h["rong"] / 2)) - 750, g); m = (m[0], m[1] + 420); sk.text(m, h["ten"] if len(set(h["ten"].replace("TED", "").split("~"))) > 1 else h["ten"].split("~")[0], 110)
         rows.append([nm, f"Dây cung tấm khép {h['ten']} tại OD vỏ (giữa hai mép đứng ngoài cùng), mép {h['a0']:.1f}° → {h['a1']:.1f}°, mặt cắt {r.view_num}", round(L, 1)])
