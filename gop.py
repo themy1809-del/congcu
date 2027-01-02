@@ -9,7 +9,7 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('ds','Dung sai & tiêu chuẩn','Nhập số đo, báo đạt hay không','cong-cu/dung-sai.html'),
       ('nt','Nghiệm thu ống','Từng bước có ảnh, lấy dấu, phiếu đo','cong-cu/nghiem-thu.html'),
       ('tc','Tra tiêu chuẩn','Chữ dập, mác thép, mặt bích, nozzle','cong-cu/tra-cuu.html'),
-      ('kx','Bản vẽ khai triển','Xuất tờ A3 có bảng cung để lấy dấu','cong-cu/khai-trien.html'),
+      ('kx','Bản vẽ khai triển','15 bài khai triển, xuất tờ A3 có bảng cung để lấy dấu','cong-cu/khai-trien.html'),
       ('kh','Kiểm mối hàn','Nhập số đo, báo ACCEPT hay không','cong-cu/kiem-moi-han.html'),
       ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
       ('pdf','PDF xưởng','Gộp, tách, sắp trang, đóng dấu PDF','cong-cu/pdf-xuong.html'),
