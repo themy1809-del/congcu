@@ -169,7 +169,7 @@ def ve(sk, k, model, X, ten_moi, rows):
         rows.append([n, f"Flash bell {ma}: tim ống → mặt vành tăng cứng, mép phía {phia}° (hai số bằng nhau thì bell vuông góc thân ống)", round(k["mat"], 1)])
     n = ten_moi(); q = vuon + 450; sk.dim_lin(P(vuon - 100, -rb), P(vuon - 100, rb), P(q, 0), 90 if ngang else 0, n); sk.label(P(q + 250, 500), n); rows.append([n, f"Flash bell {ma}: OD thân bell (PD{k['od']:g}x{k['day']:g})", k["od"]])
     lo = max(r.r.get("lb_out", 0), R) + 1100; sk.text((C[0], -lo - 400), f"SECTION {r.view_num}-{r.view_num} - FLASH BELL {ma} AT {k['goc']}° - SCALE 1:1", 200, 1)
-    x0, x1 = (C[0] - max(vuon + 900 if ax == "-x" else lo, 3900), C[0] + max(vuon + 900 if ax == "+x" else lo, 3900)); figs.append((f"{model.name} - FLASH BELL {ma} - SECTION {r.view_num}", x0, -max(lo, vuon if ax == "-y" else 0) - 800, x1, max(lo, vuon + 900 if ax == "+y" else 0) + 300)); X = x1 + 3000
+    x0, x1 = (C[0] - max(vuon + 900 if ax == "-x" else lo, 3900), C[0] + max(vuon + 900 if ax == "+x" else lo, 3900)); figs.append((f"{model.name} - FLASH BELL SECTION ({r.view_num}) - {ma}", x0, -max(lo, vuon if ax == "-y" else 0) - 800, x1, max(lo, vuon + 900 if ax == "+y" else 0) + 300)); X = x1 + 3000
     c = k["ct"]
     if not c: return figs
     dai = c["ghi_dai"] or c["dai"]; mut = c["ghi_mut"] or k["mut"]; M = (X + dai + 1500, 0.0); T = lambda x, y: (M[0] + c["sg"] * -1 * (x - c["mat"]), M[1] + (y - c["yc"])) if c["sg"] > 0 else (M[0] + x - c["mat"], M[1] + y - c["yc"])      # chỏm luôn ở bên trái
@@ -208,4 +208,4 @@ def ve(sk, k, model, X, ten_moi, rows):
     if mut == int(mut): sk.ghi[n] = int(mut)
     sk.dim_lin((M[0] - dai, M[1]), (xt, rb + 900), (xt, yb), 0, n); sk.label((xt + 330, yb), n); rows.append([n, f"Flash bell {ma}: tim ống → mút chỏm", mut])
     day = rb + 750 + 420 * max(bac[-1], 1) + 500; sk.text((M[0] - dai / 2 + k["mat"] / 2, -day - 100), f"FLASH BELL {ma} - LONGITUDINAL SECTION {c['ten'] or ''} - NOZZLES FROM STIFFENER RING FACE", 140, 1)
-    g_ = (M[0] - dai / 2 + k["mat"] / 2); figs.append((f"{model.name} - FLASH BELL {ma} - NOZZLES", min(M[0] - dai - 700, g_ - 4200), -day - 500, max(xt + 900, g_ + 4200), yb + 500)); return figs
+    g_ = (M[0] - dai / 2 + k["mat"] / 2); figs.append((f"{model.name} - FLASH BELL NOZZLES - {ma}", min(M[0] - dai - 700, g_ - 4200), -day - 500, max(xt + 900, g_ + 4200), yb + 500)); return figs
