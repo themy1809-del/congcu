@@ -1,0 +1,9 @@
+<Window x:Class="SketchQC.DuAnWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bản vẽ nạp của dự án" Width="640" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13" Foreground="{StaticResource Muc}" Background="{StaticResource Nen}" ShowInTaskbar="False">
+  <StackPanel Margin="24,20">
+    <TextBlock Text="Tên dự án"/><TextBox x:Name="oTen" Margin="0,4,0,14"/>
+    <StackPanel x:Name="pO"/>
+    <TextBlock x:Name="tLoi" Foreground="{StaticResource Dung}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0"><Button Content="Thôi" IsCancel="True" Padding="18,7"/><Button Content="Lưu dự án" Style="{StaticResource NutChinh}" IsDefault="True" Padding="18,7" Margin="8,0,0,0" Click="Luu"/></StackPanel>
+  </StackPanel>
+</Window>

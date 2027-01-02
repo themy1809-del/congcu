@@ -110,6 +110,8 @@ def _span(e):
 
 def pdf(doc, path, shs):
     """PDF A3 ngang, mỗi tờ một trang, toàn bộ màu đen"""
+    import json, os
+    json.dump([{**s, "box": list(s["box"])} for s in shs], open(os.path.splitext(path)[0] + ".to.json", "w", encoding="utf-8"), ensure_ascii=False)      # danh sách tờ, để giao diện xem và sửa
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
     from ezdxf.addons.drawing import Frontend, RenderContext, config

@@ -10,7 +10,9 @@ from .core import ang_pt, ac_xy, norm_code
 CACH_MIENG = 100.0   # mm – chỗ quấn thước chu vi, tính từ miệng nhánh vào
 
 def _day(model, ma):
-    """bề dày ống nhánh từ profile PD<OD>X<dày>"""
+    """bề dày ống nhánh từ profile PD<OD>X<dày>; cổ áo 2 nửa: bề dày tấm"""
+    c2 = getattr(model, "co_ao_2", None)
+    if c2 and c2["ten"] == ma: return c2["day"]
     for it in model.items:
         g = re.fullmatch(r"PD(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)", str(it.get("profile") or "").upper().replace(" ", ""))
         if g and norm_code(str(it["code"])) == ma: return float(g.group(2))
@@ -38,7 +40,7 @@ def _nhin_len(model):
 
 def tim(model):
     """→ dict số đo nhánh, hoặc None khi section không phải cổ áo / chưa đủ dữ liệu (khi đó giữ cách đo nozzle thường)"""
-    c = [(r, a) for r in model.rings for a in r.apps if a.get("nhanh") and a["body_w"] >= 0.45 * model.OD_top]
+    c = [(r, a) for r in model.rings for a in r.apps if a.get("nhanh") and a["body_w"] >= (0.3 if "~" in str(a["nhanh"]) else 0.45) * model.OD_top]
     if len(c) != 1: return None
     r, a = c[0]; h = [q[3] for q in model.nhanh if q[0] == a["nhanh"] and q[3] is not None]; t = _day(model, a["nhanh"]); lb = _day_landing_bar(model); len_ = _nhin_len(model)
     if len(h) != 1 or not t or not lb or len_ is None or abs(a["offset"]) >= 1: return None
@@ -98,17 +100,17 @@ def _phia(k, goc):
     """dấu của trục c trên mặt cắt ứng với phía `goc`°"""
     ux, uy = ang_pt((0, 0), 1, goc); cx, cy = ac_xy(k["a"]["axis"], 0, 1); return 1 if ux * cx + uy * cy > 0 else -1
 
-def ve_mat_bang(sk, k, C, R, vuong=None, dat=None):
+def ve_mat_bang(sk, k, C, R, nhan=None):
     """trên mặt cắt qua nhánh"""
     ax = k["a"]["axis"]; n = k["ten"]; L, w, t = k["L"], k["od"], k["t"]; ngang = ax in ("+x", "-x")
     P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1]); xa = P(-k["ri"], 0)
-    lech = 0
+    nhan = nhan or sk.label
     for i, p in enumerate((k["trai"], k["phai"])):
         s = _phia(k, p); e = max(R, w / 2) + 650
-        sk.dim_lin(C, P(L, s * w / 2), P(L / 2, s * e), 0 if ngang else 90, n[4 + i]); sk.label(P(L / 2 - 600, s * (e + 230)), n[4 + i])
+        sk.dim_lin(C, P(L, s * w / 2), P(L / 2, s * e), 0 if ngang else 90, n[4 + i]); nhan(P(L / 2 - 600, s * (e + 230)), n[4 + i])
         q = P(L, s * (w / 2 - t)); f = 0.40; tp = (q[0] + (xa[0] - q[0]) * f, q[1] + (xa[1] - q[1]) * f)
-        sk.dim_al(q, xa, xa, n[6 + i], tp); u = P(L + (-k["ri"] - L) * f, s * ((w / 2 - t) * (1 - f) + 330)); sk.label(u, n[6 + i])
-    tp = P(L + (-k["ri"] - L) * 0.72, 0); sk.dim_al(P(L, 0), xa, xa, n[8], tp); sk.label(P(L + (-k["ri"] - L) * 0.72, 290), n[8])
+        sk.dim_al(q, xa, xa, n[6 + i], tp); u = P(L + (-k["ri"] - L) * f, s * ((w / 2 - t) * (1 - f) + 330)); nhan(u, n[6 + i])
+    tp = P(L + (-k["ri"] - L) * 0.72, 0); sk.dim_al(P(L, 0), xa, xa, n[8], tp); nhan(P(L + (-k["ri"] - L) * 0.72, 290), n[8])
     return max(0, max(R, w / 2) + 900 - R)
 
 def ve_chu_vi(sk, k, vcx, vr, y0, sgn, reach):

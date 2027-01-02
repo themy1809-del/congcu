@@ -300,6 +300,16 @@ def cut_marks(doc, inserts) -> list:
     for e in inserts:
         if not e.dxf.name.startswith("SectionMark"): continue
         g = walk_view(doc, [e]); T = [t for t in g.texts if re.fullmatch(r"[A-Z0-9]{1,4}", t[4].strip().upper())]
+        if len(T) == 1:      # ký hiệu cắt chỉ vẽ một đầu: hai cạnh vuông góc, cạnh có mũi tên là hướng nhìn
+            D_ = Counter((round(x_, 2), round(y_, 2)) for q in g.segs for x_, y_ in ((q[1], q[2]), (q[3], q[4]))); dau = [p for p, n in D_.items() if n >= 3]
+            if len(dau) != 1: continue
+            dai = [((round(q[1], 2), round(q[2], 2)), (round(q[3], 2), round(q[4], 2))) for q in g.segs if math.hypot(q[3] - q[1], q[4] - q[2]) > 2]
+            mt = [q if q[1] == dau[0] else q[::-1] for q in dai if dau[0] in q]
+            if len(mt) != 1: continue
+            goc_, L_ = mt[0][0], math.dist(*mt[0]); canh = [q if q[0] == goc_ else q[::-1] for q in dai if goc_ in q and dau[0] not in q]
+            u_ = ((dau[0][0] - goc_[0]) / L_, (dau[0][1] - goc_[1]) / L_)
+            if len(canh) != 1 or abs((canh[0][1][0] - goc_[0]) * u_[0] + (canh[0][1][1] - goc_[1]) * u_[1]) > 0.05: continue
+            out.append((T[0][4].strip(), goc_, canh[0][1], tuple(float(round(v)) for v in u_))); continue
         if len(T) < 2 or T[0][4].strip() != T[-1][4].strip(): continue
         a, b = T[0], T[-1]; ngang = abs(a[1] - b[1]) > abs(a[2] - b[2])          # vết cắt nằm ngang hay đứng trên hình
         P = [((q[1], q[2]), (q[3], q[4])) if ngang else ((q[2], q[1]), (q[4], q[3])) for q in g.segs]
@@ -385,7 +395,7 @@ def ga_cached(path: str, cache_dir: str = None, log=print) -> dict:
     import pickle, hashlib
     cache_dir = cache_dir or os.path.join(os.path.expanduser("~"), ".sketchqc", "cache")
     os.makedirs(cache_dir, exist_ok=True)
-    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v7".encode()).hexdigest()
+    key = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getmtime(path)}|{os.path.getsize(path)}|v8".encode()).hexdigest()
     f = os.path.join(cache_dir, key + ".ga.pkl"); fc = os.path.join(cache_dir, key + ".cat.dxf")
     khoa = ("view_id", "labels", "scale", "tips", "cuts")
     def ra(d):
@@ -533,6 +543,7 @@ def build_model(sec_key: str, pkl: dict, sec_doc, ga_doc, log=print, huong=None)
         from . import rules as _r
         def _sp(l): return _r.special(RULES or _r.DEFAULT, f"{l[0]}{l[1]}")
         branch = [l for l in mine if _sp(l) in ("nhanh", "nhánh", "bo", "bỏ") or (abs(l[4] - med) * sc_ > rule("nhanh_lech_truc_mm") and _sp(l) not in ("vanh", "vành"))]
+        BRANCH[:] = [f"{l[0]}{l[1]}~{l[2]}" for l in branch]
         for l in mine:
             note("2 GA", f"nhãn {l[0]}{l[1]}~{l[2]}: mũi tên chỉ tại trục {l[3] * sc_:.0f}, lệch ngang {abs(l[4] - med) * sc_:.0f} mm → " + ("TẤM NHÁNH (không phải vành)" + (" theo quy tắc riêng" if _sp(l) else "") if l in branch else "vành thân ống"))
         tl = [l for l in tl if l not in branch]
@@ -924,6 +935,8 @@ def analyze_appendages(model, log=print):
         r.apps = find_appendages(part_boxes(r.parts, s, r.r["center"]), r.r["shell_out"], om_vo=tam_om_vo(r, s, [(q.r["lb_in"], q.r["lb_out"]) for q in model.rings if q.r.get("lb_in") and q.r.get("lb_out")]))
         for a in r.apps: a["angle"] = PLAN_AXES[a["axis"]]
     el_nhanh = do_nhanh(model, s, S)
+    from . import tam_rieng as _tr
+    model.co_ao_2 = None; el_nhanh += _tr.co_ao_2_nua(model, s, S); _tr.tam_khep(model)
     for q in [a for r in model.rings for a in r.apps if a.get("nhanh")]:      # vòng đỡ, tấm nối nằm ngay đầu ống nhánh: đã đo cùng nhánh, không đo lại
         for r in model.rings: r.apps = [a for a in r.apps if a.get("nhanh") or a["axis"] != q["axis"] or a["pipe"] or a["reach"] > (q["face"] or q["reach"]) + 60]
     lb_max = max([r.r.get("lb_out", 0) for r in model.rings] + [0])
@@ -937,7 +950,7 @@ def analyze_appendages(model, log=print):
             d = max(math.hypot(x1 * s - cx, y1 * s - cy), math.hypot(x2 * s - cx, y2 * s - cy))
             if d > far.get(top, 0): far[top] = d
         hide |= {t for t, d in far.items() if d > max(lb_max, r.r["shell_out"]) + 30}
-        nh_ = {q["nhanh"] for v_ in model.rings for q in v_.apps if q.get("nhanh")}; d_ = next((d for d in model.sec_docs_ if r.view_id in group_views(d)), None) if nh_ else None
+        nh_ = {q["nhanh"] for v_ in model.rings for q in v_.apps if q.get("nhanh")} | set((model.co_ao_2 or {}).get("ma", ())); d_ = next((d for d in model.sec_docs_ if r.view_id in group_views(d)), None) if nh_ else None
         if d_ is not None: hide |= {e.dxf.name for k, es in view_marks(d_, group_views(d_)[r.view_id]).items() if norm_code(k) in nh_ for e in es}      # ô mã ống nhánh chỉ hiện ở mặt cắt có nhánh
         r.hide_main = hide
         # mặt cắt TOP: luôn bỏ landing bar → chỉ giữ vỏ (ẩn mọi Part vươn ra ngoài mép ngoài vỏ)
@@ -1008,6 +1021,8 @@ def analyze_appendages(model, log=print):
         if sum(1 for q in fronts if q.get("hc") is not None and q["angle"] == f["angle"]) == 1:
             for _, r, a in dup[1:]: r.apps = [q for q in r.apps if q is not a]
     el = [e for e in el if not any(q["axis"] == e["axis"] and q["c0"] - 1500 < e["offset"] < q["c1"] + 1500 and e["reach"] <= q["reach"] + 5 for q in el_nhanh)] + el_nhanh
+    if model.co_ao_2:      # ống nối tiếp ở miệng cổ áo thuộc section khác: không đo ở đây
+        for q in el_nhanh: el = [e for e in el if e.get("nhanh") or e["axis"] != q["axis"] or e["reach"] <= q["reach"] + 30]
     model.app_elev = sorted(el, key=lambda e: (e["axis"], e["height"]))
     model.ga_mirror = mirror
     n_plan = sum(len(r.apps) for r in model.rings)
@@ -1023,6 +1038,11 @@ def analyze_appendages(model, log=print):
 LAB_W, LAB_H, ANG_W = 275, 155, 300
 def ang_pt(c, r, deg):  # deg theo quy ước 0° đỉnh, CCW
     m = math.radians(deg + 90); return (c[0] + r * math.cos(m), c[1] + r * math.sin(m))
+
+def the_ten(e, ten):
+    """thẻ tên điểm đo trên dim/ô nhãn (sua.py dùng để xoá, dồn số đúng điểm)"""
+    from .sua import the
+    the(e, ten)
 
 class Sketch:
     def __init__(self, adj: dict = None):
@@ -1089,7 +1109,7 @@ class Sketch:
         if scene: self.scene.append({"t": "text", "p": [self.R2(p[0]), self.R2(p[1])], "h": h, "s": s, "c": color, "rot": rot, "al": align, "l": layer})
         return t
     def box(self, c, w, h, layer="SKETCH-QC", color=7):
-        x, y = c; self.msp.add_lwpolyline([(x - w/2, y - h/2), (x + w/2, y - h/2), (x + w/2, y + h/2), (x - w/2, y + h/2)], close=True, dxfattribs={"layer": layer, "color": color, "lineweight": 9})
+        x, y = c; return self.msp.add_lwpolyline([(x - w/2, y - h/2), (x + w/2, y - h/2), (x + w/2, y + h/2), (x - w/2, y + h/2)], close=True, dxfattribs={"layer": layer, "color": color, "lineweight": 9})
     def cat(self, a, b, u, ten):
         """ký hiệu vết cắt kiểu Tekla: ở hai đầu có nét ngắn, mũi tên hướng nhìn u và tên mặt cắt; không bong bóng"""
         L = math.dist(a, b); w = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); self.manh = True
@@ -1103,10 +1123,11 @@ class Sketch:
         off = self.adj.get("labels", {}).get(name)
         if off: c = (c[0] + off[0], c[1] + off[1])
         if ang is None:
-            self.box(c, LAB_W, LAB_H); self.text(c, name, 100, scene=False)
+            E = [self.box(c, LAB_W, LAB_H), self.text(c, name, 100, scene=False)]
         else:
-            self.box((c[0] - 150, c[1]), LAB_W, LAB_H); self.text((c[0] - 150, c[1]), name, 100, scene=False)
-            self.box((c[0] + 137.5, c[1]), ANG_W, LAB_H); self.text((c[0] + 137.5, c[1]), f"{ang}°", 100, scene=False)
+            E = [self.box((c[0] - 150, c[1]), LAB_W, LAB_H), self.text((c[0] - 150, c[1]), name, 100, scene=False),
+                 self.box((c[0] + 137.5, c[1]), ANG_W, LAB_H), self.text((c[0] + 137.5, c[1]), f"{ang}°", 100, scene=False)]
+        for e in E: the_ten(e, name)
         self.scene.append({"t": "label", "id": name, "name": name, "ang": ang, "p": [self.R2(c[0]), self.R2(c[1])]})
         self.json["points"].append({"name": name, "angle": ang, "label_at": [round(c[0], 1), round(c[1], 1)]})
     def stack(self, c, rows):
@@ -1117,7 +1138,7 @@ class Sketch:
         d = self.msp.add_aligned_dim(p1=p1, p2=p2, distance=0, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"},
                                      override={**({"dimtmove": 2} if text_at else {}), })
         if text_at: d.set_location(text_at, leader=False, relative=False)
-        d.render()
+        d.render(); the_ten(d.dimension, name)
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(math.dist(p1, p2), 1)})
         self.scene.append({"t": "dim", "k": "al", "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
                            "tp": [self.R2(text_at[0]), self.R2(text_at[1])] if text_at else None, "v": self.shown(name, math.dist(p1, p2))[1]})
@@ -1125,7 +1146,7 @@ class Sketch:
     def dim_lin(self, p1, p2, dl, angle, name):
         txt, hien = self.shown(name, abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1])))
         d = self.msp.add_linear_dim(base=dl, p1=p1, p2=p2, angle=angle, dimstyle="SKETCH-QC", dxfattribs={"layer": "SKETCH-DIM"}, text=txt or "<>")
-        d.render()
+        d.render(); the_ten(d.dimension, name)
         val = abs((p2[0] - p1[0]) if angle == 0 else (p2[1] - p1[1]))
         self.json["dims"].append({"name": name, "p1": [round(v, 2) for v in p1], "p2": [round(v, 2) for v in p2], "value": round(val, 1)})
         self.scene.append({"t": "dim", "k": "lin", "ang": angle, "name": name, "p1": [self.R2(p1[0]), self.R2(p1[1])], "p2": [self.R2(p2[0]), self.R2(p2[1])],
@@ -1236,6 +1257,9 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         n = f"A{nA[0]}"; nA[0] += 1; return n
     if getattr(rb, "ho", None): _ve_khe(sk, rb, Cb, R, nm_next(), False, app_rows)
     if getattr(rt, "ho", None): _ve_khe(sk, rt, Ct, R, nm_next(), True, app_rows)
+    from .tam_rieng import ve_khep as _ve_khep      # tấm khép: đo ở mặt cắt đáy hoặc đỉnh, mỗi tấm một lần
+    for r_, C_ in ((rb, Cb), (rt, Ct)):
+        if getattr(r_, "khep", None) and not (r_ is rt and getattr(rb, "khep", None)): _ve_khep(sk, r_, C_, nm_next, app_rows)
     # mỗi vành có nozzle/gối: TÁCH RIÊNG 1 mặt cắt (chép từ mặt cắt vành đó) để đo, không dim chồng lên hình A1~A8
     plan_ext_rings = [rb, rt] + [r_ for r_ in model.rings[1:-1] if any(a_.get("nhanh") for a_ in r_.apps)]      # vành giữa chỉ tách hình khi có ống nhánh
     plan_ext = {id(r_): 0.0 for r_ in plan_ext_rings}
@@ -1249,7 +1273,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
         C = (Cl_x + (len(app_figs) + 1) * (OD + gap + 3000), 0.0)
         src = (ring.r["center"][0] / s, ring.r["center"][1] / s)
         sk.copy_geo(ring.geo, s, src, C, "SKETCH-QC", None, ("Part", "Mark"), skip_small_mm=600, allowed_codes=[c_ for c_ in model.codes_all if norm_code(str(c_)) not in ring.bo_ma] if ring.bo_ma else model.codes_all,
-                    skip_tops=ring.bo | {q_[6] for q_ in ring.geo.texts if q_[0] == "Mark" and norm_code(q_[4]) in ring.bo_ma}, keep_tops={t for a_ in ring.apps for t in a_["tops"]} | {t for n_ in ring.nz for t in n_["tops"]})
+                    skip_tops=ring.bo | getattr(ring, "bo_nhanh", set()) | {q_[6] for q_ in ring.geo.texts if q_[0] == "Mark" and (norm_code(q_[4]) in ring.bo_ma or model.co_ao_2 and norm_code(q_[4]).startswith("RSD"))}, keep_tops={t for a_ in ring.apps for t in a_["tops"]} | {t for n_ in ring.nz for t in n_["tops"]})
         for a in range(0, 360, 90): sk.text(ang_pt(C, R * 0.9, a + 4), f"{a}°", 125)
         sk.line((C[0] - R - 300, C[1]), (C[0] + R + 300, C[1]), color=8); sk.line((C[0], C[1] - R - 300), (C[0], C[1] + R + 300), color=8)
         marks = [(o["p"][0] - C[0], o["p"][1] - C[1], len(o["s"]) * o["h"] * 0.75, o["h"] * 1.6) for o in sk.scene if o["t"] == "text" and o.get("al") == "LEFT" and math.hypot(o["p"][0] - C[0], o["p"][1] - C[1]) < 2.5 * R]
@@ -1268,7 +1292,7 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
             da_dat.append((ax_, adl_, c0_, c1_)); return adl_
         for ap in ring.apps:
             if ca and ap is ca["a"]:
-                _coao.dat_ten(ca, nm_next); app_rows += _coao.dong(ca); plan_ext[id(ring)] = max(plan_ext[id(ring)], ap["reach"] - R); exv = max(exv, _coao.ve_mat_bang(sk, ca, C, R)); continue
+                _coao.dat_ten(ca, nm_next); app_rows += _coao.dong(ca); plan_ext[id(ring)] = max(plan_ext[id(ring)], ap["reach"] - R); exv = max(exv, _coao.ve_mat_bang(sk, ca, C, R, nhan)); continue
             ax = ap["axis"]; horiz = ax in ("+x", "-x"); ang = 0 if horiz else 90
             P = lambda a, c: (C[0] + ac_xy(ax, a, c)[0], C[1] + ac_xy(ax, a, c)[1])
             kind = f"nozzle/gối rộng {ap['body_w']:.0f}" if ap["pipe"] else f"gối nhỏ rộng {ap['body_w']:.0f}"
@@ -1454,10 +1478,16 @@ def draw_section(model: SectionModel, out_dir: str, log=print, adj: dict = None,
     sot = sorted({norm_code(str(i["code"])) for i in model.items if re.search(r"TED\d", str(i["code"]).upper())} - co_v)
     if sot: ev.append({"name": "Tấm vỏ chưa có trong sketch", "value": ", ".join(sot), "source": "checklist", "check": "nhãn vành trên hình GA đang dùng", "check_value": "không có", "ok": False, "note": "sketch CHƯA gồm các tấm này: chiều cao và đường chéo chỉ tính phần đã thấy, QC không dùng làm số tổng"})
     for ma_, od_, do_, h_ in getattr(model, "nhanh", []):
-        ev.append({"name": f"Ống nhánh {ma_}", "value": round(do_, 1) if do_ else None, "source": "tấm nhánh trên mặt cắt", "check": "OD trong profile checklist", "check_value": od_, "ok": bool(do_) and h_ is not None and abs(do_ - od_) <= 2,
+        ev.append({"name": f"Ống nhánh {ma_}", "value": round(do_, 1) if do_ else None, "source": "tấm nhánh trên mặt cắt", "check": "hộp bao tấm cổ áo trên GA" if "~" in ma_ else "OD trong profile checklist", "check_value": od_, "ok": bool(do_) and h_ is not None and abs(do_ - od_) <= 2,
                    "note": "" if do_ and h_ is not None else "chưa thấy đủ nhánh trên mặt cắt và GA, QC đo bổ sung"})
     co_ = {q[0] for q in getattr(model, "nhanh", []) if q[2] and q[3] is not None}; vo_ = {norm_code(str(i["code"])) for i in model.items if re.match(r"PL", str(i.get("profile") or "").upper())}
     con_ = [b_ for b_ in getattr(model, "branch", None) or [] if not all(c_ in co_ or c_ in vo_ and co_ for c_ in (f"TED{n_}" for n_ in range(int(re.sub(r"\D", "", b_.split("~")[0])), int(re.sub(r"\D", "", b_.split("~")[-1])) + 1)))]
+    c2_ = getattr(model, "co_ao_2", None); con_ = [b_ for b_ in con_ if b_ not in (getattr(model, "khep", None) or []) and not (c2_ and b_ == c2_["ten"] and ca)]
+    if c2_:
+        if ca: model.warnings.append("Cổ áo 2 nửa đo theo mẫu cổ áo đã chốt, số khớp giữa mặt cắt và GA; QC duyệt lần đầu cho loại này")
+        ev.append({"name": f"Độ vươn cổ áo {c2_['ten']}", "value": c2_["vuon"][0], "source": "tấm cổ áo trên mặt cắt", "check": "hộp bao tấm cổ áo trên GA", "check_value": c2_["vuon"][1], "ok": abs(c2_["vuon"][0] - c2_["vuon"][1]) <= 1.0, "note": "đo tới mép tấm cổ áo, chưa kể ống riser nối tiếp"})
+    if c2_ and ca or getattr(model, "khep", None): model.warnings = [w for w in model.warnings if "thuộc nhánh, CHƯA được đo" not in w or con_]
+    for b_ in getattr(model, "khep", None) or []: ev.append({"name": f"Tấm khép {b_}", "value": "nằm trên mặt vỏ", "source": "mũi tên mã trên mặt cắt", "check": "", "check_value": None, "ok": None, "note": "đo dây cung giữa hai mép đứng"})
     if con_:   # section có nhánh riser chưa đo → luôn CẦN SOÁT
         ev.append({"name": "Nhánh riser", "value": ", ".join(con_), "source": "nhãn GA có mũi tên chỉ ra ngoài thân ống", "check": "mẫu đo nhánh", "check_value": "chưa có",
                    "ok": False, "note": "sketch mới đo thân ống A1–A18; nhánh riser/manhole chưa được đo"})
@@ -1620,6 +1650,7 @@ TRACE = []        # các bước suy luận của section đang chạy
 def rule(name):
     from . import rules as _r
     return (RULES or _r.DEFAULT).get(name, _r.DEFAULT.get(name))
+BRANCH = []      # nhãn TED chỉ ra ngoài các vành thường (cổ áo 2 nửa, tấm khép, nhánh) của lần dựng hiện tại
 GOC = {}      # view_id → (tên mặt cắt, kiểu góc, k) của lần dựng hiện tại (huong.dung_goc)
 CUTS_GOC = []      # ký hiệu cắt trên MỌI hình GA của lần dựng hiện tại (hình chi tiết thường không có ký hiệu cắt)
 def note(step: str, text: str): TRACE.append(f"{step} · {text}")
@@ -1786,6 +1817,7 @@ def run_section(key, pkl, sec_docs, ga_get, out_dir, log=print, tpl_dir=None):
     """Dựng 1 section và ghi lại CÁC BƯỚC SUY LUẬN (trace): vào file .json khi dựng được, vào lỗi (ex.trace) khi dừng."""
     from . import rules as _r
     TRACE.clear(); R = RULES or _r.DEFAULT
+    BRANCH.clear()
     items = pkl.get(key, [])
     by = {}
     for i in items: by.setdefault(_r.role(R, i["code"]), []).append(norm_code(str(i["code"])))

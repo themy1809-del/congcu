@@ -1,0 +1,72 @@
+name: Build Sketch QC 2 (app C#)
+on:
+  push:
+    branches: [main, "sketchqc2"]
+    paths: ["sketch-qc/**", ".github/workflows/build-sketchqc2.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: sketch-qc/requirements.txt }
+      - run: pip install -r sketch-qc/requirements.txt pyinstaller
+      - name: Kiểm tra bộ tính
+        run: python sketch-qc/tests/test_rules.py
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Bộ đọc DWG (ACadSharp, MIT)
+        working-directory: sketch-qc/dwg2dxf
+        shell: bash
+        run: |
+          git init -q ACadSharp && cd ACadSharp
+          git remote add origin https://github.com/DomCR/ACadSharp
+          git fetch -q --depth 1 origin 695516a7f097b4688add1011e8e017d461a85ac2 && git checkout -q FETCH_HEAD
+          git submodule update --init --depth 1
+          cd .. && dotnet publish dwg2dxf.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+          mkdir ../bin_dwg && cp out/dwg2dxf.exe ../bin_dwg/ && cp ACadSharp/LICENSE ../bin_dwg/LICENSE-ACadSharp.txt
+      - name: Đóng gói bộ tính
+        working-directory: sketch-qc
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --onedir --console --name may_tinh --add-data "bin_dwg;dwg2dxf" --add-data "lisp;lisp" `
+            --collect-all ezdxf --collect-submodules matplotlib --collect-submodules sketchqc --exclude-module tkinter --hidden-import openpyxl run_may.py
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive dist/may_tinh/* app_cs/may_tinh.zip
+      - name: Dựng app C#
+        working-directory: sketch-qc/app_cs
+        shell: bash
+        run: dotnet publish SketchQC2.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out && ls -l out
+      - name: Chạy thử app và chụp màn hình (dự án giả)
+        working-directory: sketch-qc
+        shell: pwsh
+        run: |
+          $g = "$env:RUNNER_TEMP\Dự án thử"; python tests/du_an_gia.py $g
+          $p = Start-Process app_cs/out/SketchQC2.exe -ArgumentList '--thu', "`"$g\checklist_gia.xlsx`"", "`"$g\ket_qua`"", "`"$pwd\anh`"" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); "QUÁ GIỜ" | Out-File anh/ket_qua.txt }
+          Get-Content anh/ket_qua.txt -Encoding utf8
+          "MA=$($p.ExitCode)" | Out-File -Append $env:GITHUB_ENV -Encoding utf8
+      - name: Lưu ảnh chụp
+        if: always() && github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          mkdir -p /tmp/a && cp sketch-qc/anh/* /tmp/a/ && cd /tmp/a && git init -q -b sketchqc2-anh && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Anh chup ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" sketchqc2-anh
+      - name: App phải đạt
+        shell: bash
+        run: test "$MA" = 0
+      - name: Phát hành (tag sketchqc-latest)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sketchqc-latest
+          files: sketch-qc/app_cs/out/SketchQC2.exe

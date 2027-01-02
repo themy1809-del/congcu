@@ -1,6 +1,7 @@
 name: Build Sketch QC (Windows exe)
 on:
   push:
+    branches: [main]
     paths: ["sketch-qc/**", "cong-cu/sketch-qc.html", ".github/workflows/build-sketchqc.yml"]
   workflow_dispatch:
 permissions:

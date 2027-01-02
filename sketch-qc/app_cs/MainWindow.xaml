@@ -1,0 +1,106 @@
+<Window x:Class="SketchQC.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:q="clr-namespace:SketchQC"
+        Title="Sketch QC" Width="1440" Height="860" MinWidth="1080" MinHeight="640" WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Foreground="{StaticResource Muc}" Background="{StaticResource Nen}" UseLayoutRounding="True" PreviewKeyDown="Phim">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition/><ColumnDefinition Width="350"/></Grid.ColumnDefinitions>
+
+    <!-- dự án và danh sách section -->
+    <DockPanel Background="{StaticResource Ray}" TextElement.Foreground="{StaticResource RayChu}">
+      <StackPanel DockPanel.Dock="Top" Margin="16,16,16,0">
+        <TextBlock Text="Dự án" Foreground="{StaticResource RayMo}"/>
+        <ComboBox x:Name="cbDuAn" Margin="0,4,0,8" Padding="8,6" Foreground="{StaticResource Muc}" SelectionChanged="DoiDuAn" AutomationProperties.Name="Dự án"/>
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Button Content="Thêm dự án" Style="{StaticResource NutRay}" Click="ThemDuAn"/>
+          <Button x:Name="nutSuaDa" Grid.Column="2" Content="Sửa bản vẽ nạp" Style="{StaticResource NutRay}" Click="SuaDuAn"/>
+        </Grid>
+        <TextBox x:Name="oTim" Margin="0,18,0,0" TextChanged="LocLai" AutomationProperties.Name="Tìm section" Tag="Tìm section, ví dụ 22">
+          <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Background"><Setter.Value><VisualBrush AlignmentX="Left" Stretch="None"><VisualBrush.Visual><Label Content="Tìm section, ví dụ 22" Foreground="#5B6B70" Padding="8,0"/></VisualBrush.Visual></VisualBrush></Setter.Value></Setter></Trigger></Style.Triggers></Style></TextBox.Style>
+        </TextBox>
+        <WrapPanel x:Name="pLoc" Margin="-4,8,0,6"/>
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Bottom" Margin="16,10,16,16">
+        <TextBlock x:Name="tTienDo" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource RayMo}"/>
+        <ProgressBar x:Name="thanh" Height="4" Margin="0,0,0,10" Foreground="#E07B3E" Background="#2C4B54" BorderThickness="0" Visibility="Collapsed"/>
+        <Button x:Name="nutDung" Content="Dựng section đã chọn" Style="{StaticResource NutChinh}" Padding="12,9" Click="Dung"/>
+      </StackPanel>
+      <ListBox x:Name="dsSection" SelectionMode="Extended" Background="Transparent" BorderThickness="0" Foreground="{StaticResource RayChu}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionChanged="ChonSection" MouseDoubleClick="DungDup">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="b" Background="Transparent" Padding="16,7,12,7" BorderThickness="3,0,0,0" BorderBrush="Transparent"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1F3F48"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#2C4B54"/><Setter TargetName="b" Property="BorderBrush" Value="#E07B3E"/></Trigger>
+            </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate><DataTemplate>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Text="{Binding Ten}" FontFamily="{StaticResource So}" FontSize="15"/>
+              <TextBlock Text="{Binding Phu}" Foreground="{StaticResource RayMo}" FontSize="12" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+            <TextBlock Grid.Column="1" Text="{Binding TrangThai}" Foreground="{Binding Mau}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+          </Grid></DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- bàn vẽ -->
+    <DockPanel Grid.Column="1">
+      <DockPanel DockPanel.Dock="Top" Margin="16,10,16,0">
+        <TextBlock x:Name="tTen" FontFamily="{StaticResource So}" FontSize="22"/><TextBlock x:Name="tPhu" Margin="12,0,0,4" VerticalAlignment="Bottom" Foreground="{StaticResource Mo}" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <StackPanel DockPanel.Dock="Top" Margin="10,6,16,0">
+        <WrapPanel x:Name="pMo">
+          <Button Content="Mở PDF" Click="MoFile" Tag="SKETCH_*.pdf" Margin="6,0,0,4"/><Button Content="Mở DXF" Click="MoFile" Tag="SKETCH_*.dxf" Margin="6,0,0,4"/>
+          <Button Content="Phiếu kiểm soát" Click="MoFile" Tag="QC_KICH_THUOC_*.pdf" Margin="6,0,0,4"/><Button Content="Phiếu Excel" Click="MoFile" Tag="QC_KICH_THUOC_*.xlsx" Margin="6,0,0,4"/><Button Content="Thư mục" Click="MoFile" Tag="" Margin="6,0,0,4"/>
+        </WrapPanel>
+      </StackPanel>
+      <WrapPanel x:Name="pTo" DockPanel.Dock="Top" Margin="6,4,16,0"/>
+      <Border DockPanel.Dock="Bottom" Margin="16,8,16,12" Background="Transparent">
+        <DockPanel>
+          <Button x:Name="nutNhatKy" DockPanel.Dock="Right" Content="Nhật ký" Padding="10,3" Click="BatNhatKy"/>
+          <TextBlock x:Name="tBao" VerticalAlignment="Center" Foreground="{StaticResource Mo}" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+      </Border>
+      <Border x:Name="oNhatKy" DockPanel.Dock="Bottom" Height="170" Margin="16,8,16,0" BorderBrush="{StaticResource Vien}" BorderThickness="1" Background="White" Visibility="Collapsed">
+        <TextBox x:Name="tNhatKy" IsReadOnly="True" BorderThickness="0" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" VerticalContentAlignment="Top" FontSize="12"/>
+      </Border>
+      <Border Margin="16,0,16,0" BorderBrush="{StaticResource Vien}" BorderThickness="1" Background="White">
+        <Grid>
+          <q:Ban x:Name="ban"/>
+          <StackPanel x:Name="pTrong" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+            <TextBlock x:Name="tTrong1" FontFamily="{StaticResource So}" FontSize="20" TextAlignment="Center" TextWrapping="Wrap"/><TextBlock x:Name="tTrong2" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Mo}"/>
+            <Button x:Name="nutTrong" Style="{StaticResource NutChinh}" Margin="0,16,0,0" HorizontalAlignment="Center" Click="NutTrong"/>
+          </StackPanel>
+          <Border x:Name="oNhac" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,12,0,0" Padding="14,7" Background="{StaticResource Ray}" CornerRadius="3" Visibility="Collapsed"><TextBlock x:Name="tNhac" Foreground="White"/></Border>
+        </Grid>
+      </Border>
+    </DockPanel>
+
+    <!-- điểm đo và kiểm chứng -->
+    <DockPanel Grid.Column="2" Background="White">
+      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Vien}" BorderThickness="0,0,0,1">
+        <StackPanel Orientation="Horizontal" Margin="6,10,0,0">
+          <RadioButton x:Name="tabDiem" Content="Điểm đo" GroupName="phai" Style="{StaticResource Tab}" IsChecked="True" Checked="DoiTab"/><RadioButton x:Name="tabKiem" Content="Kiểm chéo" GroupName="phai" Style="{StaticResource Tab}" Checked="DoiTab"/><RadioButton x:Name="tabBuoc" Content="Cách app làm" GroupName="phai" Style="{StaticResource Tab}" Checked="DoiTab"/>
+        </StackPanel>
+      </Border>
+      <Border x:Name="oSua" DockPanel.Dock="Bottom" BorderBrush="{StaticResource Vien}" BorderThickness="0,1,0,0" Padding="16,12">
+        <StackPanel>
+          <TextBlock Text="Đo thêm điểm mới" Foreground="{StaticResource Mo}" Margin="0,0,0,6"/>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button Content="Thẳng" Tag="thang" Click="DoThem"/><Button Grid.Column="2" Content="Ngang" Tag="ngang" Click="DoThem"/><Button Grid.Column="4" Content="Đứng" Tag="dung" Click="DoThem"/></Grid>
+          <Grid Margin="0,8,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Button x:Name="nutXoa" Content="Xoá điểm" Click="XoaDiem"/><Button x:Name="nutHoan" Grid.Column="2" Content="Hoàn tác" Click="HoanTac"/></Grid>
+          <TextBlock x:Name="tSua" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Mo}"/>
+        </StackPanel>
+      </Border>
+      <Grid>
+        <ListBox x:Name="dsDiem" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionChanged="ChonDiem">
+          <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="b" Background="Transparent" Padding="16,6" BorderBrush="#EDF1F2" BorderThickness="0,0,0,1"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#F3F6F7"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#F6E3D8"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Ten}" FontFamily="{StaticResource So}" FontSize="14"/><TextBlock Grid.Column="1" Text="{Binding MoTa}" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Mo}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding So}" FontFamily="{StaticResource So}" FontSize="15" Margin="10,0,0,0"/></Grid></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <ScrollViewer x:Name="oChu" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel x:Name="pChu" Margin="16,8,16,16"/></ScrollViewer>
+      </Grid>
+    </DockPanel>
+  </Grid>
+</Window>

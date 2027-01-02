@@ -34,6 +34,13 @@ bề rộng vỏ GA so với OD mặt cắt, chiều cao tấm theo PKL so với
 File DXF đã đặt sẵn **dim style `SKETCH-QC` hiện hành** (chữ 125, mũi tên 100, DIMLFAC 1), text style `ARIAL-BOLD`, layer `SKETCH-QC`, chiều cao chữ 100.
 Vẽ thêm: `DIM` bình thường → chèn block **`NHAN_QC`** (1 ô) hoặc **`NHAN_QC_GOC`** (tên | góc) bằng `INSERT`, tỷ lệ 1, đặt sát số dim, đánh số tiếp A19, A20… **Không SCALE hình, không đổi DIMSCALE/DIMLFAC.**
 
+## SketchQC2.exe (app mới, C#)
+Nạp bản vẽ một lần cho mỗi dự án, chọn section bên trái rồi bấm Dựng. Xem sketch ngay trong app: lăn chuột để phóng to, kéo để dời, bấm đúp để về cả tờ.
+- **Xoá điểm đo**: bấm vào điểm, nhấn Delete. Số phía sau tự dồn lên ở hình, bảng, PDF và phiếu. A1 đến A18 cố định.
+- **Đo thêm**: chọn Thẳng, Ngang hoặc Đứng, bấm hai điểm rồi bấm chỗ đặt số.
+- **Hoàn tác**: Ctrl+Z. Dựng lại section thì app áp lại các sửa đổi đã lưu (`SUA_SECTION_x.json`).
+Mã giao diện ở `app_cs/` (WPF, .NET 8); bộ tính là gói Python này, chạy ngầm qua `python -m sketchqc.may`. `SketchQC.exe` là bản cũ, vẫn dùng được.
+
 ## Phiếu kiểm soát kích thước và bảng vật tư
 Dựng sketch xong, app lập luôn `QC_KICH_THUOC_SECTION_x.pdf` (in A3) và `.xlsx` (gõ số đo, tự báo ĐẠT / KHÔNG).
 - Dung sai: lần đầu app tạo `DUNG_SAI_DU_AN.xlsx` trong thư mục kết quả. Điền dung sai dự án vào cột C rồi xuất lại; ô để trống thì dùng ISO 13920 cấp B / G và ghi là đề xuất.

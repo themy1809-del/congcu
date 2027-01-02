@@ -239,6 +239,64 @@ def test_vanh_ho():
     assert h["ma"] == "TED9" and abs(h["a0"] - 60) < 0.05 and abs(h["a1"] - 120) < 0.05 and any("-3 " in t for t in h["tops"]) and len([t for t in h["tops"] if t.startswith("Part")]) == 1
     m.items.append({"code": "TED9"}); huong.vanh_ho(m); assert r.ho is None
 
+def test_sua_sketch():
+    """xoá điểm thì số tự dồn ở hình, bảng, chữ, tờ in; A1~A18 không xoá được; đo thêm ra đúng số; hoàn tác trả về nguyên trạng; dựng lại thì áp lại đúng điểm"""
+    import tempfile, shutil, os, sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import du_an_gia
+    from sketchqc import sua
+    assert sua.doi_chu("A19~A24 ON RAYS, A30", {"A20": "A19", "A24": "A20", "A30": "A21"}) == "A19~A20 ON RAYS, A21"
+    assert sua.doi_chu("A31 CIRCUMFERENCE = 9", {}, {"A31"}) is None and sua.doi_chu("ID A1~A4", {"A20": "A19"}) == "ID A1~A4"
+    d = tempfile.mkdtemp(); _, ra = du_an_gia.tao(d); K = "SECTION 1"; x0 = sua.xem(ra, K); S = lambda x: {q["ten"]: q["so"] for q in x["diem"]}
+    try: sua.ap_dung(ra, K, ["A4"]); raise AssertionError("A4 xoá được")
+    except ValueError: pass
+    goc = {x: open(sua.goc(ra, K) + x, "rb").read() for x in (".json", ".scene.json", ".to.json")}; shutil.copytree(ra, d + "/goc")
+    doi, _ = sua.ap_dung(ra, K, ["A20", "P1"]); x = sua.xem(ra, K); a, b = S(x0), S(x)
+    assert doi == {"A21": "A20", "A22": "A21", "P2": "P1", "P3": "P2", "P4": "P3"} and len(b) == len(a) - 2 and (b["A19"], b["A20"], b["A21"]) == (a["A19"], a["A21"], a["A22"]) and b["A4"] == a["A4"]
+    the = {n[-1] if n[0] not in "LT" else n[6] if n[0] == "L" else n[8] for n in x["net"]}; assert "A22" not in the and "A21" in the and "P4" not in the
+    _, moi = sua.ap_dung(ra, K, them=[{"kieu": "thang", "p1": [0, 0], "p2": [300, 400]}, {"kieu": "ngang", "p1": [0, 0], "p2": [300, 400]}]); b = S(sua.xem(ra, K)); assert moi == ["A22", "A23"] and (b["A22"], b["A23"]) == (500, 300)
+    sua.hoan_tac(ra, K); sua.hoan_tac(ra, K); assert all(open(sua.goc(ra, K) + x, "rb").read() == v for x, v in goc.items()) and not os.path.exists(sua._nho(ra, K))
+    sua.ap_dung(ra, K, ["A20"], [{"kieu": "dung", "p1": [0, 0], "p2": [300, 400]}]); kq = S(sua.xem(ra, K))
+    for x in sua.DUOI: shutil.copy2(d + "/goc/SKETCH_SECTION_1" + x, ra)      # như vừa dựng lại từ đầu
+    sua.ap_lai(ra, K, lambda s: None); assert S(sua.xem(ra, K)) == kq
+    shutil.rmtree(d)
+
+def test_may_tinh_ngam():
+    """giao thức với giao diện: trả lời đúng id, lỗi thành câu tiếng Việt, chữ không lẫn kênh"""
+    import io, json
+    from sketchqc import may
+    ra = io.StringIO(); import sys; cu = sys.stdout
+    try: may.chay(['{"id":1,"lenh":"chao"}\n', '{"id":2,"lenh":"nap"}\n', '{"id":3,"lenh":"xyz"}\n', 'hỏng\n'], ra)
+    finally: sys.stdout = cu
+    L = [json.loads(x) for x in ra.getvalue().splitlines()]; assert L[0]["id"] == 1 and L[0]["ok"] and [q["ok"] for q in L if "id" in q][1:] == [False] * 3 and "checklist" in L[1]["loi"]
+
+def test_tam_khep_va_co_ao_2_nua():
+    """tấm nằm trên mặt vỏ → tấm khép, đo dây cung hai mép; hai nửa vươn ra khỏi thân và khớp GA → cổ áo; GA không khớp → không nhận"""
+    import math
+    from types import SimpleNamespace as N
+    from sketchqc import core, tam_rieng as T
+    d = _mat_cat_thu(0); vid = next(iter(core.group_views(d))); r = N(view_id=vid, view_num="7", codes=["TED1"], parts=core.walk_view(d, core.group_views(d)[vid], kinds=("Part",)), r={"center": (5000.0, 2500.0), "shell_out": 2000.0}, apps=[])
+    m = N(items=[{"code": "TED9", "profile": "PL12X1000"}], rings=[r], scale_sec=50, sec_docs_=[d], nhanh=[], OD_top=4000.0); core.BRANCH[:] = ["TED9~9"]
+    assert T.tam_khep(m) == ["TED9~9"]; h = r.khep[0]; assert abs(h["a0"] - 60.5) < 0.05 and abs(h["a1"] - 119.5) < 0.05
+    hop = lambda g, t, x0, y0, x1, y1: g.segs.extend([("Part", x0, y0, x1, y0, 0, t), ("Part", x1, y0, x1, y1, 0, t), ("Part", x1, y1, x0, y1, 0, t), ("Part", x0, y1, x0, y0, 0, t)])
+    def dung(vuon_ga):
+        p = core.Geo(); hop(p, "a", .2, 30, 20, 60); hop(p, "b", -20, 30, -.2, 60); g = core.Geo(); hop(g, "x", 30, 11, vuon_ga, 51)
+        v = N(view_id="1", view_num="2", codes=["TED1"], parts=p, r={"center": (0.0, 0.0), "shell_out": 2000.0}, apps=[])
+        return N(items=[{"code": f"TED{i}", "profile": "PL12X1000"} for i in (5, 6)], rings=[v], nhanh=[], OD_top=4000.0, H=5000.0, cx_ga=0.0, yb_ga=0.0, ga={"geo": g}, co_ao_2=None), v
+    core.BRANCH[:] = ["TED5~6"]; m, v = dung(60); el = T.co_ao_2_nua(m, 50, 50)
+    assert len(el) == 1 and (el[0]["height"], el[0]["body_w"], el[0]["reach"]) == (1550.0, 2000.0, 3000.0) and v.apps[0]["angle"] == 0 and m.co_ao_2["day"] == 12 and m.nhanh[0][2] == 2000.0
+    m, v = dung(60); m.nhanh = [("TED7", 2000.0, 2000.0, 1550.0)]; assert T.co_ao_2_nua(m, 50, 50) == [] and v.apps == []      # có ống nhánh riêng thì nhường
+    m, v = dung(61); assert T.co_ao_2_nua(m, 50, 50) == [] and m.co_ao_2 is None; core.BRANCH.clear()
+
+def test_ky_hieu_cat_mot_dau():
+    """ký hiệu cắt chỉ có một đầu: hướng nhìn theo cạnh có mũi tên"""
+    import ezdxf
+    from sketchqc import core
+    d = ezdxf.new(); b = d.blocks.new("SectionMark-1 - 5")
+    for q in (((10, 5), (10, 10)), ((10, 5), (5, 5)), ((6.5, 5.7), (6.5, 4.3)), ((6.5, 4.3), (5, 5)), ((5, 5), (6.5, 5.7))): b.add_line(*q)
+    b.add_text("14", height=3, dxfattribs={"insert": (3, 6)}); d.modelspace().add_blockref("SectionMark-1 - 5", (0, 0))
+    assert core.cut_marks(d, list(d.modelspace())) == [("14", (10.0, 5.0), (10.0, 10.0), (-1.0, 0.0))]
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"): f(); print("DAT", k)

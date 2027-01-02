@@ -4,3 +4,8 @@ dwg2dxf/out/
 dwg2dxf/bin/
 dwg2dxf/obj/
 __pycache__/
+app_cs/bin/
+app_cs/obj/
+app_cs/out/
+app_cs/may_tinh.zip
+anh/

@@ -193,7 +193,7 @@ def build(sec_name, items, sec_docs, out_dir, vi_sao, log=print, note=lambda *a:
             for r in range(24):       # ô nhãn đặt sát số, dời dần khi đè nhãn khác
                 f = (1 if r % 2 == 0 else -1) * (o + (r // 4) * bw * 0.6); g_ = (105 + (r // 2 % 2) * 190 + (r // 8) * 190) * k; L_ = (M[0] - w[0] * f + u[0] * g_, M[1] - w[1] * f + u[1] * g_)
                 if not any(abs(L_[0] - a_) < bw * 1.05 and abs(L_[1] - b_) < bh * 1.1 for a_, b_ in dat) and not any(abs(L_[0] - a_) < bw / 2 + c_ and abs(L_[1] - b_) < bh / 2 + e_ for a_, b_, c_, e_ in chu): break
-            dat.append(L_); sk.box(L_, bw, bh); sk.text(L_, nm, 95 * k, scene=False); sk.scene.append({"t": "label", "id": nm, "name": nm, "ang": None, "p": [round(L_[0], 1), round(L_[1], 1)]}); sk.json["points"].append({"name": nm, "angle": None, "label_at": [round(L_[0], 1), round(L_[1], 1)]})
+            dat.append(L_); [core.the_ten(z_, nm) for z_ in (sk.box(L_, bw, bh), sk.text(L_, nm, 95 * k, scene=False), e.dimension)]; sk.scene.append({"t": "label", "id": nm, "name": nm, "ang": None, "p": [round(L_[0], 1), round(L_[1], 1)]}); sk.json["points"].append({"name": nm, "angle": None, "label_at": [round(L_[0], 1), round(L_[1], 1)]})
             huong = "ngang" if ang < 1 or ang > 179 else "đứng" if abs(ang - 90) < 1 else f"xiên {ang:.0f}°"
             rows.append([nm, mt or (f"Kích thước ghi trên mặt cắt {v['ten']} ({huong})"), round(val, 1)])
         ti = f"{'MẶT CẮT' if v['loai'] != 'DETAIL' else 'CHI TIẾT'} {v['ten']}" + (f"-{v['ten']}" if v["loai"] == "SECTION" else "")
