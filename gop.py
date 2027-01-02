@@ -6,6 +6,7 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('cad','Vẽ CAD 2D','Vẽ sketch 2D kiểu CAD, mở và xuất DXF','cong-cu/ve-cad.html'),
       ('vt','Vật tư','Đọc chữ dập, tra Schedule, so với bản vẽ','cong-cu/vat-tu.html'),
       ('kc','Kiểm kết cấu thép','Dầm, cột, mối hàn, bu lông, sơn','cong-cu/ket-cau.html'),
+      ('ds','Dung sai & tiêu chuẩn','Nhập số đo, báo đạt hay không','cong-cu/dung-sai.html'),
       ('nt','Nghiệm thu ống','Từng bước có ảnh, lấy dấu, phiếu đo','cong-cu/nghiem-thu.html'),
       ('tc','Tra tiêu chuẩn','Chữ dập, mác thép, mặt bích, nozzle','cong-cu/tra-cuu.html'),
       ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
