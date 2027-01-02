@@ -9,7 +9,10 @@ apps=[('mp','Marking Pro','Đánh dấu bản vẽ, đo, weld map','cong-cu/mark
       ('ds','Dung sai & tiêu chuẩn','Nhập số đo, báo đạt hay không','cong-cu/dung-sai.html'),
       ('nt','Nghiệm thu ống','Từng bước có ảnh, lấy dấu, phiếu đo','cong-cu/nghiem-thu.html'),
       ('tc','Tra tiêu chuẩn','Chữ dập, mác thép, mặt bích, nozzle','cong-cu/tra-cuu.html'),
-      ('kx','Bản vẽ khai triển','15 bài khai triển, xuất tờ A3 có bảng cung để lấy dấu','cong-cu/khai-trien.html'),
+      ('kx','Bản vẽ khai triển','17 bài khai triển, xuất tờ A3 có bảng cung để lấy dấu','cong-cu/khai-trien.html'),
+      ('pl','Phiếu lỗi','Khoanh lỗi trên ảnh, theo dõi tới khi đóng','cong-cu/phieu-loi.html'),
+      ('ck','Cơ khí máy','21 bài: gia công lỗ, lắp ghép, ren, vòng bi, căn trục','cong-cu/co-khi.html'),
+      ('dc','Dụng cụ đo QC','Tập đọc thước, chọn dụng cụ, sổ hiệu chuẩn','cong-cu/dung-cu-do.html'),
       ('kh','Kiểm mối hàn','Nhập số đo, báo ACCEPT hay không','cong-cu/kiem-moi-han.html'),
       ('bh','Bài học lỗi','Lỗi hàn, kích thước hay gặp và cách tránh','cong-cu/bai-hoc.html'),
       ('pdf','PDF xưởng','Gộp, tách, sắp trang, đóng dấu PDF','cong-cu/pdf-xuong.html'),
@@ -37,7 +40,7 @@ html='''<!DOCTYPE html>
   .foot{max-width:1100px;margin:22px auto 0;color:#a3adba;font-size:12.5px;text-align:center;line-height:1.6}
   @media (pointer:coarse){.tb{min-height:44px}}
 </style></head><body>
-<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 02/01/2027: Marking Pro 5.5 · Tính toán xưởng 5.0 · Thép 3D 1.0 · Nhà 3D 2.0 · Vẽ CAD 2D 1.1 · Vật tư 1.1 · PDF xưởng 1.0 · Khối 3D 1.0">gộp 30/12</span>__TABS__</div>
+<div class="bar" role="tablist" aria-label="Chọn công cụ"><b>Bộ công cụ QC xưởng</b><span class="v" title="Bản gộp 02/01/2027: Marking Pro 5.5 · Tính toán xưởng 5.0 · Bản vẽ khai triển 2.1 · Dụng cụ đo QC 1.0 · Cơ khí máy 1.0 · Phiếu lỗi 1.0 · Kiểm mối hàn 1.0">gộp 02/01</span>__TABS__</div>
 <div id="stage"><div id="home">
   <h1>Bộ công cụ QC xưởng</h1><p class="sub">Chọn công cụ muốn dùng. Tất cả chạy ngay trên máy, không cần mạng, không gửi dữ liệu đi đâu.</p>
   <div class="cards">
@@ -63,6 +66,20 @@ html='''<!DOCTYPE html>
       <h2>Gộp, tách, đóng dấu PDF</h2><span>PDF xưởng 1.0 — nạp nhiều PDF và ảnh, kéo thả sắp lại trang, xoay, xoá, nhân đôi; gộp thành một hồ sơ hoặc tách từng trang; đóng dấu chữ tiếng Việt (ĐÃ KIỂM, ACC…) và đánh số trang; lấy chữ của trang. File không rời khỏi máy.</span><b class="go">Mở PDF xưởng →</b></button>
     <button class="cd" data-a="k3d"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18L24 42 8 33V15z"/><path d="M24 24l16-9M24 24v18M24 24L8 15"/></svg>
       <h2>Dựng khối 3D, xuất STEP</h2><span>Khối 3D xưởng 1.0 — nhập kích thước là dựng khối đặc cấu kiện (thân có nhánh, nón lệch tâm, co vát, vuông ra tròn, ống có họng chờ…), xoay xem, xuất STEP / STL / GLB, bản vẽ hình chiếu. Dùng bộ máy Sculta, giấy phép GPL-3.0.</span><b class="go">Mở Khối 3D →</b></button>
+    <button class="cd" data-a="ds"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Dung sai &amp; tiêu chuẩn</h2><span>Nhập số đo, báo đạt hay không.</span><b class="go">Mở Dung sai &amp; tiêu chuẩn →</b></button>
+    <button class="cd" data-a="kx"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Bản vẽ khai triển</h2><span>17 bài khai triển, xuất tờ A3 có bảng cung để lấy dấu.</span><b class="go">Mở Bản vẽ khai triển →</b></button>
+    <button class="cd" data-a="pl"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Phiếu lỗi</h2><span>Khoanh lỗi trên ảnh, theo dõi tới khi đóng.</span><b class="go">Mở Phiếu lỗi →</b></button>
+    <button class="cd" data-a="ck"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Cơ khí máy</h2><span>21 bài: gia công lỗ, lắp ghép, ren, vòng bi, căn trục.</span><b class="go">Mở Cơ khí máy →</b></button>
+    <button class="cd" data-a="dc"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Dụng cụ đo QC</h2><span>Tập đọc thước, chọn dụng cụ, sổ hiệu chuẩn.</span><b class="go">Mở Dụng cụ đo QC →</b></button>
+    <button class="cd" data-a="kh"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Kiểm mối hàn</h2><span>Nhập số đo, báo ACCEPT hay không.</span><b class="go">Mở Kiểm mối hàn →</b></button>
+    <button class="cd" data-a="bh"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="6" width="32" height="36" rx="3"/><path d="M15 16h18M15 24h18M15 32h11"/></svg>
+      <h2>Bài học lỗi</h2><span>Lỗi hàn, kích thước hay gặp và cách tránh.</span><b class="go">Mở Bài học lỗi →</b></button>
   </div>
   <div class="foot">Mỗi công cụ giữ nguyên việc đang làm khi anh chuyển qua lại bằng thanh trên cùng. Kết quả tính là hình học lý thuyết — kiểm lại trước khi cắt thép.</div>
 </div></div>
