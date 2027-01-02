@@ -9,14 +9,14 @@
 <style>
 @font-face{font-family:"Be Vietnam Pro";font-weight:400;font-display:swap;src:url(font/be-vietnam-pro-400.woff2) format("woff2")}
 @font-face{font-family:"Be Vietnam Pro";font-weight:600 700;font-display:swap;src:url(font/be-vietnam-pro-600.woff2) format("woff2")}
-:root{--bg:#e9eef3;--giay:#fff;--txt:#10202f;--mut:#4a5b6c;--line:#cbd5df;--top:#0f1720;--topt:#f1f5f9;--red:#E2231A;--muc:#1d4f7c;--mo:#5d7690;--g1:#b91c1c;--g2:#1746a2;--g3:#0f766e;--g4:#92400e}
-:root[data-theme=dark]{--bg:#0e151c;--giay:#15202b;--txt:#eef3f8;--mut:#a9b8c7;--line:#2b3a49;--top:#080d12;--muc:#9cc7ee;--mo:#7f9ab4;--g1:#fca5a5;--g2:#8ab4ff;--g3:#2dd4bf;--g4:#fcd34d}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e151c;--giay:#15202b;--txt:#eef3f8;--mut:#a9b8c7;--line:#2b3a49;--top:#080d12;--muc:#9cc7ee;--mo:#7f9ab4;--g1:#fca5a5;--g2:#8ab4ff;--g3:#2dd4bf;--g4:#fcd34d}}
+:root{--bg:#e9eef3;--giay:#fff;--txt:#10202f;--mut:#4a5b6c;--line:#cbd5df;--top:#0f1720;--topt:#f1f5f9;--red:#E2231A;--muc:#1d4f7c;--mo:#5d7690;--g1:#b91c1c;--g2:#1746a2;--g3:#0f766e;--g4:#92400e;--g5:#155e75}
+:root[data-theme=dark]{--bg:#0e151c;--giay:#15202b;--txt:#eef3f8;--mut:#a9b8c7;--line:#2b3a49;--top:#080d12;--muc:#9cc7ee;--mo:#7f9ab4;--g1:#fca5a5;--g2:#8ab4ff;--g3:#2dd4bf;--g4:#fcd34d;--g5:#67e8f9}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e151c;--giay:#15202b;--txt:#eef3f8;--mut:#a9b8c7;--line:#2b3a49;--top:#080d12;--muc:#9cc7ee;--mo:#7f9ab4;--g1:#fca5a5;--g2:#8ab4ff;--g3:#2dd4bf;--g4:#fcd34d;--g5:#67e8f9}}
 *{box-sizing:border-box}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
 body{margin:0;font:16px/1.5 "Be Vietnam Pro",system-ui,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
 a{color:inherit;text-decoration:none}:focus-visible{outline:3px solid #d97706;outline-offset:2px;border-radius:6px}
 ul{list-style:none;margin:0;padding:0}b{font-weight:600}
-.g1{--k:var(--g1)}.g2{--k:var(--g2)}.g3{--k:var(--g3)}.g4{--k:var(--g4)}
+.g1{--k:var(--g1)}.g2{--k:var(--g2)}.g3{--k:var(--g3)}.g4{--k:var(--g4)}.g5{--k:var(--g5)}
 .top{background:var(--top);color:var(--topt);border-bottom:4px solid var(--red)}
 .top .in,main,footer{max-width:1160px;margin:0 auto;padding-inline:20px}
 .top .in{padding-block:10px;display:flex;align-items:center;gap:12px}
@@ -41,7 +41,7 @@ h1{font-size:clamp(28px,3.6vw,42px);line-height:1.15;letter-spacing:-.02em;margi
 .co:hover rect,.co:focus-visible rect{fill:var(--k)}.co:hover text,.co:hover .t2,.co:focus-visible text,.co:focus-visible .t2{fill:var(--giay)}
 .ds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--giay);border:1px solid var(--line)}
 .ds section{padding:18px 8px 10px;border-left:1px solid var(--line);border-top:4px solid var(--k)}.ds section:first-child{border-left:0}
-.ds h2,.moi h2{font-size:18px;margin:0 12px 6px;color:var(--k)}.moi h2{color:var(--txt);margin:36px 0 4px}
+.ds .khau{grid-column:1/-1}.khau ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.ds .khau+section{border-left:0}.ds h2,.moi h2{font-size:18px;margin:0 12px 6px;color:var(--k)}.moi h2{color:var(--txt);margin:36px 0 4px}
 .tl{display:flex;gap:12px;padding:12px;border-radius:8px}.tl:hover{background:color-mix(in srgb,var(--k) 9%,transparent)}
 .ic{color:var(--k);flex:none;margin-top:1px}.ic svg{width:26px;height:26px;display:block}.tx{min-width:0}
 .nm{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}.nm b{font-size:17px}.tl:hover .nm b{text-decoration:underline;text-underline-offset:3px}
@@ -53,8 +53,8 @@ h1{font-size:clamp(28px,3.6vw,42px);line-height:1.15;letter-spacing:-.02em;margi
 .news time{font-size:14px;color:var(--mut);min-width:46px;font-variant-numeric:tabular-nums}
 summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
 footer{padding-block:28px 32px;color:var(--mut);font-size:14px}
-@media(min-width:901px) and (max-width:1180px){.ds{grid-template-columns:repeat(2,minmax(0,1fr))}.ds section:nth-child(3){border-left:0}}
-@media(max-width:900px){.hero{grid-template-columns:1fr;gap:18px;padding:22px 0 18px}.ve{max-width:660px}.ds{grid-template-columns:1fr}.ds section{border-left:0}}
+@media(min-width:901px) and (max-width:1180px){.ds{grid-template-columns:repeat(2,minmax(0,1fr))}.ds section:nth-child(4){border-left:0}.khau ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.hero{grid-template-columns:1fr;gap:18px;padding:22px 0 18px}.ve{max-width:660px}.ds{grid-template-columns:1fr}.ds section{border-left:0}.khau ul{grid-template-columns:1fr}}
 @media(max-width:640px){.top .in,main,footer{padding-inline:16px}.thm span{display:none}.thm{padding:8px}.ve{display:none}.hoi label{margin-top:16px}.kq{columns:1}.kq a{padding:13px 14px}.ds section{padding:14px 2px 6px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -150,6 +150,66 @@ footer{padding-block:28px 32px;color:var(--mut);font-size:14px}
       <li data-k="do nham ra rz surface roughness tien buoc dao mui dao" hidden><a href="cong-cu/co-khi.html#nham"><b>Độ nhám khi tiện</b><span>Cơ khí máy</span></a></li>
       <li data-k="luc chan dot press brake coi v punching khe ho tan" hidden><a href="cong-cu/co-khi.html#chan"><b>Lực chấn, lực đột</b><span>Cơ khí máy</span></a></li>
       <li data-k="do cung hrc hb hv brinell rockwell vickers doi haz" hidden><a href="cong-cu/co-khi.html#cung"><b>Đổi độ cứng HB, HV, HRC</b><span>Cơ khí máy</span></a></li>
+      <li data-k="phieu kiem han checklist truoc trong sau khi han" hidden><a href="cong-cu/ky-thuat-han.html#phieu"><b>Phiếu kiểm hàn</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="wps thong so dong ap toc do han interpass nhiet giua cac lop kiem tra luc han" hidden><a href="cong-cu/ky-thuat-han.html#wps"><b>Kiểm thông số theo WPS</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="heat input nhiet luong duong han kj/mm" hidden><a href="cong-cu/ky-thuat-han.html#nhiet"><b>Nhiệt lượng đường hàn</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="dong han que 3.2 4.0 day 1.2 chon dong ap khi bao ve setup may han" hidden><a href="cong-cu/ky-thuat-han.html#dong"><b>Chọn dòng, áp, khí</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="ce cacbon tuong duong preheat nung truoc nut nguoi pcm cet" hidden><a href="cong-cu/ky-thuat-han.html#nung"><b>Cacbon tương đương, nung trước</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="t8/5 thoi gian nguoi do cung haz thep cuong do cao" hidden><a href="cong-cu/ky-thuat-han.html#t85"><b>Thời gian nguội t8/5</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="ky hieu moi han welding symbol aws a2.4 doc ban ve fillet groove" hidden><a href="cong-cu/ky-thuat-han.html#kh"><b>Đọc ký hiệu mối hàn</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="ma que han day han e7018 er70s-6 e71t-1 308l f7a4" hidden><a href="cong-cu/ky-thuat-han.html#que"><b>Đọc mã que và dây hàn</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="wpq tu the han 3g 4g 6g chung chi tho han pham vi position" hidden><a href="cong-cu/ky-thuat-han.html#vt"><b>Thợ thi tư thế này hàn được gì</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="so lop han so duong thoi gian han nang suat gio cong que han" hidden><a href="cong-cu/ky-thuat-han.html#lop"><b>Số lớp, thời gian hàn</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="co ngot bien dang cong venh gap canh distortion shrinkage chua du" hidden><a href="cong-cu/ky-thuat-han.html#co"><b>Co ngót, cong vênh sau hàn</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="suc chiu moi han goc fillet strength hong han canh han toi thieu" hidden><a href="cong-cu/ky-thuat-han.html#goc"><b>Sức chịu mối hàn góc</b><span>Kỹ thuật hàn</span></a></li>
+      <li data-k="phieu kiem kich thuoc checklist" hidden><a href="cong-cu/do-kich-thuoc.html#phieu"><b>Phiếu kiểm kích thước</b><span>Đo kích thước</span></a></li>
+      <li data-k="duong cheo vuong goc khung diagonal square ban ma" hidden><a href="cong-cu/do-kich-thuoc.html#cheo"><b>Vuông góc bằng hai đường chéo</b><span>Đo kích thước</span></a></li>
+      <li data-k="do cong do vong camber sweep cang day dam thang" hidden><a href="cong-cu/do-kich-thuoc.html#cong"><b>Độ cong, độ võng dầm</b><span>Đo kích thước</span></a></li>
+      <li data-k="do phang flatness ban de mat bich tam san" hidden><a href="cong-cu/do-kich-thuoc.html#phang"><b>Độ phẳng bề mặt</b><span>Đo kích thước</span></a></li>
+      <li data-k="do xoan dam hop twist van vo do" hidden><a href="cong-cu/do-kich-thuoc.html#xoan"><b>Độ xoắn dầm, khung hộp</b><span>Đo kích thước</span></a></li>
+      <li data-k="ban kinh day cung do vong tam loc chord sagitta duong" hidden><a href="cong-cu/do-kich-thuoc.html#ban"><b>Bán kính từ dây cung</b><span>Đo kích thước</span></a></li>
+      <li data-k="khop vong tron tim tam do meo roundness toa do may toan dac bu long neo" hidden><a href="cong-cu/do-kich-thuoc.html#tron"><b>Khớp vòng tròn từ toạ độ</b><span>Đo kích thước</span></a></li>
+      <li data-k="giao hoi hai canh vi tri nozzle lo toa do tu hai chuan" hidden><a href="cong-cu/do-kich-thuoc.html#giao"><b>Tìm vị trí từ hai điểm chuẩn</b><span>Đo kích thước</span></a></li>
+      <li data-k="cao do may thuy binh mia shim ban de bu long neo level" hidden><a href="cong-cu/do-kich-thuoc.html#cao"><b>Cao độ bằng máy thuỷ bình</b><span>Đo kích thước</span></a></li>
+      <li data-k="nhiet do gian no thep phoi nang bu nhiet thuoc day" hidden><a href="cong-cu/do-kich-thuoc.html#nhiet"><b>Bù nhiệt độ khi đo dài</b><span>Đo kích thước</span></a></li>
+      <li data-k="cong don dung sai chuoi kich thuoc stack up rss" hidden><a href="cong-cu/do-kich-thuoc.html#chuoi"><b>Cộng dồn dung sai</b><span>Đo kích thước</span></a></li>
+      <li data-k="do khong dam bao do sat gioi han guard band dung sai nhan loai" hidden><a href="cong-cu/do-kich-thuoc.html#bienDo"><b>Số đo sát giới hạn, nhận hay không</b><span>Đo kích thước</span></a></li>
+      <li data-k="phieu kiem son checklist itp" hidden><a href="cong-cu/son.html#phieu"><b>Phiếu kiểm sơn</b><span>Sơn</span></a></li>
+      <li data-k="loi son chay xe rop bong nut mat ca da cam" hidden><a href="cong-cu/son.html#loi"><b>Lỗi sơn hay gặp</b><span>Sơn</span></a></li>
+      <li data-k="wft dft mang uot mang kho luoc do uot chat ran solid pha loang" hidden><a href="cong-cu/son.html#wft"><b>Màng ướt bao nhiêu thì khô đủ</b><span>Sơn</span></a></li>
+      <li data-k="he son nhieu lop lot trung gian phu tong do day" hidden><a href="cong-cu/son.html#he"><b>Hệ sơn nhiều lớp</b><span>Sơn</span></a></li>
+      <li data-k="luong son tieu hao hao hut dinh muc lit thung bo" hidden><a href="cong-cu/son.html#luong"><b>Lượng sơn cần mua</b><span>Sơn</span></a></li>
+      <li data-k="diem suong do am nhiet do thep son duoc khong dew point" hidden><a href="cong-cu/son.html#dk"><b>Thời tiết này sơn được không</b><span>Sơn</span></a></li>
+      <li data-k="sa 2.5 sa 3 sspc sp10 sp6 thoi hat lam sach st 3" hidden><a href="cong-cu/son.html#sach"><b>Cấp làm sạch bề mặt</b><span>Sơn</span></a></li>
+      <li data-k="do nham replica tape testex rz profile hat thoi" hidden><a href="cong-cu/son.html#nham"><b>Độ nhám sau khi thổi</b><span>Sơn</span></a></li>
+      <li data-k="dft mang kho do do day son sspc pa 2 elcometer" hidden><a href="cong-cu/son.html#dft"><b>Kiểm màng khô DFT</b><span>Sơn</span></a></li>
+      <li data-k="overcoat thoi gian son lop ke kho be mat recoat" hidden><a href="cong-cu/son.html#lai"><b>Khi nào sơn lớp kế được</b><span>Sơn</span></a></li>
+      <li data-k="bresle muoi clorua soluble salt do dan dien iso 8502" hidden><a href="cong-cu/son.html#muoi"><b>Muối trên bề mặt</b><span>Sơn</span></a></li>
+      <li data-k="holiday test lo kim pinhole dien ap do ho wet sponge" hidden><a href="cong-cu/son.html#ho"><b>Dò lỗ kim (holiday)</b><span>Sơn</span></a></li>
+      <li data-k="bam dinh pull off dolly adhesion astm d4541 iso 4624 mpa" hidden><a href="cong-cu/son.html#bam"><b>Kéo thử bám dính</b><span>Sơn</span></a></li>
+      <li data-k="phieu kiem nde checklist" hidden><a href="cong-cu/nde.html#phieu"><b>Phiếu kiểm NDE</b><span>NDE</span></a></li>
+      <li data-k="loi khi lam nde phim vet gia" hidden><a href="cong-cu/nde.html#loi"><b>Lỗi khi làm NDE</b><span>NDE</span></a></li>
+      <li data-k="chon phuong phap rt ut mt pt nde ndt phat hien loi" hidden><a href="cong-cu/nde.html#chon"><b>Chọn phương pháp NDE</b><span>NDE</span></a></li>
+      <li data-k="ti le rt 5% 10% 20% kiem them progressive penalty b31.3" hidden><a href="cong-cu/nde.html#mau"><b>Kiểm theo tỉ lệ, mở rộng khi hỏng</b><span>NDE</span></a></li>
+      <li data-k="ug do mo hinh hoc rt sfd khoang cach nguon phim unsharpness" hidden><a href="cong-cu/nde.html#ug"><b>Độ mờ hình học khi chụp RT</b><span>NDE</span></a></li>
+      <li data-k="chup rt ong dwdi dwsi elip so phim pipe girth weld" hidden><a href="cong-cu/nde.html#ong"><b>Chụp mối hàn ống mấy tấm</b><span>NDE</span></a></li>
+      <li data-k="iqi penetrameter chat luong anh day lo 2t t-276" hidden><a href="cong-cu/nde.html#iqi"><b>Chọn IQI khi chụp RT</b><span>NDE</span></a></li>
+      <li data-k="do den density phim rt mat do 2.0 4.0 densitometer" hidden><a href="cong-cu/nde.html#den"><b>Độ đen của phim</b><span>NDE</span></a></li>
+      <li data-k="ut sieu am dau do goc skip distance dinh vi loi do sau 45 60 70" hidden><a href="cong-cu/nde.html#ut"><b>UT góc: định vị lỗi</b><span>NDE</span></a></li>
+      <li data-k="mt tu tinh gong yoke luc nang 4.5 kg 18 kg anh sang lux" hidden><a href="cong-cu/nde.html#mt"><b>Thông số từ tính MT (gông)</b><span>NDE</span></a></li>
+      <li data-k="pt tham thau thoi gian tham hien anh dwell developer" hidden><a href="cong-cu/nde.html#pt"><b>Lịch thử thẩm thấu PT</b><span>NDE</span></a></li>
+      <li data-k="repair rate ti le sua tho han mau tuan thang thong ke" hidden><a href="cong-cu/nde.html#sua"><b>Tỉ lệ sửa theo thợ</b><span>NDE</span></a></li>
+      <li data-k="an toan buc xa rao chan khoang cach ir-192 rt" hidden><a href="cong-cu/nde.html#xa"><b>Khoảng cách rào khi chụp RT</b><span>NDE</span></a></li>
+      <li data-k="packing list danh sach kien phieu dong goi" hidden><a href="cong-cu/dong-hang.html#kien"><b>Lập packing list</b><span>Đóng hàng</span></a></li>
+      <li data-k="shipping mark nhan kien tem kien" hidden><a href="cong-cu/dong-hang.html#kien"><b>In shipping mark</b><span>Đóng hàng</span></a></li>
+      <li data-k="phieu kiem dong hang checklist xuat hang release" hidden><a href="cong-cu/dong-hang.html#phieu"><b>Phiếu kiểm trước khi xuất hàng</b><span>Đóng hàng</span></a></li>
+      <li data-k="xep xe container 20 40 feet mooc loading plan tai trong" hidden><a href="cong-cu/dong-hang.html#xe"><b>Xếp kiện lên xe, container</b><span>Đóng hàng</span></a></li>
+      <li data-k="qua kho qua tai chieu cao 4.2 m rong 2.5 m giay phep van chuyen" hidden><a href="cong-cu/dong-hang.html#kho"><b>Hàng có quá khổ không</b><span>Đóng hàng</span></a></li>
+      <li data-k="trong tam cog center of gravity mong cau diem moc can bang" hidden><a href="cong-cu/dong-hang.html#tam"><b>Trọng tâm kiện, cụm cấu kiện</b><span>Đóng hàng</span></a></li>
+      <li data-k="day cau goc cap ma ni shackle sling luc cang nhanh cap vai" hidden><a href="cong-cu/dong-hang.html#cau"><b>Dây cẩu, ma ní</b><span>Đóng hàng</span></a></li>
+      <li data-k="chang buoc day tang do lashing strap phanh gap truot ma sat" hidden><a href="cong-cu/dong-hang.html#chang"><b>Chằng buộc trên xe</b><span>Đóng hàng</span></a></li>
+      <li data-k="go ke dunnage pallet khoang cach ke dam vong dap go chong kien" hidden><a href="cong-cu/dong-hang.html#ke"><b>Kê gỗ ở đâu, mấy thanh</b><span>Đóng hàng</span></a></li>
+      <li data-k="dem bu long oc vit bang can so luong can mau" hidden><a href="cong-cu/dong-hang.html#dem"><b>Đếm bu lông bằng cân</b><span>Đóng hàng</span></a></li>
       <li data-k="phieu loi ncr anh khoanh loi bao loi sua lai kiem lai punch" hidden><a href="cong-cu/phieu-loi.html"><b>Lập phiếu lỗi kèm ảnh, theo dõi tới khi đóng</b><span>Phiếu lỗi</span></a></li>
       <li data-k="doc thuoc cap du xich vernier caliper" hidden><a href="cong-cu/dung-cu-do.html#cap"><b>Tập đọc thước cặp</b><span>Dụng cụ đo QC</span></a></li>
       <li data-k="doc panme micrometer" hidden><a href="cong-cu/dung-cu-do.html#pan"><b>Tập đọc panme</b><span>Dụng cụ đo QC</span></a></li>
@@ -201,6 +261,13 @@ footer{padding-block:28px 32px;color:var(--mut);font-size:14px}
       <li data-k="phong tang noi that" hidden><a href="cong-cu/nha-3d.html"><b>Vẽ mặt bằng nhà</b><span>Nhà 3D</span></a></li>
   </ul>
   <div class="ds" id="ds">
+      <section class="g5 khau"><h2>Theo từng khâu</h2><ul>
+        <li><a class="tl" href="cong-cu/ky-thuat-han.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3l4 4-9 9-4-4z"/><path d="M6 12l-2 6M3 21h18"/></svg></span><span class="tx"><span class="nm"><b>Kỹ thuật hàn</b><span class="ver">v1.0</span></span><span class="mt">Kiểm thông số theo WPS, nhiệt lượng, nung trước, đọc ký hiệu, mã que, chứng chỉ thợ, co ngót.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/do-kich-thuoc.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v14M20 5v14M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></span><span class="tx"><span class="nm"><b>Đo kích thước</b><span class="ver">v1.0</span></span><span class="mt">Hai đường chéo, cong, xoắn, phẳng, bán kính lốc, cao độ, bù nhiệt, cộng dồn dung sai.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/son.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13v6H4zM17 7h3v5h-8v3"/><path d="M10 15h4v6h-4z"/></svg></span><span class="tx"><span class="nm"><b>Sơn</b><span class="ver">v1.0</span></span><span class="mt">Cấp làm sạch, nhám, điểm sương, màng ướt, DFT, lượng sơn, giờ sơn lớp kế, lỗ kim, bám dính.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/nde.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M5 17v-4h5v4M9 13l6-8"/><path d="M15 9a4 4 0 0 1 4 4M15 5a8 8 0 0 1 6 5"/></svg></span><span class="tx"><span class="nm"><b>NDE</b><span class="ver">v1.0</span></span><span class="mt">Chọn RT, UT, MT, PT; tỉ lệ kiểm, Ug, IQI, số phim, định vị lỗi UT, tỉ lệ sửa theo thợ.</span></span></a></li>
+        <li><a class="tl" href="cong-cu/dong-hang.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/></svg></span><span class="tx"><span class="nm"><b>Đóng hàng</b><span class="ver">v1.0</span></span><span class="mt">Packing list, shipping mark, xếp xe và container, trọng tâm, dây cẩu, chằng buộc, kê gỗ.</span></span></a></li>
+      </ul></section>
       <section class="g1"><h2>Trên bản vẽ</h2><ul>
         <li><a class="tl" href="cong-cu/marking-pro.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/></svg></span><span class="tx"><span class="nm"><b>Marking Pro</b><span class="ver">v5.5</span></span><span class="mt">Đánh dấu, đo và làm weld map ngay trên PDF hoặc ảnh, xuất trọn bộ hồ sơ.</span></span></a></li>
         <li><a class="tl" href="cong-cu/pdf-xuong.html"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><span class="tx"><span class="nm"><b>PDF xưởng</b><span class="ver">v1.0</span></span><span class="mt">Gộp, tách, sắp trang, đóng dấu, đánh số trang.</span></span></a></li>
@@ -231,13 +298,15 @@ footer{padding-block:28px 32px;color:var(--mut);font-size:14px}
   </div>
   <section class="moi"><h2>Mới cập nhật</h2>
   <ul class="news">
+    <li><time datetime="2027-01-02">02/01</time><span><b>Kỹ thuật hàn, Đo kích thước, Sơn, NDE 1.0</b> — bốn công cụ mới, <b>44 bài</b> có hình đổi theo số nhập và phiếu PDF; mỗi khâu có phiếu kiểm, mục không đạt bấm một nút là thành phiếu lỗi.</span></li>
+    <li><time datetime="2027-01-02">02/01</time><span><b>Đóng hàng 1.0</b> — công cụ mới: dán danh sách từ Excel ra <b>packing list và shipping mark PDF</b>, xếp thử lên xe và container, tính trọng tâm, dây cẩu, chằng buộc, kê gỗ.</span></li>
     <li><time datetime="2027-01-02">02/01</time><span><b>Dụng cụ đo QC 1.0</b> — công cụ mới: <b>tập đọc số</b> thước cặp, panme, đồng hồ so, mia máy thuỷ bình có chấm điểm; chọn dụng cụ theo dung sai; cách dùng và chỗ hay sai của <b>42 dụng cụ</b>, từ thước dây tới máy toàn đạc, PAUT, quét 3D; sổ nhắc hạn hiệu chuẩn.</span></li>
     <li><time datetime="2027-01-02">02/01</time><span><b>Cơ khí máy 1.0</b> — công cụ mới, <b>21 bài</b>: chế độ cắt khoan tiện phay, gia công lỗ H7, vị trí lỗ, độ nhám, lắp ghép, ren, then, vòng bi, bánh răng, căn trục động cơ. Hình đổi theo số nhập, xuất phiếu PDF.</span></li>
     <li><time datetime="2027-01-02">02/01</time><span><b>Phiếu lỗi 1.0</b> — công cụ mới: chụp ảnh tại chỗ, <b>khoanh lỗi, mũi tên, số đo</b> ngay trên ảnh, gợi ý cách sửa cho 70 lỗi; theo dõi từ lúc mở tới lúc đóng; xuất PDF và Excel có ảnh.</span></li>
+  </ul>
+  <details><summary>Xem 38 bản cập nhật trước</summary><ul class="news">
     <li><time datetime="2027-01-02">02/01</time><span><b>Bản vẽ khai triển 2.1</b> — thêm <b>chữ Y ba ống</b> và <b>chỏm cầu nhiều múi</b>.</span></li>
     <li><time datetime="2027-01-02">02/01</time><span><b>Bản vẽ khai triển 2.0</b> — từ 4 lên <b>15 bài</b>: thêm co nhiều đốt, côn thẳng, côn lệch, vuông sang tròn, phễu, thân ống có nozzle, tấm đệm, lỗ cho ống xiên, chia lỗ bích, đường xoắn, cánh vít. Mỗi bài có <b>hình 3D xoay được</b> chỉ rõ từng ô nhập; thêm góc mối hàn quanh nhánh, dư cắt, khối lượng, <b>mẫu in 1:1</b>, kiểm số đo sau khi cắt, xuất cả bộ kèm bảng kê.</span></li>
-  </ul>
-  <details><summary>Xem 36 bản cập nhật trước</summary><ul class="news">
     <li><time datetime="2027-01-02">02/01</time><span><b>Bản vẽ khai triển 1.0</b> — công cụ mới: nhập số đo ra ngay <b>tờ A3 có bảng cung để lấy dấu</b> cho đoạn xéo ôm trong ống, ống cắt xéo đầu, ống nhánh, lỗ khoét trên ống chính. Xuất PDF nét và DXF tỉ lệ 1:1.</span></li>
     <li><time datetime="2027-01-02">02/01</time><span><b>Kiểm mối hàn 1.0</b> — công cụ mới: nhập số đo sau khi hàn ra <b>ACCEPT hay KHÔNG ACCEPT</b> theo AWS D1.1:2020, ISO 5817:2023 hoặc giới hạn dự án, vẽ mặt cắt có số đo, chỉ cách sửa; sổ mối hàn, kết quả NDT, tỉ lệ lỗi theo thợ.</span></li>
     <li><time datetime="2027-01-02">02/01</time><span><b>Bài học lỗi 2.0</b> — 70 lỗi có <b>ảnh 3D sai và đúng</b> thay cho hình vẽ nét, phóng to được.</span></li>

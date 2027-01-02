@@ -16,6 +16,11 @@ Bảy công cụ chạy ngay trên trình duyệt, không cần máy chủ, khô
 | `cong-cu/khai-trien.html` | Bản vẽ khai triển — 17 bài (ống cắt xéo, chữ Y, co, nhánh, lỗ khoét, thân có nozzle, đường xoắn, côn, vuông tròn, phễu, chỏm cầu, tấm đệm, lỗ tấm, bích, cánh vít), hình 3D xoay được; xuất PDF A3 có bảng cung, DXF 1:1, mẫu in 1:1, bảng số, cả bộ kèm bảng kê (nhúng phông DejaVu Sans rút gọn, giấy phép tự do) | 2.1 |
 | `cong-cu/phieu-loi.html` | Phiếu lỗi — ảnh có khoanh, mũi tên, số đo; 70 lỗi gợi ý cách sửa; trạng thái mở tới đóng; PDF, Excel có ảnh (lưu trên máy người dùng) | 1.0 |
 | `cong-cu/co-khi.html` | Cơ khí máy — 21 bài có hình theo số nhập: chế độ cắt, lỗ H7, vị trí lỗ, độ nhám, lắp ghép, ren, then, vòng bi, bánh răng, căn trục… (số tra chưa đối chiếu bản gốc tiêu chuẩn) | 1.0 |
+| `cong-cu/ky-thuat-han.html` | Kỹ thuật hàn — kiểm thông số theo WPS, nhiệt lượng, nung trước, đọc ký hiệu, mã que, chứng chỉ thợ, co ngót; có phiếu kiểm (số tra chưa đối chiếu bản gốc tiêu chuẩn) | 1.0 |
+| `cong-cu/do-kich-thuoc.html` | Đo kích thước — hai đường chéo, cong, xoắn, phẳng, bán kính lốc, cao độ, bù nhiệt, cộng dồn dung sai; có phiếu kiểm (số tra chưa đối chiếu bản gốc tiêu chuẩn) | 1.0 |
+| `cong-cu/son.html` | Sơn — cấp làm sạch, nhám, điểm sương, màng ướt, DFT, lượng sơn, giờ sơn lớp kế, lỗ kim, bám dính; có phiếu kiểm (số tra chưa đối chiếu bản gốc tiêu chuẩn) | 1.0 |
+| `cong-cu/nde.html` | NDE — Chọn RT, UT, MT, PT; tỉ lệ kiểm, Ug, IQI, số phim, định vị lỗi UT, tỉ lệ sửa theo thợ; có phiếu kiểm (số tra chưa đối chiếu bản gốc tiêu chuẩn) | 1.0 |
+| `cong-cu/dong-hang.html` | Đóng hàng — packing list, shipping mark, xếp xe và container, trọng tâm, dây cẩu, chằng buộc, kê gỗ; có phiếu kiểm (số tra chưa đối chiếu bản gốc tiêu chuẩn) | 1.0 |
 | `cong-cu/dung-cu-do.html` | Dụng cụ đo QC — tập đọc 4 loại mặt số, chọn dụng cụ theo dung sai, cách dùng 42 dụng cụ, sổ hiệu chuẩn (lưu trên máy người dùng) | 1.0 |
 | `cong-cu/kiem-moi-han.html` | Kiểm mối hàn bằng mắt — AWS D1.1:2020, ISO 5817:2023 hoặc giới hạn dự án; mặt cắt có số đo; sổ mối hàn (lưu trên máy người dùng) | 1.0 |
 | `cong-cu/bai-hoc.html` | Bài học lỗi — 70 lỗi hàn, kích thước, vật tư kèm ảnh 3D sai / đúng, sổ ghi lỗi của xưởng (lưu trên máy người dùng), phiếu họp đầu ca, đố nhanh | 2.0 |
@@ -32,6 +37,7 @@ Bảy công cụ chạy ngay trên trình duyệt, không cần máy chủ, khô
 
 ```bash
 node kiem-tra/kiem_tra.js
+node kiem-tra/kiem_khau.js
 ```
 
 Phải ra `DAT HET`. Bài kiểm chạy mọi phép tính với số ví dụ và so các số đối chiếu đã biết
